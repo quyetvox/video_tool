@@ -436,6 +436,56 @@ class TestCompositeRender(unittest.TestCase):
             self.assertTrue(os.path.exists(out_file))
             self.assertGreater(os.path.getsize(out_file), 1000)
 
+    def test_small_inpaint_box_safe_clamping_all_engines(self):
+        """Kiểm tra vùng che mờ kích thước rất nhỏ (42x76) không gây crash FFmpeg boxblur luma/chroma với mọi engine."""
+        video_src = Path("resources/so-lo/workspace/job_video-002/clean_video.mp4")
+        if not video_src.exists():
+            self.skipTest("Sample video file not found")
+
+        for engine in ["apple_vision_inpaint", "ffmpeg_blur", "box_color", "opencv"]:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                out_file = os.path.join(tmpdir, f"test_small_{engine}.mp4")
+                # Box nhỏ: x=55%, y=35%, width=5.8% (41px), height=5.9% (75px)
+                config = {
+                    "videoPath": str(video_src),
+                    "outputPath": out_file,
+                    "overlayClips": [
+                        {
+                            "id": f"clip_small_{engine}",
+                            "trackId": "track-ov-1",
+                            "name": f"Small inpaint {engine}",
+                            "overlayType": "inpaint",
+                            "inpaintEngine": engine,
+                            "start": 0.0,
+                            "end": 1.0,
+                            "x": 55.0,
+                            "y": 35.0,
+                            "width": 5.8,
+                            "height": 5.9,
+                            "blurRadius": 25,
+                            "boxOpacity": 0.8,
+                            "boxColor": "#000000",
+                            "borderWidth": 0,
+                        }
+                    ],
+                    "audioClips": [],
+                    "mixState": {
+                        "origMuted": False,
+                        "origVolume": 100,
+                    },
+                    "subtitles": [],
+                    "subStyle": {},
+                }
+
+                cfg_path = os.path.join(tmpdir, "config_small.json")
+                with open(cfg_path, "w", encoding="utf-8") as f:
+                    json.dump(config, f)
+
+                success = render_composite(cfg_path)
+                self.assertTrue(success, f"Render failed for engine {engine}")
+                self.assertTrue(os.path.exists(out_file))
+                self.assertGreater(os.path.getsize(out_file), 1000)
+
 
 if __name__ == "__main__":
     unittest.main()

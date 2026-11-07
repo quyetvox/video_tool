@@ -41,6 +41,9 @@ class TtsVoice {
       };
 
   String get flagEmoji {
+    if (engine == 'vieneu' || gender == 'custom') {
+      return '✨';
+    }
     switch (region.toUpperCase()) {
       case 'VN':
         return '🇻🇳';
@@ -55,7 +58,10 @@ class TtsVoice {
     }
   }
 
-  String get genderLabel => gender == 'female' ? 'Nữ' : 'Nam';
+  String get genderLabel {
+    if (gender == 'custom' || engine == 'vieneu') return 'Cá nhân';
+    return gender == 'female' ? 'Nữ' : 'Nam';
+  }
 
   /// Danh mục các giọng đọc tuyển chọn chuẩn xác
   static const List<TtsVoice> defaultVoices = [

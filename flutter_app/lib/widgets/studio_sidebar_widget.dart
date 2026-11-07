@@ -10,6 +10,7 @@ import '../core/library_filter_state.dart';
 import '../models/studio_asset.dart';
 import '../models/studio_state.dart';
 import '../models/video_file.dart';
+import '../utils/app_path_utils.dart';
 import '../utils/time_format_utils.dart';
 import 'app_kit.dart';
 import 'video_thumbnail_widget.dart';
@@ -713,6 +714,7 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
       type: fileType,
       allowedExtensions: allowedExts,
       allowMultiple: false,
+      initialDirectory: AppPathUtils.getDownloadsDirectory(),
     );
 
     if (result != null && result.files.single.path != null) {

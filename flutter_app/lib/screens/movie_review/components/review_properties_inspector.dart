@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import '../../../../core/app_colors.dart';
 import '../../../../models/video_file.dart';
+import '../../../../utils/app_path_utils.dart';
 import '../../../../utils/time_format_utils.dart';
 import '../../../../widgets/app_kit.dart';
 import '../controllers/movie_review_controller.dart';
@@ -189,12 +190,7 @@ class _ReviewPropertiesInspectorState extends State<ReviewPropertiesInspector> {
                     ),
                     InkWell(
                       onTap: () {
-                        final dir = File(state.outputVideoPath!).parent.path;
-                        if (Platform.isMacOS) {
-                          Process.run('open', [dir]);
-                        } else if (Platform.isWindows) {
-                          Process.run('explorer.exe', [dir]);
-                        }
+                        AppPathUtils.openLocalFolder(state.outputVideoPath);
                       },
                       child: Tooltip(
                         message: 'Mở thư mục chứa video',

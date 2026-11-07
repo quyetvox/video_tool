@@ -416,6 +416,7 @@ def _render_html_scene_worker(task: Dict[str, Any]) -> Tuple[int, str, int]:
     encoder = str(task["encoder"])
     encoder_args = list(task.get("encoder_args") or [])
     has_burned_ass = bool(task.get("has_burned_ass", False))
+    burn_subtitles = bool(task.get("burn_subtitles", True))
     ass_path = task.get("ass_path")
     cap_texts = list(task.get("cap_texts") or [])
     safe_step_starts = list(task.get("safe_step_starts") or [])
@@ -466,22 +467,25 @@ def _render_html_scene_worker(task: Dict[str, Any]) -> Tuple[int, str, int]:
             pass
         page.evaluate(HTML_RENDER_SHIM)
 
-        if cap_texts:
+        # Ẩn phụ đề HTML (#cap) nếu đã burn phụ đề ASS qua FFmpeg để tránh đè 2 lớp phụ đề
+        if has_burned_ass:
+            try:
+                page.evaluate("(() => { const capEl = document.getElementById('cap'); if (capEl) capEl.style.display = 'none'; })()")
+            except Exception:
+                pass
+
+        # Chỉ đồng bộ caption nội tại của HTML nếu có bật phụ đề (burn_subtitles=True) và có text kịch bản
+        if burn_subtitles and cap_texts:
             try:
                 sync_cap_js = (
                     "(() => {"
                     f"const texts = {json.dumps(cap_texts, ensure_ascii=False)};"
-                    f"const hideCap = {'true' if has_burned_ass else 'false'};"
                     "if (window.VIDEO && Array.isArray(window.VIDEO.captions)) {"
                     "  for (let i = 0; i < Math.min(window.VIDEO.captions.length, texts.length); i++) {"
                     "    if (Array.isArray(window.VIDEO.captions[i]) && window.VIDEO.captions[i].length >= 3 && texts[i]) {"
                     "      window.VIDEO.captions[i][2] = texts[i];"
                     "    }"
                     "  }"
-                    "}"
-                    "if (hideCap) {"
-                    "  const capEl = document.getElementById('cap');"
-                    "  if (capEl) capEl.style.display = 'none';"
                     "}"
                     "})()"
                 )
@@ -561,7 +565,6 @@ def _concat_scene_videos_with_audio(
         ff_cmd.extend([
             "-map", "0:v:0", "-map", "1:a:0",
             "-c:a", "aac", "-b:a", "192k",
-            "-filter:a", "apad",
             "-shortest",
         ])
 
@@ -728,7 +731,7 @@ class HTMLToMP4Converter:
                                 if actual_duration <= 0 or not should_lock:
                                     actual_duration = probed_dur
 
-                        # Tự động tạo phụ đề ASS nếu chưa có file phụ đề chỉ định và bật nhúng phụ đề
+                        # Tự động tạo phụ đề ASS nếu chưa có file phụ đề chỉ định và được bật
                         if not ass_path and burn_subtitles:
                             gen_ass = out_path.parent / f"{out_path.stem}.ass"
                             export_ass_subtitles(
@@ -815,6 +818,15 @@ class HTMLToMP4Converter:
                             }
                             if (window.__DURATION && window.__DURATION > 0) {
                                 return window.__DURATION;
+                            }
+                            if (typeof DUR === 'number' && DUR > 0) {
+                                return DUR;
+                            }
+                            if (typeof SC === 'object' && SC && typeof SC.dur === 'number' && SC.dur > 0) {
+                                return SC.dur;
+                            }
+                            if (window.SC && typeof window.SC.dur === 'number' && window.SC.dur > 0) {
+                                return window.SC.dur;
                             }
                             return null;
                         }""")
@@ -908,6 +920,7 @@ class HTMLToMP4Converter:
                                 "encoder": self.encoder,
                                 "encoder_args": self.encoder_args,
                                 "has_burned_ass": has_burned_ass,
+                                "burn_subtitles": burn_subtitles,
                                 "ass_path": str(Path(ass_path).resolve()) if (has_burned_ass and ass_path) else None,
                                 "cap_texts": cap_texts,
                                 "safe_step_starts": safe_step_starts,
@@ -1002,23 +1015,25 @@ class HTMLToMP4Converter:
                             pass
                         page.evaluate(HTML_RENDER_SHIM)
 
-                        # Đồng bộ caption nội tại của HTML (window.VIDEO.captions / #cap) với kịch bản thuyết minh
-                        if cap_texts:
+                        # Ẩn phụ đề HTML (#cap) nếu đã burn phụ đề ASS qua FFmpeg để tránh đè 2 lớp phụ đề
+                        if has_burned_ass:
+                            try:
+                                page.evaluate("(() => { const capEl = document.getElementById('cap'); if (capEl) capEl.style.display = 'none'; })()")
+                            except Exception:
+                                pass
+
+                        # Chỉ đồng bộ caption nội tại của HTML nếu có bật phụ đề (burn_subtitles=True) và có text kịch bản
+                        if burn_subtitles and cap_texts:
                             try:
                                 sync_cap_js = (
                                     "(() => {"
                                     f"const texts = {json.dumps(cap_texts, ensure_ascii=False)};"
-                                    f"const hideCap = {'true' if has_burned_ass else 'false'};"
                                     "if (window.VIDEO && Array.isArray(window.VIDEO.captions)) {"
                                     "  for (let i = 0; i < Math.min(window.VIDEO.captions.length, texts.length); i++) {"
                                     "    if (Array.isArray(window.VIDEO.captions[i]) && window.VIDEO.captions[i].length >= 3 && texts[i]) {"
                                     "      window.VIDEO.captions[i][2] = texts[i];"
                                     "    }"
                                     "  }"
-                                    "}"
-                                    "if (hideCap) {"
-                                    "  const capEl = document.getElementById('cap');"
-                                    "  if (capEl) capEl.style.display = 'none';"
                                     "}"
                                     "})()"
                                 )

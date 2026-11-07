@@ -10,6 +10,7 @@ import '../../core/file_service.dart';
 import '../../core/library_filter_state.dart';
 import '../../core/providers.dart';
 import '../../models/video_file.dart';
+import '../../utils/app_path_utils.dart';
 import '../../widgets/asset_table_widget.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/process_logs_console_widget.dart';
@@ -64,6 +65,7 @@ class _TtsStudioScreenState extends ConsumerState<TtsStudioScreen> {
       dialogTitle: 'Chọn tệp kịch bản thuyết minh (.txt, .md, .srt)',
       type: FileType.custom,
       allowedExtensions: ['txt', 'md', 'srt'],
+      initialDirectory: AppPathUtils.getDownloadsDirectory(),
     );
     if (res != null && res.files.single.path != null) {
       await ref
@@ -89,6 +91,7 @@ class _TtsStudioScreenState extends ConsumerState<TtsStudioScreen> {
       fileName: 'tts_voiceover_${DateTime.now().millisecondsSinceEpoch}.mp3',
       type: FileType.custom,
       allowedExtensions: ['mp3'],
+      initialDirectory: AppPathUtils.getDownloadsDirectory(),
     );
 
     if (savePath != null && savePath.isNotEmpty) {

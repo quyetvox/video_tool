@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_colors.dart';
+import '../../../core/providers.dart';
 import '../../../widgets/app_kit.dart';
 import '../../../widgets/settings_section_card.dart';
 import '../controllers/tts_studio_controller.dart';
 import '../models/tts_models.dart';
 
-class TtsInspectorPanel extends StatefulWidget {
+class TtsInspectorPanel extends ConsumerStatefulWidget {
   final TtsStudioState state;
   final TtsStudioController controller;
   final TextEditingController scriptCtrl;
@@ -24,10 +26,10 @@ class TtsInspectorPanel extends StatefulWidget {
   });
 
   @override
-  State<TtsInspectorPanel> createState() => _TtsInspectorPanelState();
+  ConsumerState<TtsInspectorPanel> createState() => _TtsInspectorPanelState();
 }
 
-class _TtsInspectorPanelState extends State<TtsInspectorPanel>
+class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String _langFilter = 'all';
@@ -70,8 +72,8 @@ class _TtsInspectorPanelState extends State<TtsInspectorPanel>
               unselectedLabelColor: c.textSecondary,
               labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
               tabs: const [
-                Tab(text: '📖 Kịch Bản Nguồn'),
-                Tab(text: '🎙️ Giọng Đọc & Nhịp Điệu'),
+                Tab(text: '📖 Kịch Bản'),
+                Tab(text: '🎙️ Giọng Đọc'),
               ],
             ),
           ),
@@ -123,13 +125,15 @@ class _TtsInspectorPanelState extends State<TtsInspectorPanel>
             ],
           ),
           children: [
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Mẫu thử nhanh:',
                   style: TextStyle(fontSize: 10.5, color: c.textSecondary),
                 ),
-                const SizedBox(width: 6),
                 AppButton.ghost(
                   label: '🇻🇳 Mẫu Tiếng Việt',
                   height: 24,
@@ -139,7 +143,6 @@ class _TtsInspectorPanelState extends State<TtsInspectorPanel>
                     widget.scriptCtrl.text = refReadRawScript();
                   },
                 ),
-                const SizedBox(width: 4),
                 AppButton.ghost(
                   label: '🇺🇸 Mẫu Tiếng Anh',
                   height: 24,
@@ -185,14 +188,42 @@ class _TtsInspectorPanelState extends State<TtsInspectorPanel>
   Widget _buildVoiceAndRhythmTab(AppFallbackPalette c) {
     final state = widget.state;
     final ctrl = widget.controller;
-    final filteredVoices = state.availableVoices.where((v) {
+
+    // Lấy giọng chuẩn từ service (loại bỏ giọng custom cũ nếu có trong availableVoices)
+    final standardVoices = state.availableVoices.where((v) =>
+        !v.id.startsWith('custom:') &&
+        !v.id.startsWith('vieneu:') &&
+        v.engine != 'vieneu' &&
+        v.gender != 'custom').toList();
+
+    // Đồng bộ trực tiếp và tự động làm mới từ enabledCustomVoicesProvider
+    final enabledCustomVoices = ref.watch(enabledCustomVoicesProvider);
+    final customTtsVoices = enabledCustomVoices.map((cv) => TtsVoice(
+      id: cv.fullId,
+      name: cv.name,
+      lang: 'vi',
+      region: 'VN',
+      gender: 'custom',
+      desc: 'VieNeu 48kHz Giọng Cá Nhân',
+      engine: 'vieneu',
+    )).toList();
+
+    final allCombinedVoices = [
+      ...standardVoices,
+      ...customTtsVoices,
+    ];
+
+    final filteredVoices = allCombinedVoices.where((v) {
       if (_langFilter == 'all') return true;
+      if (_langFilter == 'custom') return v.engine == 'vieneu' || v.id.startsWith('custom:') || v.gender == 'custom';
       return v.lang == _langFilter;
     }).toList();
 
     final effectiveVoices = filteredVoices.any((v) => v.id == state.defaultVoice)
         ? filteredVoices
-        : state.availableVoices;
+        : (filteredVoices.isNotEmpty ? filteredVoices : allCombinedVoices);
+
+    final customCount = customTtsVoices.length;
 
     return ListView(
       padding: const EdgeInsets.all(12),
@@ -200,57 +231,69 @@ class _TtsInspectorPanelState extends State<TtsInspectorPanel>
         SettingsSectionCard(
           title: 'Giọng Đọc Mặc Định & Nghe Thử Mẫu',
           icon: Icons.record_voice_over_rounded,
-          subtitle: 'Chọn giọng đọc chính cho toàn bộ kịch bản',
+          subtitle: 'Chọn giọng đọc chính cho toàn bộ các phân đoạn thuyết minh',
           children: [
-            Row(
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 AppFilterChip(
-                  label: 'Tất cả (${state.availableVoices.length})',
+                  label: 'Tất cả (${allCombinedVoices.length})',
                   isSelected: _langFilter == 'all',
                   onTap: () => setState(() => _langFilter = 'all'),
                 ),
-                const SizedBox(width: 6),
                 AppFilterChip(
                   label: '🇻🇳 Tiếng Việt',
                   isSelected: _langFilter == 'vi',
                   onTap: () => setState(() => _langFilter = 'vi'),
                 ),
-                const SizedBox(width: 6),
                 AppFilterChip(
                   label: '🇺🇸🇬🇧 Tiếng Anh',
                   isSelected: _langFilter == 'en',
                   onTap: () => setState(() => _langFilter = 'en'),
                 ),
+                AppFilterChip(
+                  label: '✨ Cá nhân ($customCount)',
+                  isSelected: _langFilter == 'custom',
+                  onTap: () => setState(() => _langFilter = 'custom'),
+                ),
               ],
             ),
             const SizedBox(height: 10),
-            AppInputGroup(
-              label: 'Giọng đọc mặc định (Default Voice)',
-              field: AppDropdown<String>(
-                value: effectiveVoices.any((v) => v.id == state.defaultVoice)
-                    ? state.defaultVoice
-                    : effectiveVoices.first.id,
-                items: effectiveVoices
-                    .map(
-                      (v) => DropdownMenuItem<String>(
-                        value: v.id,
-                        child: Text(
-                          '${v.flagEmoji} ${v.name} (${v.genderLabel}) — ${v.desc}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) ctrl.setDefaultVoice(v);
-                },
-              ),
-              button: AppButton.outlined(
-                icon: Icons.volume_up_rounded,
-                label: 'Nghe mẫu',
-                height: 34,
-                onPressed: () => ctrl.previewVoiceSample(state.defaultVoice),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: AppInputGroup(
+                    label: 'Giọng đọc mặc định (Default Voice)',
+                    field: AppDropdown<String>(
+                      value: effectiveVoices.any((v) => v.id == state.defaultVoice)
+                          ? state.defaultVoice
+                          : (effectiveVoices.isNotEmpty ? effectiveVoices.first.id : state.defaultVoice),
+                      items: effectiveVoices
+                          .map(
+                            (v) => DropdownMenuItem<String>(
+                              value: v.id,
+                              child: Text(
+                                '${v.flagEmoji} ${v.name} (${v.genderLabel}) — ${v.desc}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) ctrl.setDefaultVoice(v);
+                      },
+                    ),
+                    button: AppButton.outlined(
+                      icon: Icons.volume_up_rounded,
+                      label: 'Nghe mẫu',
+                      height: 34,
+                      onPressed: () => ctrl.previewVoiceSample(state.defaultVoice),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

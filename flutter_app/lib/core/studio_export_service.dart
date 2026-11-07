@@ -41,6 +41,8 @@ class StudioExportService {
     required VideoFile video,
     required List<SplitSegment> splitSegments,
     required String projectDir,
+    String? videoBitrate,
+    String? fps,
   }) async {
     final dirs = await ensureDirectories(projectDir);
     final cutDir = dirs['cut']!;
@@ -65,6 +67,15 @@ class StudioExportService {
         targetPath,
         '--overwrite',
       ];
+      if (videoBitrate != null && videoBitrate.trim().isNotEmpty) {
+        args.addAll(['-b', videoBitrate.trim()]);
+      }
+      if (fps != null && fps.trim().isNotEmpty) {
+        final cleanFps = fps.replaceAll(RegExp(r'[^0-9.]'), '');
+        if (cleanFps.isNotEmpty) {
+          args.addAll(['--fps', cleanFps]);
+        }
+      }
 
       final res = await PythonBridge.runScript(
         'trim.py',
@@ -84,6 +95,15 @@ class StudioExportService {
           '--accurate',
           '--overwrite',
         ];
+        if (videoBitrate != null && videoBitrate.trim().isNotEmpty) {
+          accurateArgs.addAll(['-b', videoBitrate.trim()]);
+        }
+        if (fps != null && fps.trim().isNotEmpty) {
+          final cleanFps = fps.replaceAll(RegExp(r'[^0-9.]'), '');
+          if (cleanFps.isNotEmpty) {
+            accurateArgs.addAll(['--fps', cleanFps]);
+          }
+        }
         await PythonBridge.runScript('trim.py', accurateArgs);
       }
       results.add(targetPath);
@@ -102,6 +122,8 @@ class StudioExportService {
     required List<CutSegment> cutSegments,
     required String projectDir,
     required bool overwriteOriginal,
+    String? videoBitrate,
+    String? fps,
   }) async {
     final dirs = await ensureDirectories(projectDir);
     final cutDir = dirs['cut']!;
@@ -130,6 +152,15 @@ class StudioExportService {
     if (overwriteOriginal) {
       args.add('--overwrite');
     }
+    if (videoBitrate != null && videoBitrate.trim().isNotEmpty) {
+      args.addAll(['-b', videoBitrate.trim()]);
+    }
+    if (fps != null && fps.trim().isNotEmpty) {
+      final cleanFps = fps.replaceAll(RegExp(r'[^0-9.]'), '');
+      if (cleanFps.isNotEmpty) {
+        args.addAll(['--fps', cleanFps]);
+      }
+    }
 
     final res = await PythonBridge.runScript(
       'concat.py',
@@ -157,6 +188,10 @@ class StudioExportService {
     required List<MergeItem> mergePlaylist,
     required String projectDir,
     String? customFilename,
+    String? videoBitrate,
+    String? fps,
+    String? resolution,
+    String? ratio,
   }) async {
     final dirs = await ensureDirectories(projectDir);
     final mergeDir = dirs['merge']!;
@@ -180,6 +215,22 @@ class StudioExportService {
       '--auto-normalize',
     ];
 
+    if (videoBitrate != null && videoBitrate.trim().isNotEmpty) {
+      args.addAll(['-b', videoBitrate.trim()]);
+    }
+    if (fps != null && fps.trim().isNotEmpty) {
+      final cleanFps = fps.replaceAll(RegExp(r'[^0-9.]'), '');
+      if (cleanFps.isNotEmpty) {
+        args.addAll(['--fps', cleanFps]);
+      }
+    }
+    if (resolution != null && resolution.trim().isNotEmpty) {
+      args.addAll(['--resolution', resolution.trim()]);
+    }
+    if (ratio != null && ratio.trim().isNotEmpty) {
+      args.addAll(['--ratio', ratio.trim()]);
+    }
+
     final res = await PythonBridge.runScript(
       'concat.py',
       args,
@@ -193,7 +244,7 @@ class StudioExportService {
     );
   }
 
-  /// Export Multi-layer Composite Video (Overlay, Audio Clips, Subtitles, Mix state, Speed, Bitrate)
+  /// Export Multi-layer Composite Video (Overlay, Audio Clips, Subtitles, Mix state, Speed, Bitrate, FPS, Resolution, Ratio)
   static Future<StudioExportResult> exportCompositeVideo({
     required VideoFile video,
     required StudioSnapshot state,
@@ -201,6 +252,9 @@ class StudioExportService {
     String? customFilename,
     double? videoSpeed,
     String? videoBitrate,
+    String? fps,
+    String? resolution,
+    String? ratio,
     double? canvasWidth,
     double? canvasHeight,
     void Function(int percent)? onProgress,
@@ -217,7 +271,10 @@ class StudioExportService {
       'videoPath': video.fullPath,
       'outputPath': targetPath,
       'videoSpeed': videoSpeed ?? state.videoSpeed,
-      'videoBitrate': videoBitrate ?? '4M',
+      'videoBitrate': videoBitrate ?? 'auto',
+      'fps': fps,
+      'resolution': resolution,
+      'ratio': ratio,
       'overlayClips': state.overlayClips.map((c) => c.toJson()).toList(),
       'audioTracks': state.audioTracks.map((t) => t.toJson()).toList(),
       'audioClips': state.audioClips.map((a) => a.toJson()).toList(),

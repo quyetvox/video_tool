@@ -161,6 +161,30 @@ VOICE_CATALOG: List[Dict[str, Any]] = [
 ]
 
 
+def get_all_voices() -> List[Dict[str, Any]]:
+    """Lấy danh mục toàn bộ giọng bao gồm các giọng chuẩn và giọng RVC tùy chỉnh đã huấn luyện."""
+    voices = list(VOICE_CATALOG)
+    try:
+        from engine.features.voice_clone.voice_registry import VoiceProfileRegistry
+        custom_voices = VoiceProfileRegistry().list_voices()
+        for cv in custom_voices:
+            is_vieneu = cv.get("engine") == "vieneu"
+            suffix = "(VieNeu-TTS)" if is_vieneu else "(Custom RVC)"
+            desc = "Giọng cá nhân hóa chất lượng cao 48kHz (VieNeu-TTS)" if is_vieneu else f"Giọng RVC v2 cá nhân hóa (Base: {cv.get('base_voice', 'Hoài My')})"
+            voices.append({
+                "id": f"custom:{cv['id']}",
+                "name": f"✨ {cv['name']} {suffix}",
+                "lang": "vi",
+                "region": "VN",
+                "gender": "custom",
+                "desc": desc,
+                "engine": "vieneu" if is_vieneu else "rvc_hybrid",
+            })
+    except Exception:
+        pass
+    return voices
+
+
 def get_cache_dir() -> Path:
     """Get persistent TTS cache directory with auto-pruning."""
     try:
@@ -235,7 +259,16 @@ def normalize_english_text(text: str) -> str:
 def normalize_text_by_voice(text: str, voice: str) -> str:
     """Apply appropriate language normalization based on voice selection."""
     v = voice.lower()
-    if v.startswith("vi-") or "gtts_vi" in v or "banmai" in v or "hoaimy" in v or "namminh" in v:
+    if (
+        v.startswith("vi-")
+        or v.startswith("custom:")
+        or v.startswith("vieneu:")
+        or v.startswith("rvc:")
+        or "gtts_vi" in v
+        or "banmai" in v
+        or "hoaimy" in v
+        or "namminh" in v
+    ):
         return normalize_vietnamese_text(text)
     return normalize_english_text(text)
 
@@ -505,6 +538,24 @@ async def synth_segment_async(
         return target_out, dur, True
 
     async def _do_synth():
+        # Case 0: Custom RVC Hybrid Voice
+        try:
+            from engine.features.voice_clone.hybrid_tts import HybridTTS
+            if voice.startswith("custom:") or voice.startswith("rvc:") or HybridTTS.get_instance().is_custom_voice(voice):
+                temp_p = cache_file.with_suffix(f".tmp_{os.getpid()}.mp3")
+                HybridTTS.get_instance().synthesize_segment(
+                    norm_text, temp_p, voice=voice, speed_factor=speed, pitch_shift=pitch if pitch != 0 else None
+                )
+                if temp_p.exists() and temp_p.stat().st_size > 500:
+                    temp_p.replace(cache_file)
+                    if target_out != cache_file:
+                        shutil.copy2(cache_file, target_out)
+                    dur = get_audio_duration_ffprobe(target_out)
+                    return target_out, dur, True
+                return Path(""), 0.0, False
+        except Exception:
+            return Path(""), 0.0, False
+
         # Case A: gTTS (Ban Mai)
         if voice.lower() in ("gtts_vi", "ban_mai", "banmai", "vi-vn-banmai", "vi-banmai"):
             loop = asyncio.get_event_loop()
@@ -568,7 +619,7 @@ async def synth_segment_async(
         # Case C: Resilient Fallback to gTTS if EdgeTTS failed
         try:
             from gtts import gTTS
-            lang = "vi" if (voice.lower().startswith("vi-") or "banmai" in voice.lower()) else "en"
+            lang = "vi" if (voice.lower().startswith("vi-") or voice.lower().startswith("custom:") or voice.lower().startswith("vieneu:") or "banmai" in voice.lower()) else "en"
             loop = asyncio.get_event_loop()
 
             def _run_gtts_fallback():
@@ -681,6 +732,14 @@ async def render_full_batch(
     """
     temp_dir = output_audio.parent / f"_tts_temp_{os.getpid()}"
     temp_dir.mkdir(parents=True, exist_ok=True)
+
+    # Nếu có voice custom RVC, dùng concurrency=1 để tránh nghẽn thread GPU/MPS trên macOS
+    try:
+        from engine.features.voice_clone.hybrid_tts import HybridTTS
+        if any(HybridTTS.get_instance().is_custom_voice(s.get("voice") or default_voice) for s in segments):
+            concurrency = 1
+    except Exception:
+        pass
 
     sem = asyncio.Semaphore(concurrency)
     tasks = []
@@ -913,7 +972,7 @@ def main():
 
     try:
         if args.action == "get_voices":
-            print(json.dumps({"success": True, "voices": VOICE_CATALOG}, ensure_ascii=False, indent=2))
+            print(json.dumps({"success": True, "voices": get_all_voices()}, ensure_ascii=False, indent=2))
             return
 
         elif args.action in ["split_script", "import_narration"]:
@@ -955,18 +1014,27 @@ def main():
                 sys.exit(1)
 
             with open(args.input_json, "r", encoding="utf-8") as f:
-                data = json.load(f)
+                raw_content = f.read()
 
-            segments = data.get("segments", [])
-            default_voice = data.get("default_voice", args.voice)
-            default_speed = float(data.get("default_speed", args.speed))
-            default_pitch = int(data.get("default_pitch", args.pitch))
-            pause_sec = float(data.get("pause_sec", args.pause))
-            lock_timeline = bool(data.get("lock_timeline", False) or args.lock_timeline)
+            try:
+                data = json.loads(raw_content)
+            except Exception:
+                data = {}
 
-            out_audio = Path(args.output_audio or data.get("output_audio", "output_tts.mp3"))
-            out_srt = Path(args.output_srt) if args.output_srt else (Path(data.get("output_srt")) if data.get("output_srt") else None)
-            out_vtt = Path(args.output_vtt) if args.output_vtt else (Path(data.get("output_vtt")) if data.get("output_vtt") else None)
+            if isinstance(data, dict) and "segments" in data:
+                segments = data.get("segments", [])
+            else:
+                segments = split_script_into_segments(raw_content, speed=args.speed, pause_sec=args.pause)
+
+            default_voice = (data.get("default_voice") if isinstance(data, dict) else None) or args.voice
+            default_speed = float((data.get("default_speed") if isinstance(data, dict) else None) or args.speed)
+            default_pitch = int((data.get("default_pitch") if isinstance(data, dict) else None) or args.pitch)
+            pause_sec = float((data.get("pause_sec") if isinstance(data, dict) else None) or args.pause)
+            lock_timeline = bool((data.get("lock_timeline") if isinstance(data, dict) else False) or args.lock_timeline)
+
+            out_audio = Path(args.output_audio or (data.get("output_audio") if isinstance(data, dict) else None) or "output_tts.mp3")
+            out_srt = Path(args.output_srt) if args.output_srt else (Path(data.get("output_srt")) if isinstance(data, dict) and data.get("output_srt") else None)
+            out_vtt = Path(args.output_vtt) if args.output_vtt else (Path(data.get("output_vtt")) if isinstance(data, dict) and data.get("output_vtt") else None)
 
             result = asyncio.run(render_full_batch(
                 segments=segments,

@@ -114,6 +114,16 @@ class Plugin(TTSBase):
     def _resolve_voice(self, voice: Optional[str]) -> str:
         v = (voice or "vi-VN-BanMai").strip()
         v_lower = v.lower()
+        # 0. Nhóm giọng VieNeu-TTS / Custom đã huấn luyện
+        if v.startswith("custom:") or v.startswith("vieneu:") or v.startswith("rvc:"):
+            return v
+        try:
+            from engine.features.voice_clone.voice_registry import VoiceProfileRegistry
+            reg = VoiceProfileRegistry()
+            if reg.voice_exists(v):
+                return f"custom:{reg.resolve_voice_id(v)}"
+        except Exception:
+            pass
         # 1. Nhóm Ban Mai (Google TTS)
         if v_lower in ("vi-vn-banmai", "vi-banmai", "banmai", "gtts", "google", "vi_gtts", "vi", "default", "preset"):
             return "gtts_vi"
@@ -213,6 +223,7 @@ class Plugin(TTSBase):
         """
         edge_items = []
         gtts_items = []
+        custom_items = []
 
         cfg = self.config or {}
         concurrency = ConcurrencyManager.get_num_workers(cfg, override_key="tts_num_workers")
@@ -221,7 +232,10 @@ class Plugin(TTSBase):
         for item in items:
             raw_v = item.get("voice") or default_voice
             resolved_v = self._resolve_voice(raw_v)
-            if resolved_v == "gtts_vi":
+            if resolved_v.startswith("custom:") or resolved_v.startswith("vieneu:") or resolved_v.startswith("rvc:"):
+                item["voice"] = resolved_v
+                custom_items.append(item)
+            elif resolved_v == "gtts_vi":
                 item["voice"] = "gtts_vi"
                 item["gtts_lang"] = "vi"
                 gtts_items.append(item)
@@ -284,11 +298,17 @@ class Plugin(TTSBase):
                 loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(loop)
             if loop.is_running():
+                from concurrent.futures import ThreadPoolExecutor
+                def _thread_runner():
+                    edge_loop = asyncio.new_event_loop()
+                    asyncio.set_event_loop(edge_loop)
+                    try:
+                        edge_loop.run_until_complete(_run_edge())
+                    finally:
+                        edge_loop.close()
                 try:
-                    # pyrefly: ignore [missing-import]
-                    import nest_asyncio
-                    nest_asyncio.apply()
-                    loop.run_until_complete(_run_edge())
+                    with ThreadPoolExecutor(max_workers=1) as pool:
+                        pool.submit(_thread_runner).result(timeout=120)
                 except Exception:
                     pass
             else:
@@ -296,6 +316,27 @@ class Plugin(TTSBase):
                     loop.run_until_complete(_run_edge())
                 except Exception:
                     asyncio.run(_run_edge())
+
+        # 3. Synthesize Custom / Hybrid RVC items
+        if custom_items:
+            try:
+                from engine.features.voice_clone.hybrid_tts import HybridTTS
+                hybrid = HybridTTS.get_instance()
+                for itm in custom_items:
+                    idx = itm["id"]
+                    out_p = itm["output_path"]
+                    text = itm["text"]
+                    voice = itm["voice"]
+                    item_speed = float(itm.get("speed_factor", speed_factor))
+                    try:
+                        res_p = hybrid.synthesize_segment(text, out_p, voice=voice, speed_factor=item_speed)
+                        is_ok = bool(res_p.exists() and res_p.stat().st_size > 500)
+                        results[idx] = (idx, out_p, is_ok)
+                    except Exception:
+                        results[idx] = (idx, out_p, False)
+            except Exception:
+                for itm in custom_items:
+                    results[itm["id"]] = (itm["id"], itm["output_path"], False)
 
         return [results[item["id"]] for item in items if item["id"] in results]
 

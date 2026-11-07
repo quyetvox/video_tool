@@ -47,6 +47,8 @@ Ví dụ sử dụng:
     parser.add_argument("-e", "--end", type=str, default=None, help="Kết thúc cắt (giây float hoặc dạng 'mm:ss' / 'hh:mm:ss')")
     parser.add_argument("-o", "--output", type=str, default=None, help="Đường dẫn file đầu ra (mặc định: tự động tăng số <tên_file>_cut_1.mp4)")
     parser.add_argument("--overwrite", action="store_true", help="Ghi đè file đầu ra nếu đã chỉ định -o")
+    parser.add_argument("-b", "--bitrate", type=str, default="auto", help="Bitrate video khi re-encode chính xác (mặc định: auto - tự động tính theo video gốc)")
+    parser.add_argument("--fps", type=str, default=None, help="Tốc độ khung hình FPS đầu ra (ví dụ: 24, 30, 60)")
     parser.add_argument("--accurate", action="store_true", help="Re-encode chính xác từng frame thay vì Stream Copy")
 
     args = parser.parse_args()
@@ -121,12 +123,21 @@ Ví dụ sử dụng:
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         temp_target = (out_path.parent / f".tmp_trim_{out_path.name}") if is_overwrite_input else out_path
+        parsed_fps = None
+        if args.fps:
+            try:
+                parsed_fps = float(str(args.fps).lower().replace("fps", "").strip())
+            except ValueError:
+                pass
+
         FFmpegUtils.trim_video(
             input_file=input_path,
             output_file=temp_target,
             start_sec=start_sec,
             end_sec=end_sec,
-            accurate=args.accurate
+            accurate=args.accurate,
+            bitrate=args.bitrate,
+            fps=parsed_fps,
         )
         if is_overwrite_input:
             temp_target.replace(out_path)

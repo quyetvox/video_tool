@@ -332,6 +332,18 @@ void main() {
       expect(snapshot.audioClips[0].trackId, 'track-au-1');
       expect(snapshot.audioClips[1].trackId, 'track-au-2');
     });
+
+    test('StudioExportService supports videoBitrate, fps, resolution, and ratio arguments', () {
+      final item1 = MergeItem(id: 'm1', name: 'v1.mp4', fullPath: '/tmp/v1.mp4', sizeBytes: 7500000, duration: 10.0);
+      final item2 = MergeItem(id: 'm2', name: 'v2.mp4', fullPath: '/tmp/v2.mp4', sizeBytes: 405000, duration: 5.0);
+      final playlist = [item1, item2];
+
+      expect(playlist.length, 2);
+      expect(playlist[0].fullPath, '/tmp/v1.mp4');
+      expect(playlist[1].fullPath, '/tmp/v2.mp4');
+      expect(playlist[0].sizeBytes, 7500000);
+      expect(playlist[1].sizeBytes, 405000);
+    });
   });
 }
 

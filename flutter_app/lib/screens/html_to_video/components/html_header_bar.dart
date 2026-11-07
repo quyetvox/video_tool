@@ -20,6 +20,7 @@ class HtmlHeaderBar extends StatelessWidget {
   final VoidCallback onStopRender;
   final VoidCallback onOpenOutputFolder;
   final VoidCallback? onSwitchToTtsStudio;
+  final VoidCallback? onOpenBatchConvert;
 
   const HtmlHeaderBar({
     super.key,
@@ -38,6 +39,7 @@ class HtmlHeaderBar extends StatelessWidget {
     required this.onStopRender,
     required this.onOpenOutputFolder,
     this.onSwitchToTtsStudio,
+    this.onOpenBatchConvert,
   });
 
   @override
@@ -107,6 +109,14 @@ class HtmlHeaderBar extends StatelessWidget {
             icon: Icons.record_voice_over_outlined,
             label: 'Soạn Giọng Đọc TTS',
             onPressed: isRunning ? null : onSwitchToTtsStudio,
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (onOpenBatchConvert != null) ...[
+          AppButton.secondary(
+            icon: Icons.playlist_play_rounded,
+            label: 'Convert Danh Sách',
+            onPressed: isRunning ? null : onOpenBatchConvert,
           ),
           const SizedBox(width: 6),
         ],

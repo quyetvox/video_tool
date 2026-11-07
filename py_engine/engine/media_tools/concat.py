@@ -82,7 +82,10 @@ Ví dụ sử dụng:
     parser.add_argument("-r", "--remove", type=str, nargs="+", default=None, help="Các khoảng rác cần cắt bỏ dạng 'start-end' (Ví dụ: --remove 00:15-00:30 01:10-01:20)")
     parser.add_argument("-o", "--output", type=str, default=None, help="Đường dẫn file đầu ra (mặc định: tự động sinh tên không trùng)")
     parser.add_argument("--overwrite", action="store_true", help="Ghi đè trực tiếp lên file video gốc khi cắt loại bỏ đoạn rác")
-    parser.add_argument("-b", "--bitrate", type=str, default="4.0M", help="Bitrate video đầu ra (mặc định: 4.0M sắc nét HD)")
+    parser.add_argument("-b", "--bitrate", type=str, default="auto", help="Bitrate video đầu ra (mặc định: auto - tự động tính theo bitrate gốc để chống phình dung lượng)")
+    parser.add_argument("--fps", type=str, default=None, help="Tốc độ khung hình FPS đầu ra (ví dụ: 24, 30, 60 hoặc '24 fps')")
+    parser.add_argument("--resolution", type=str, default=None, help="Độ phân giải đầu ra (ví dụ: '1920x1080', '1080x1920', '1280x720')")
+    parser.add_argument("--ratio", type=str, default=None, help="Tỷ lệ khung hình đầu ra (ví dụ: '16:9', '9:16', '1:1')")
     parser.add_argument("--accurate", action="store_true", help="Re-encode chính xác từng frame thay vì Stream Copy siêu tốc")
     parser.add_argument("--auto-normalize", action="store_true", help="Tự động chuẩn hóa kích thước/FPS/Audio khi ghép các video khác định dạng")
     parser.add_argument("--check-compat", action="store_true", help="Chỉ kiểm tra và in bảng thông số tương thích giữa các video mà không ghép")
@@ -139,7 +142,7 @@ Ví dụ sử dụng:
         ))
 
         try:
-            res_path = remove_video_ranges(target_video, remove_ranges, out_path, bitrate=args.bitrate, accurate=args.accurate)
+            res_path = remove_video_ranges(target_video, remove_ranges, out_path, bitrate=args.bitrate, fps=args.fps, accurate=args.accurate)
             in_size = format_size(target_video.stat().st_size)
             out_size = format_size(res_path.stat().st_size)
             console.print(f"\n🎉 [bold green]Cắt bỏ đoạn rác thành công![/bold green]")
@@ -170,7 +173,15 @@ Ví dụ sử dụng:
         ))
 
         try:
-            res_path = concat_videos(input_paths, out_path, bitrate=args.bitrate, auto_normalize=args.auto_normalize)
+            res_path = concat_videos(
+                input_paths,
+                out_path,
+                bitrate=args.bitrate,
+                fps=args.fps,
+                resolution=args.resolution,
+                ratio=args.ratio,
+                auto_normalize=args.auto_normalize,
+            )
             out_size = format_size(res_path.stat().st_size)
             console.print(f"\n🎉 [bold green]Ghép các video thành công![/bold green]")
             console.print(f"📁 File đầu ra: [cyan]{res_path}[/cyan]")

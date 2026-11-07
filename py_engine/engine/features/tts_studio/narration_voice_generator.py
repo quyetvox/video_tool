@@ -16,6 +16,9 @@ Standard:
 
 from __future__ import annotations
 
+import logging
+logger = logging.getLogger(__name__)
+
 try:
     from engine.paths import ENGINE_DIR as _ENGINE_DIR
 except ModuleNotFoundError:
@@ -356,6 +359,43 @@ async def synthesize_single_segment_async(
 
     v_clean = (voice or "").strip().lower()
     is_banmai = v_clean in ("vi-vn-banmai", "vi-banmai", "banmai", "gtts_vi", "ban_mai", "gtts", "google")
+    is_custom = (
+        v_clean.startswith("custom:")
+        or v_clean.startswith("vieneu:")
+        or v_clean.startswith("rvc:")
+    )
+
+    # 0. Nhóm Giọng cá nhân hóa (VieNeu-TTS / Voice Cloning)
+    if is_custom:
+        try:
+            from engine.features.voice_clone.hybrid_tts import HybridTTS
+            loop = asyncio.get_event_loop()
+
+            def _run_custom():
+                temp_p = temp_target.with_suffix(f".custom_raw_{os.getpid()}.mp3")
+                out_path = HybridTTS.get_instance().synthesize_segment(
+                    text=text,
+                    output_path=temp_p,
+                    voice=voice,
+                    speed_factor=speed,
+                    pitch_shift=pitch if pitch != 0 else None,
+                )
+                if out_path.exists() and out_path.stat().st_size > 500:
+                    out_path.replace(temp_target)
+                    return True
+                return False
+
+            ok = await loop.run_in_executor(None, _run_custom)
+            if ok and temp_target.exists() and temp_target.stat().st_size > 500:
+                temp_target.replace(target_file)
+                if target_file != cached_file:
+                    shutil.copyfile(target_file, cached_file)
+                dur = probe_audio_duration(target_file)
+                return target_file, dur, True
+        except Exception as e:
+            logger.warning(f"Lỗi khi tổng hợp giọng cá nhân hóa {voice}: {e}")
+            if temp_target.exists():
+                temp_target.unlink(missing_ok=True)
 
     # Nhóm Ban Mai (Google TTS): Tổng hợp trực tiếp qua gTTS
     if is_banmai:
@@ -418,7 +458,7 @@ async def synthesize_single_segment_async(
     # Fallback to gTTS if EdgeTTS failed
     try:
         from gtts import gTTS
-        lang = "vi" if voice.startswith("vi") else "en"
+        lang = "vi" if (voice.startswith("vi") or is_custom or is_banmai) else "en"
         raw_temp = target_file.with_suffix(f".gtts_raw_{os.getpid()}.mp3")
         tts = gTTS(text=text, lang=lang)
         tts.save(str(raw_temp))
@@ -591,8 +631,23 @@ async def render_narration_audio_track(
     )
     is_timeline_mode = lock_timeline if lock_timeline is not None else has_explicit
 
-    # 1. Synthesize all segments concurrently (max 4 concurrent connections)
-    sem = asyncio.Semaphore(4)
+    # Kiểm tra xem có phân đoạn nào dùng giọng cá nhân hóa (VieNeu-TTS) hay không
+    is_any_custom = (
+        voice.startswith("custom:")
+        or voice.startswith("vieneu:")
+        or voice.startswith("rvc:")
+        or any(
+            (s.get("voice") or "").startswith("custom:")
+            or (s.get("voice") or "").startswith("vieneu:")
+            or (s.get("voice") or "").startswith("rvc:")
+            for s in segments
+        )
+    )
+
+    # 1. Synthesize all segments:
+    # VieNeu-TTS chạy mô hình neural cục bộ tuần tự (Semaphore(1)) tránh tranh chấp lock/GPU/CPU.
+    # Edge-TTS chạy đồng thời 4 kết nối mạng nhanh chóng.
+    sem = asyncio.Semaphore(1 if is_any_custom else 4)
 
     async def _synth_one(seg: Dict[str, Any]) -> Tuple[int, Path, float, bool]:
         async with sem:

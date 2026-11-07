@@ -1386,9 +1386,16 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
   // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildVoiceAudioTab(AppConfig config) {
     final notifier = ref.read(configProvider.notifier);
+    final customVoices = ref.watch(enabledCustomVoicesProvider);
+    final customVoiceDropdownItems = customVoices.map((v) => DropdownMenuItem(
+      value: v.fullId,
+      child: Text('✨ ${v.name} (VieNeu)'),
+    )).toList();
 
     final isEnglish = config.targetLang.toLowerCase() == 'en';
-    final List<DropdownMenuItem<String>> defaultVoiceItems = isEnglish
+    final List<DropdownMenuItem<String>> defaultVoiceItems = [
+      ...customVoiceDropdownItems,
+      ...(isEnglish
         ? const [
             DropdownMenuItem(value: 'en-US-JennyNeural', child: Text('🇺🇸 en-US-JennyNeural (Nữ Mỹ - Tự nhiên)')),
             DropdownMenuItem(value: 'en-US-GuyNeural', child: Text('🇺🇸 en-US-GuyNeural (Nam Mỹ - Truyền cảm)')),
@@ -1405,9 +1412,12 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
             DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('🎙️ vi-VN-HoaiMyNeural (EdgeTTS Nữ)')),
             DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('🎙️ vi-VN-NamMinhNeural (EdgeTTS Nam)')),
             DropdownMenuItem(value: '0', child: Text('🔇 0 (Tắt TTS - Giữ 100% Âm Gốc)')),
-          ];
+          ]),
+    ];
 
-    final List<DropdownMenuItem<String>> maleVoiceItems = isEnglish
+    final List<DropdownMenuItem<String>> maleVoiceItems = [
+      ...customVoiceDropdownItems,
+      ...(isEnglish
         ? const [
             DropdownMenuItem(value: 'en-US-GuyNeural', child: Text('🇺🇸 en-US-GuyNeural (Nam Mỹ)')),
             DropdownMenuItem(value: 'en-US-ChristopherNeural', child: Text('🇺🇸 en-US-ChristopherNeural (Nam Mỹ)')),
@@ -1418,9 +1428,12 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
             DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('🎙️ vi-VN-NamMinhNeural (Nam EdgeTTS)')),
             DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('🌸 vi-VN-BanMai (Google TTS)')),
             DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('🎙️ vi-VN-HoaiMyNeural (Hoài My)')),
-          ];
+          ]),
+    ];
 
-    final List<DropdownMenuItem<String>> femaleVoiceItems = isEnglish
+    final List<DropdownMenuItem<String>> femaleVoiceItems = [
+      ...customVoiceDropdownItems,
+      ...(isEnglish
         ? const [
             DropdownMenuItem(value: 'en-US-JennyNeural', child: Text('🇺🇸 en-US-JennyNeural (Nữ Mỹ)')),
             DropdownMenuItem(value: 'en-US-AriaNeural', child: Text('🇺🇸 en-US-AriaNeural (Nữ Mỹ)')),
@@ -1431,13 +1444,16 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
             DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('🎙️ vi-VN-HoaiMyNeural (Hoài My - Nữ EdgeTTS)')),
             DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('🌸 vi-VN-BanMai (Google TTS)')),
             DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('🎙️ vi-VN-NamMinhNeural (Nam Minh)')),
-          ];
+          ]),
+    ];
 
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
         // ── 1. THUYẾT MINH AI (TTS) ──
-        _buildSectionHeader(isEnglish ? '1. THUYẾT MINH AI (EDGETTS ENGLISH)' : '1. THUYẾT MINH AI (EDGETTS)'),
+        _buildSectionHeader(
+          isEnglish ? '1. THUYẾT MINH AI (EDGETTS ENGLISH)' : '1. THUYẾT MINH AI (EDGETTS)',
+        ),
         const SizedBox(height: 8),
 
         _buildDropdownRow(
@@ -1999,8 +2015,8 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return AppSectionHeader(title: title);
+  Widget _buildSectionHeader(String title, {Widget? trailing}) {
+    return AppSectionHeader(title: title, trailing: trailing);
   }
 
   Widget _buildToggleRow({

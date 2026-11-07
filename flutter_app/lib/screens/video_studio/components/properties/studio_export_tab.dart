@@ -214,8 +214,9 @@ class StudioExportTab extends StatelessWidget {
           dropdownColor: c.surface,
           style: TextStyle(color: c.textPrimary, fontSize: 10.5),
           items: const [
+            DropdownMenuItem(value: 'auto', child: Text('⚡ Tự động (Khớp theo video gốc - Khuyên dùng)')),
             DropdownMenuItem(value: '6M', child: Text('6.0M (Siêu nét - 2K/4K)')),
-            DropdownMenuItem(value: '4M', child: Text('4.0M (Chuẩn nét - Mặc định)')),
+            DropdownMenuItem(value: '4M', child: Text('4.0M (Chuẩn nét)')),
             DropdownMenuItem(value: '2.5M', child: Text('2.5M (Trung bình - Cân bằng)')),
             DropdownMenuItem(value: '1.5M', child: Text('1.5M (Tiết kiệm dung lượng)')),
             DropdownMenuItem(value: '0.5M', child: Text('0.5M (Siêu nhẹ - Chia sẻ nhanh)')),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/custom_voice_service.dart';
 import '../../../../models/app_config.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../config_input_fields.dart';
@@ -6,11 +7,13 @@ import '../config_input_fields.dart';
 class ConfigVoiceTtsSection extends StatelessWidget {
   final AppConfig cfg;
   final void Function(AppConfig Function(AppConfig)) onUpdate;
+  final List<CustomVoiceInfo>? customVoices;
 
   const ConfigVoiceTtsSection({
     super.key,
     required this.cfg,
     required this.onUpdate,
+    this.customVoices,
   });
 
   static const _englishVoices = [
@@ -82,11 +85,27 @@ class ConfigVoiceTtsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final voices = customVoices ?? CustomVoiceService.loadVoicesFromDisk().where((v) => v.isEnabled).toList();
     final isEnglish = cfg.targetLang.toLowerCase() == 'en';
-    final voiceOptions = isEnglish ? _englishVoices : _vietnameseVoices;
-    final voiceMaleOptions = isEnglish ? _englishMaleVoices : _vietnameseMaleVoices;
-    final voiceFemaleOptions = isEnglish ? _englishFemaleVoices : _vietnameseFemaleVoices;
-    final voiceLabels = isEnglish ? _englishVoiceLabels : _vietnameseVoiceLabels;
+    final customIds = voices.map((v) => v.fullId).toList();
+    final customLabels = {for (final v in voices) v.fullId: '✨ ${v.name} (VieNeu)'};
+
+    final voiceOptions = [
+      ...(isEnglish ? _englishVoices : _vietnameseVoices),
+      ...customIds,
+    ];
+    final voiceMaleOptions = [
+      ...(isEnglish ? _englishMaleVoices : _vietnameseMaleVoices),
+      ...customIds,
+    ];
+    final voiceFemaleOptions = [
+      ...(isEnglish ? _englishFemaleVoices : _vietnameseFemaleVoices),
+      ...customIds,
+    ];
+    final voiceLabels = {
+      ...(isEnglish ? _englishVoiceLabels : _vietnameseVoiceLabels),
+      ...customLabels,
+    };
 
     return SettingsSectionCard(
       title: '5. Giọng Đọc Lồng Tiếng AI (TTS & Voice)',
@@ -99,7 +118,7 @@ class ConfigVoiceTtsSection extends StatelessWidget {
           w1: ConfigDropdown(
             label: 'Công cụ TTS (engine):',
             value: cfg.ttsEngine,
-            options: const ['edge_tts', 'gtts', 'coqui', 'fpt'],
+            options: const ['edge_tts', 'vieneu', 'gtts', 'coqui', 'fpt'],
             onChanged: (val) {
               if (val != null) onUpdate((c) => c.copyWith(ttsEngine: val));
             },

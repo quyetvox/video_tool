@@ -16,6 +16,7 @@ import 'font_discovery_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/studio_asset.dart';
 import 'asset_library_service.dart';
+import 'custom_voice_service.dart';
 
 // ── Root Directory ───────────────────────────────────────────────
 final projectRootProvider = StateProvider<String>((ref) {
@@ -271,4 +272,70 @@ final assetsLibraryProvider = FutureProvider.autoDispose<List<StudioAsset>>((ref
 /// Khi bật (true): Tự động thu gọn thanh điều hướng bên trái và toàn bộ các panel xung quanh
 /// để giải phóng 100% diện tích làm việc cho khung video. Bấm lại hoặc ESC để mở lại.
 final appFocusModeProvider = StateProvider<bool>((ref) => false);
+
+// ── Custom Trained Voices Provider (VieNeu-TTS) ───────────────────
+final customVoicesProvider = StateNotifierProvider<CustomVoicesNotifier, List<CustomVoiceInfo>>((ref) {
+  return CustomVoicesNotifier();
+});
+
+/// Chỉ trả về các giọng cá nhân đã được BẬT kích hoạt để đưa vào các Dropdown thuyết minh
+final enabledCustomVoicesProvider = Provider<List<CustomVoiceInfo>>((ref) {
+  final all = ref.watch(customVoicesProvider);
+  return all.where((v) => v.isEnabled).toList();
+});
+
+class CustomVoicesNotifier extends StateNotifier<List<CustomVoiceInfo>> {
+  CustomVoicesNotifier() : super([]) {
+    refresh();
+  }
+
+  void refresh() {
+    state = CustomVoiceService.loadVoicesFromDisk();
+  }
+
+  Future<CustomVoiceInfo?> trainVoice({
+    required String name,
+    required String audioPath,
+    String? id,
+    bool isEnabled = true,
+    void Function(double pct, String stage, String msg)? onProgress,
+  }) async {
+    final newVoice = await CustomVoiceService.trainVoice(
+      name: name,
+      audioPath: audioPath,
+      id: id,
+      isEnabled: isEnabled,
+      onProgress: onProgress,
+    );
+    if (newVoice != null) {
+      refresh();
+    }
+    return newVoice;
+  }
+
+  Future<bool> updateVoiceName(String voiceId, String newName) async {
+    final ok = await CustomVoiceService.updateVoiceName(voiceId, newName);
+    if (ok) {
+      refresh();
+    }
+    return ok;
+  }
+
+  Future<bool> toggleVoiceEnabled(String voiceId, bool isEnabled) async {
+    final ok = await CustomVoiceService.toggleVoiceEnabled(voiceId, isEnabled);
+    if (ok) {
+      refresh();
+    }
+    return ok;
+  }
+
+  Future<bool> deleteVoice(String voiceId) async {
+    final ok = await CustomVoiceService.deleteVoice(voiceId);
+    if (ok) {
+      refresh();
+    }
+    return ok;
+  }
+}
+
 

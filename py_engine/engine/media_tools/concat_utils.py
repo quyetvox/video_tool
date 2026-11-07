@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -7,6 +8,87 @@ from typing import List, Tuple, Optional, Dict, Any
 
 from engine.shared.ffmpeg_utils import FFmpegUtils
 from engine.media_tools.trimmer_utils import get_unique_trim_path, parse_time_str
+
+
+def parse_fps(fps_val: Optional[Any]) -> Optional[float]:
+    """Parse FPS string or number into float (e.g. '24 fps', '24' -> 24.0)."""
+    if fps_val is None:
+        return None
+    s = str(fps_val).strip().lower().replace("fps", "").strip()
+    if not s or s in ("auto", "original", "none"):
+        return None
+    try:
+        f = float(s)
+        return f if f > 0 else None
+    except ValueError:
+        return None
+
+
+def parse_resolution(res_str: Optional[str]) -> Optional[Tuple[int, int]]:
+    """Parse resolution string into (width, height) (e.g. '1920x1080', '1080x1920 (Dọc 9:16)' -> (1080, 1920))."""
+    if not res_str:
+        return None
+    s = str(res_str).strip().lower()
+    if "giữ nguyên" in s or "original" in s:
+        return None
+    m = re.search(r"(\d{3,4})\s*[xX*:]\s*(\d{3,4})", s)
+    if m:
+        w, h = int(m.group(1)), int(m.group(2))
+        return (w & ~1, h & ~1)
+    return None
+
+
+def parse_ratio(ratio_str: Optional[str]) -> Optional[str]:
+    """Parse aspect ratio into standard format ('16:9', '9:16', '1:1')."""
+    if not ratio_str:
+        return None
+    s = str(ratio_str).strip().lower()
+    if "9:16" in s or "dọc" in s or "tiktok" in s:
+        return "9:16"
+    if "16:9" in s or "ngang" in s:
+        return "16:9"
+    if "1:1" in s or "vuông" in s:
+        return "1:1"
+    return None
+
+
+def resolve_effective_bitrate(
+    bitrate: Optional[str],
+    video_details: List[Dict[str, Any]],
+    default_if_unknown: str = "2.5M"
+) -> str:
+    """
+    Resolve effective video bitrate.
+    - If user explicitly provided bitrate (e.g. '2.5M', '1500k', '4M', '0.5M'):
+      Normalizes and returns it.
+    - If 'auto', 'default' or None:
+      Calculates the average bitrate from source video sizes and durations so
+      joining e.g. 7.5MB + 405KB will NOT inflate to 25MB!
+    """
+    b_str = str(bitrate or "auto").strip()
+    if b_str.lower() in ("auto", "none", "", "default"):
+        total_size_bytes = sum(v.get("size_bytes", 0) for v in video_details)
+        total_dur = sum(v.get("duration", 0) for v in video_details)
+        if total_dur > 0 and total_size_bytes > 0:
+            avg_bps = (total_size_bytes * 8) / total_dur
+            v_bps = max(400_000, avg_bps - 192_000)
+            target_bps = int(v_bps * 1.10)
+            clamped_kbps = max(500, min(6000, target_bps // 1000))
+            return f"{clamped_kbps}k"
+        return default_if_unknown
+
+    b_upper = b_str.upper()
+    if b_upper.endswith("M"):
+        return b_str
+    elif b_upper.endswith("K"):
+        return b_str.lower()
+    elif b_str.replace(".", "").isdigit():
+        val = float(b_str)
+        if val < 50:
+            return f"{b_str}M"
+        else:
+            return f"{int(val)}k"
+    return b_str
 
 
 def calculate_keep_ranges(total_duration: float, remove_ranges: List[Tuple[float, float]]) -> List[Tuple[float, float]]:
@@ -150,16 +232,21 @@ def check_video_compatibility(input_paths: List[Path]) -> Dict[str, Any]:
 def concat_videos(
     input_paths: List[Path],
     output_path: Optional[Path] = None,
-    bitrate: str = "4.0M",
+    bitrate: str = "auto",
+    fps: Optional[Any] = None,
+    resolution: Optional[str] = None,
+    ratio: Optional[str] = None,
     auto_normalize: bool = False
 ) -> Path:
     """
     Concatenate multiple video files into a single video output.
-    - If all inputs are 100% compatible: Uses ultra-fast stream copy via concat demuxer (<0.5s).
-    - If inputs differ:
+    - If all inputs are 100% compatible and no transcoding transforms (fps, resolution, ratio) requested:
+      Uses ultra-fast stream copy via concat demuxer (<0.5s Lossless).
+    - If inputs differ or transforms requested:
       - If auto_normalize is False: Raises ValueError with compatibility differences.
-      - If auto_normalize is True: Re-encodes with Apple Silicon hardware acceleration,
-        standardizing resolution (scale+pad), FPS (30fps), and Audio (44.1kHz stereo with silent stream generator).
+      - If auto_normalize is True: Re-encodes with Hardware Acceleration (VideoToolbox/NVENC/libx264),
+        standardizing resolution (scale+pad), target FPS (default source FPS or user FPS),
+        and Audio (44.1kHz stereo with silent stream generator).
     """
     if not input_paths:
         raise ValueError("No input video files provided for concatenation.")
@@ -188,8 +275,12 @@ def concat_videos(
 
     # Check compatibility across all video inputs
     compat_info = check_video_compatibility(resolved_inputs)
+    target_fps_val = parse_fps(fps)
+    target_res = parse_resolution(resolution)
+    target_ratio = parse_ratio(ratio)
+    has_custom_transform = bool(target_fps_val is not None or target_res is not None or target_ratio is not None)
 
-    if compat_info["compatible"]:
+    if compat_info["compatible"] and not has_custom_transform:
         # 🚀 Mode 1: Fast Stream Copy Concat via concat demuxer (<0.5s Lossless)
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
             list_file = Path(f.name)
@@ -221,13 +312,35 @@ def concat_videos(
         diffs_str = "; ".join(compat_info["diffs"])
         raise ValueError(f"Các video không cùng định dạng ({diffs_str}). Vui lòng bật Auto-Normalize để chuẩn hóa và ghép video.")
 
-    # 🎯 Mode 2: Hardware-Accelerated Auto-Normalize Concat (Apple Silicon VideoToolbox)
+    # 🎯 Mode 2: Hardware-Accelerated Auto-Normalize Concat (Apple Silicon VideoToolbox / NVENC / CPU)
     v_details = compat_info["videos"]
-    # Determine target resolution (max width and height or first video resolution)
-    target_w = v_details[0]["width"] or 1080
-    target_h = v_details[0]["height"] or 1920
+    effective_bitrate = resolve_effective_bitrate(bitrate, v_details)
+
+    # Determine target resolution & aspect ratio
+    if target_res:
+        target_w, target_h = target_res
+    else:
+        target_w = v_details[0]["width"] or 1080
+        target_h = v_details[0]["height"] or 1920
+
+    if target_ratio == "9:16":
+        if target_w > target_h:
+            target_w, target_h = 1080, 1920
+    elif target_ratio == "16:9":
+        if target_h > target_w:
+            target_w, target_h = 1920, 1080
+    elif target_ratio == "1:1":
+        dim = min(target_w, target_h)
+        target_w, target_h = dim, dim
+
     target_w = target_w & ~1
     target_h = target_h & ~1
+
+    # Determine target FPS
+    if target_fps_val is not None:
+        target_fps = target_fps_val
+    else:
+        target_fps = round(float(v_details[0].get("fps", 30.0) or 30.0), 2)
 
     inputs = []
     filters = []
@@ -235,10 +348,10 @@ def concat_videos(
     for idx, (p, v_info) in enumerate(zip(resolved_inputs, v_details)):
         inputs.extend(["-i", str(p)])
         
-        # Video filter: Scale with aspect ratio preservation + pad with centered (ow-iw)/2:(oh-ih)/2 + fixed 30fps
+        # Video filter: Scale with aspect ratio preservation + pad with centered (ow-iw)/2:(oh-ih)/2 + target fps
         v_filter = (
             f"[{idx}:v]scale={target_w}:{target_h}:force_original_aspect_ratio=decrease,"
-            f"pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=30,format=nv12[v{idx}];"
+            f"pad={target_w}:{target_h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps={target_fps},format=nv12[v{idx}];"
         )
 
         # Audio filter: Resample to 44.1kHz Stereo or generate silent audio if video is mute
@@ -257,13 +370,14 @@ def concat_videos(
 
     filter_complex = "".join(filters)
 
+    hw_encoder = FFmpegUtils.get_hardware_h264_encoder()
     cmd_hw = [
         "ffmpeg", "-y"
     ] + inputs + [
         "-filter_complex", filter_complex,
         "-map", "[vout]",
         "-map", "[aout]",
-        "-c:v", "h264_videotoolbox", "-b:v", str(bitrate),
+        "-c:v", hw_encoder, "-b:v", str(effective_bitrate),
         "-c:a", "aac", "-b:a", "192k",
         str(actual_export_path)
     ]
@@ -277,7 +391,7 @@ def concat_videos(
             "-filter_complex", filter_complex,
             "-map", "[vout]",
             "-map", "[aout]",
-            "-c:v", "libx264", "-preset", "ultrafast", "-b:v", str(bitrate),
+            "-c:v", "libx264", "-preset", "ultrafast", "-b:v", str(effective_bitrate),
             "-c:a", "aac", "-b:a", "192k",
             str(actual_export_path)
         ]
@@ -293,7 +407,8 @@ def remove_video_ranges(
     input_path: Path,
     remove_ranges: List[Tuple[float, float]],
     output_path: Optional[Path] = None,
-    bitrate: str = "4.0M",
+    bitrate: str = "auto",
+    fps: Optional[Any] = None,
     accurate: bool = False
 ) -> Path:
     """
@@ -309,6 +424,13 @@ def remove_video_ranges(
     total_duration = float(probe_data.get("format", {}).get("duration", 0))
     if total_duration <= 0:
         raise ValueError(f"Could not determine video duration for: {input_path}")
+
+    target_fps_val = parse_fps(fps)
+    v_info = {
+        "size_bytes": input_path.stat().st_size if input_path.exists() else 0,
+        "duration": total_duration,
+    }
+    effective_bitrate = resolve_effective_bitrate(bitrate, [v_info])
 
     keep_ranges = calculate_keep_ranges(total_duration, remove_ranges)
 
@@ -327,17 +449,21 @@ def remove_video_ranges(
     # If only 1 keep range spanning the whole video, copy or simple trim
     if len(keep_ranges) == 1:
         k_start, k_end = keep_ranges[0]
-        if k_start <= 0.1 and k_end >= total_duration - 0.1:
+        if k_start <= 0.1 and k_end >= total_duration - 0.1 and target_fps_val is None:
             if not is_same_file:
                 shutil.copy2(input_path, target_output)
             return target_output
-        FFmpegUtils.trim_video(input_path, actual_export_path, start_sec=k_start, end_sec=k_end, accurate=accurate)
+        FFmpegUtils.trim_video(
+            input_path, actual_export_path,
+            start_sec=k_start, end_sec=k_end,
+            accurate=accurate, bitrate=effective_bitrate, fps=target_fps_val
+        )
         if is_same_file:
             shutil.move(actual_export_path, target_output)
         return target_output
 
     # Mode 1: Ultra-fast Stream Copy Concat (Giải pháp 1)
-    if not accurate:
+    if not accurate and target_fps_val is None:
         try:
             with tempfile.TemporaryDirectory() as temp_dir:
                 chunk_files = []
@@ -396,10 +522,14 @@ def remove_video_ranges(
                 "-ss", f"{k_start:.3f}",
                 "-i", str(input_path),
                 "-t", f"{dur:.3f}",
-                "-c:v", hw_encoder, "-b:v", str(bitrate), "-pix_fmt", "yuv420p",
+                "-c:v", hw_encoder, "-b:v", str(effective_bitrate), "-pix_fmt", "yuv420p",
+            ]
+            if target_fps_val is not None:
+                cmd_chunk.extend(["-r", str(target_fps_val)])
+            cmd_chunk.extend([
                 "-c:a", "aac", "-b:a", "192k",
                 chunk_p
-            ]
+            ])
             res_chunk = subprocess.run(cmd_chunk, capture_output=True)
             if res_chunk.returncode != 0 or not os.path.exists(chunk_p):
                 cmd_sw = [
@@ -407,10 +537,14 @@ def remove_video_ranges(
                     "-ss", f"{k_start:.3f}",
                     "-i", str(input_path),
                     "-t", f"{dur:.3f}",
-                    "-c:v", "libx264", "-preset", "ultrafast", "-b:v", str(bitrate), "-pix_fmt", "yuv420p",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-b:v", str(effective_bitrate), "-pix_fmt", "yuv420p",
+                ]
+                if target_fps_val is not None:
+                    cmd_sw.extend(["-r", str(target_fps_val)])
+                cmd_sw.extend([
                     "-c:a", "aac", "-b:a", "192k",
                     chunk_p
-                ]
+                ])
                 subprocess.run(cmd_sw, capture_output=True, check=True)
 
         list_file = os.path.join(temp_dir, "chunks.txt")

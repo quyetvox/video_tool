@@ -176,6 +176,16 @@ class MovieReviewTTS:
         if not voice:
             return ("edge", "vi-VN-HoaiMyNeural")
         clean = voice.strip()
+        # 0. Nhóm giọng VieNeu / Custom đã huấn luyện
+        if clean.startswith("custom:") or clean.startswith("vieneu:") or clean.startswith("rvc:"):
+            return ("vieneu", clean)
+        try:
+            from engine.features.voice_clone.voice_registry import VoiceProfileRegistry
+            reg = VoiceProfileRegistry()
+            if reg.voice_exists(clean):
+                return ("vieneu", f"custom:{reg.resolve_voice_id(clean)}")
+        except Exception:
+            pass
         if clean in cls.VOICE_MAP:
             return cls.VOICE_MAP[clean]
         # Thử case-insensitive
@@ -186,6 +196,29 @@ class MovieReviewTTS:
         if clean.startswith("en-") or clean.startswith("vi-") or clean.startswith("zh-"):
             return ("edge", clean)
         return ("edge", "vi-VN-HoaiMyNeural")
+
+    @classmethod
+    def list_available_voices(cls) -> List[Dict[str, Any]]:
+        """Lấy danh mục toàn bộ giọng bao gồm các giọng chuẩn và giọng VieNeu tùy chỉnh đã huấn luyện."""
+        voices = [
+            {"id": "vi-VN-HoaiMyNeural", "name": "Hoài My (Nữ truyền cảm)", "lang": "vi"},
+            {"id": "vi-VN-NamMinhNeural", "name": "Nam Minh (Nam ấm áp)", "lang": "vi"},
+            {"id": "vi-VN-BanMai", "name": "Ban Mai (Google TTS)", "lang": "vi"},
+            {"id": "en-US-JennyNeural", "name": "Jenny (US Nữ)", "lang": "en"},
+            {"id": "en-US-GuyNeural", "name": "Guy (US Nam)", "lang": "en"},
+        ]
+        try:
+            from engine.features.voice_clone.voice_registry import VoiceProfileRegistry
+            for cv in VoiceProfileRegistry().list_voices():
+                voices.append({
+                    "id": f"custom:{cv['id']}",
+                    "name": f"✨ {cv['name']} (VieNeu)",
+                    "lang": "vi",
+                    "custom": True,
+                })
+        except Exception:
+            pass
+        return voices
 
     @classmethod
     def get_audio_duration(cls, audio_file: Path) -> float:
@@ -332,7 +365,20 @@ class MovieReviewTTS:
 
         success = False
 
-        if is_en:
+        if engine_type in ("vieneu", "custom", "rvc_hybrid"):
+            try:
+                from engine.features.voice_clone.hybrid_tts import HybridTTS
+                HybridTTS.get_instance().synthesize_segment(
+                    norm_text, out_file, voice=voice_code, speed_factor=speed_factor
+                )
+                success = bool(out_file.exists() and out_file.stat().st_size > 500)
+            except Exception as e:
+                if log_callback:
+                    log_callback("warning", f"Lỗi VieNeu TTS ({voice_code}): {e}, fallback sang Hoài My...")
+                success = asyncio.run(
+                    cls._async_synth_edge_single(norm_text, "vi-VN-HoaiMyNeural", speed_factor, out_file)
+                )
+        elif is_en:
             # ── Nhánh Tiếng Anh ──────────────────────────────────────────────
             if engine_type == "gtts":
                 success = cls._synth_gtts_single(norm_text, out_file, speed_factor, lang="en")

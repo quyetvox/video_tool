@@ -305,6 +305,7 @@ class TestLectureIllustrator(unittest.TestCase):
 
     def test_cjk_secondary_font_auto_resolution(self):
         """Kiểm chứng phụ đề song ngữ tự động chọn font CJK chuẩn khi có ký tự tiếng Trung/Nhật/Hàn."""
+        # pyrefly: ignore[missing-import]
         from lecture_illustrator.subtitles import resolve_secondary_font_name, has_cjk_characters, get_default_cjk_font
         self.assertTrue(has_cjk_characters("神经网络"))
         self.assertFalse(has_cjk_characters("Neural Network"))
@@ -364,6 +365,7 @@ class TestLectureIllustrator(unittest.TestCase):
 
     def test_resolve_hardware_config_and_workers(self):
         """Kiểm tra đọc num_workers và device chính xác từ config.yaml."""
+        # pyrefly: ignore[missing-import]
         from lecture_illustrator.common import resolve_hardware_config
 
         # 1. Config với num_workers = 6 và device = auto

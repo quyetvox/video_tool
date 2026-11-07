@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../../core/app_colors.dart';
+import '../../../../core/providers.dart';
 import '../../../../core/python_bridge.dart';
 import '../../../../models/video_file.dart';
 import '../../../../utils/time_format_utils.dart';
@@ -132,6 +133,7 @@ class _LecturePropertiesInspectorState
 
   Widget _buildPropertiesMainTab(AppFallbackPalette c) {
     final state = widget.state;
+    final customVoices = ref.watch(enabledCustomVoicesProvider);
     final file = widget.videoFile;
     final isProcessing = state.isAnalyzing || state.isRendering;
 
@@ -582,6 +584,13 @@ class _LecturePropertiesInspectorState
                   }
                 },
                 itemBuilder: (context) => [
+                  if (customVoices.isNotEmpty) ...[
+                    ...customVoices.map((cv) => PopupMenuItem(
+                      value: cv.fullId,
+                      child: Text('✨ ${cv.name} (VieNeu)', style: const TextStyle(fontSize: 12)),
+                    )),
+                    const PopupMenuDivider(),
+                  ],
                   const PopupMenuItem(
                     value: 'ban_mai',
                     child: Text('🎙️ Ban Mai (Nữ Bắc - Tiếng Việt)', style: TextStyle(fontSize: 12)),
@@ -622,12 +631,15 @@ class _LecturePropertiesInspectorState
                         child: Text(
                           state.config.voiceMode == 'tts_dub'
                               ? () {
-                                  final v = state.config.ttsVoice.toLowerCase();
-                                  if (v == 'ban_mai') return '🎙️ Ban Mai (Việt)';
-                                  if (v == 'hoai_my') return '🎙️ Hoài My (Việt)';
-                                  if (v == 'nam_minh') return '🎙️ Nam Minh (Việt)';
-                                  if (v.contains('jenny')) return '🇬🇧 Jenny (Anh)';
-                                  if (v.contains('guy')) return '🇬🇧 Guy (Anh)';
+                                  final v = state.config.ttsVoice;
+                                  final matchCustom = customVoices.where((cv) => cv.fullId == v || cv.id == v).firstOrNull;
+                                  if (matchCustom != null) return '✨ ${matchCustom.name}';
+                                  final vLow = v.toLowerCase();
+                                  if (vLow == 'ban_mai') return '🎙️ Ban Mai (Việt)';
+                                  if (vLow == 'hoai_my') return '🎙️ Hoài My (Việt)';
+                                  if (vLow == 'nam_minh') return '🎙️ Nam Minh (Việt)';
+                                  if (vLow.contains('jenny')) return '🇬🇧 Jenny (Anh)';
+                                  if (vLow.contains('guy')) return '🇬🇧 Guy (Anh)';
                                   return '🎙️ TTS (${state.config.ttsVoice})';
                                 }()
                               : '🎵 Giọng Gốc',

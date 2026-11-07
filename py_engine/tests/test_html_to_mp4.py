@@ -153,8 +153,8 @@ class TestHTMLToMP4(unittest.TestCase):
             mock_proc.stdin = MagicMock()
             mock_popen.return_value = mock_proc
 
-            def side_effect(*args, **kwargs):
-                out_mp4.write_bytes(b"dummy")
+            def side_effect(cmd, *args, **kwargs):
+                Path(cmd[-1]).write_bytes(b"dummy")
                 return mock_proc
 
             mock_popen.side_effect = side_effect
@@ -241,6 +241,69 @@ class TestHTMLToMP4(unittest.TestCase):
                 duration=3.0,
             )
             self.assertEqual(res, out_mp4.resolve())
+
+    def test_burn_subtitles_preserves_scene_captions(self):
+        """Kiểm tra khi burn_subtitles=False, giữ nguyên phụ đề có sẵn trong scene (không ẩn #cap, không đè window.VIDEO.captions)."""
+        converter = HTMLToMP4Converter()
+        test_html = self.workspace / "preserve_cap.html"
+        test_html.write_text("<div id='cap'>Existing Subtitle</div>", encoding="utf-8")
+        out_mp4 = self.workspace / "preserve_cap.mp4"
+        script_file = self.workspace / "preserve_script.txt"
+        script_file.write_text("[0:00.00 - 0:02.00] New Subtitle From Script.", encoding="utf-8")
+
+        dummy_audio = self.workspace / "dummy.mp3"
+        dummy_audio.write_bytes(b"ID3" + b"\x00" * 200)
+
+        with patch("html_to_mp4._get_playwright") as mock_pw, \
+             patch("html_to_mp4._launch") as mock_launch, \
+             patch("subprocess.Popen") as mock_popen, \
+             patch("html_to_mp4.FFmpegUtils.get_audio_duration", return_value=2.0):
+            mock_proc = MagicMock()
+            mock_proc.returncode = 0
+            mock_proc.stdin = MagicMock()
+
+            def side_effect(cmd, *args, **kwargs):
+                Path(cmd[-1]).write_bytes(b"dummy")
+                return mock_proc
+
+            mock_popen.side_effect = side_effect
+
+            mock_page = MagicMock()
+            mock_browser = MagicMock()
+            mock_browser.new_page.return_value = mock_page
+            mock_launch.return_value = mock_browser
+
+            # 1. Khi burn_subtitles=False: giữ nguyên phụ đề scene, không ẩn #cap và không ghi đè captions
+            converter.convert(
+                html_input=test_html,
+                output_mp4=out_mp4,
+                audio_path=dummy_audio,
+                script_path=script_file,
+                burn_subtitles=False,
+                duration=2.0,
+                num_workers=1,
+            )
+
+            eval_scripts = [call[0][0] for call in mock_page.evaluate.call_args_list if call[0] and isinstance(call[0][0], str)]
+            for script in eval_scripts:
+                self.assertNotIn("capEl.style.display = 'none'", script, "Khi burn_subtitles=False, không được ẩn #cap!")
+                self.assertNotIn("window.VIDEO.captions[i][2]", script, "Khi burn_subtitles=False, không được đè window.VIDEO.captions!")
+
+            # 2. Khi burn_subtitles=True: ẩn #cap khi burn phụ đề ASS qua FFmpeg
+            out_mp4_burn = self.workspace / "burned.mp4"
+            mock_page.reset_mock()
+            converter.convert(
+                html_input=test_html,
+                output_mp4=out_mp4_burn,
+                audio_path=dummy_audio,
+                script_path=script_file,
+                burn_subtitles=True,
+                duration=2.0,
+                num_workers=1,
+            )
+            eval_scripts_burn = [call[0][0] for call in mock_page.evaluate.call_args_list if call[0] and isinstance(call[0][0], str)]
+            has_hide_cap = any("capEl.style.display = 'none'" in s for s in eval_scripts_burn)
+            self.assertTrue(has_hide_cap, "Khi burn_subtitles=True và ASS được burn, #cap phải được ẩn để tránh đè phụ đề đôi!")
 
     def test_master_audio_key_resolution_for_tts(self):
         """Kiểm tra trích xuất key master_audio từ kết quả render narration để mux TTS vào video."""

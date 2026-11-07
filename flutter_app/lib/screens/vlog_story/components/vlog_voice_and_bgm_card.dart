@@ -1,9 +1,11 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/app_colors.dart';
+import '../../../../core/providers.dart';
 import '../controllers/vlog_story_controller.dart';
 
-class VlogVoiceAndBgmCard extends StatelessWidget {
+class VlogVoiceAndBgmCard extends ConsumerWidget {
   final VlogStoryState state;
   final VlogStoryController controller;
 
@@ -14,8 +16,9 @@ class VlogVoiceAndBgmCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
+    final customVoices = ref.watch(enabledCustomVoicesProvider);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -54,21 +57,31 @@ class VlogVoiceAndBgmCard extends StatelessWidget {
             children: [
               Expanded(
                 flex: 3,
-                child: DropdownButtonFormField<String>(
-                  value: state.voice,
-                  decoration: InputDecoration(
-                    labelText: 'Giọng Đọc TTS',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'hoai_my', child: Text('🌸 Hoài My (Nữ Microsoft)', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: 'ban_mai', child: Text('🎙️ Ban Mai (Nữ Google)', style: TextStyle(fontSize: 12))),
-                    DropdownMenuItem(value: 'nam_minh', child: Text('👔 Nam Minh (Nam Microsoft)', style: TextStyle(fontSize: 12))),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: state.voice,
+                        decoration: InputDecoration(
+                          labelText: 'Giọng Đọc TTS',
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        items: [
+                          ...customVoices.map((cv) => DropdownMenuItem(
+                            value: cv.fullId,
+                            child: Text('✨ ${cv.name} (VieNeu)', style: const TextStyle(fontSize: 12, color: Colors.amberAccent)),
+                          )),
+                          const DropdownMenuItem(value: 'hoai_my', child: Text('🌸 Hoài My (Nữ Microsoft)', style: TextStyle(fontSize: 12))),
+                          const DropdownMenuItem(value: 'ban_mai', child: Text('🎙️ Ban Mai (Nữ Google)', style: TextStyle(fontSize: 12))),
+                          const DropdownMenuItem(value: 'nam_minh', child: Text('👔 Nam Minh (Nam Microsoft)', style: TextStyle(fontSize: 12))),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) controller.setVoice(val);
+                        },
+                      ),
+                    ),
                   ],
-                  onChanged: (val) {
-                    if (val != null) controller.setVoice(val);
-                  },
                 ),
               ),
               const SizedBox(width: 10),

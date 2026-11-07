@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/engine_resolver.dart';
 import '../../../core/python_bridge.dart';
 import '../../../core/providers.dart';
+import '../../../core/custom_voice_service.dart';
 import '../models/tts_models.dart';
 
 final ttsStudioProvider =
@@ -21,20 +22,26 @@ class TtsStudioController extends StateNotifier<TtsStudioState> {
 
   TtsStudioController([this._ref]) : super(const TtsStudioState()) {
     _initPlayer();
+    loadAvailableVoices();
   }
 
   void _initPlayer() {
-    _audioPlayer = Player();
-    _playerSub = _audioPlayer!.stream.completed.listen((completed) {
-      if (completed) {
-        if (state.currentlyPlayingSegmentId != null || state.isPlayingFull) {
-          state = state.copyWith(
-            clearPlayingSegment: true,
-            isPlayingFull: false,
-          );
+    try {
+      _audioPlayer = Player();
+      _playerSub = _audioPlayer!.stream.completed.listen((completed) {
+        if (completed) {
+          if (state.currentlyPlayingSegmentId != null || state.isPlayingFull) {
+            state = state.copyWith(
+              clearPlayingSegment: true,
+              isPlayingFull: false,
+            );
+          }
         }
-      }
-    });
+      });
+    } catch (_) {
+      // Môi trường test headless hoặc khi MediaKit chưa khởi tạo
+      _audioPlayer = null;
+    }
   }
 
   String _resolveToolScript() {
@@ -93,6 +100,89 @@ class TtsStudioController extends StateNotifier<TtsStudioState> {
     _playerSub?.cancel();
     _audioPlayer?.dispose();
     super.dispose();
+  }
+
+  /// Tự động nạp toàn bộ danh mục giọng (chuẩn + cá nhân hóa VieNeu-TTS) từ python backend
+  Future<void> loadAvailableVoices() async {
+    try {
+      final rootDir = PythonBridge.resolveRootDir();
+      final pythonBin = PythonBridge.resolvePythonBin();
+      final scriptPath = _resolveToolScript();
+      final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
+
+      final res = await Process.run(
+        pythonBin,
+        [scriptPath, '--action', 'get_voices'],
+        environment: env,
+        workingDirectory: rootDir,
+      );
+
+      if (res.exitCode == 0) {
+        final parsed = _parseJsonOutput(res.stdout);
+        if (parsed != null && parsed['voices'] is List) {
+          final list = (parsed['voices'] as List)
+              .map((e) => TtsVoice.fromJson(e as Map<String, dynamic>))
+              .toList();
+          if (list.isNotEmpty) {
+            state = state.copyWith(availableVoices: list);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  /// Huấn luyện / nhân bản giọng nói mới bằng VieNeu-TTS và tự động cập nhật danh mục giọng
+  Future<bool> trainCustomVoice({
+    required String name,
+    required String audioPath,
+    void Function(double pct, String stage, String msg)? onProgress,
+  }) async {
+    try {
+      state = state.copyWith(isRenderingFull: true, statusMessage: 'Đang trích xuất và nhân bản giọng nói...');
+      final voice = await CustomVoiceService.trainVoice(
+        name: name,
+        audioPath: audioPath,
+        onProgress: onProgress,
+      );
+      if (voice != null) {
+        await loadAvailableVoices();
+        state = state.copyWith(
+          defaultVoice: voice.fullId,
+          isRenderingFull: false,
+          statusMessage: 'Đã hoàn tất nhân bản giọng "${voice.name}"!',
+        );
+        _ref?.read(customVoicesProvider.notifier).refresh();
+        return true;
+      }
+    } catch (e) {
+      state = state.copyWith(isRenderingFull: false, statusMessage: 'Lỗi nhân bản giọng: $e');
+    }
+    state = state.copyWith(isRenderingFull: false);
+    return false;
+  }
+
+  /// Đổi tên giọng tùy chỉnh
+  Future<bool> updateCustomVoiceName(String voiceId, String newName) async {
+    final ok = await CustomVoiceService.updateVoiceName(voiceId, newName);
+    if (ok) {
+      await loadAvailableVoices();
+      _ref?.read(customVoicesProvider.notifier).refresh();
+      state = state.copyWith(statusMessage: 'Đã đổi tên giọng thành "$newName"!');
+    }
+    return ok;
+  }
+
+  /// Xóa giọng tùy chỉnh
+  Future<bool> deleteCustomVoice(String voiceId) async {
+    final ok = await CustomVoiceService.deleteVoice(voiceId);
+    if (ok) {
+      await loadAvailableVoices();
+      _ref?.read(customVoicesProvider.notifier).refresh();
+      if (state.defaultVoice == voiceId) {
+        state = state.copyWith(defaultVoice: 'vi-VN-HoaiMyNeural');
+      }
+    }
+    return ok;
   }
 
   void setRawScript(String text) {
@@ -494,9 +584,13 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
       final toolScript = _resolveToolScript();
       final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
 
-      final isVi = voiceId.toLowerCase().startsWith('vi-') ||
-          voiceId.toLowerCase().contains('banmai') ||
-          voiceId.toLowerCase().contains('gtts_vi');
+      final lower = voiceId.toLowerCase();
+      final isVi = lower.startsWith('vi-') ||
+          lower.contains('banmai') ||
+          lower.contains('gtts_vi') ||
+          lower.startsWith('custom:') ||
+          lower.startsWith('vieneu:') ||
+          lower.startsWith('rvc:');
       final sampleText = isVi
           ? 'Xin chào, đây là giọng đọc thử nghiệm của Sub-Video.'
           : 'Hello, this is a sample of this voice on Sub-Video.';
@@ -536,6 +630,14 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
     } catch (e) {
       state = state.copyWith(statusMessage: 'Lỗi phát mẫu giọng: $e');
     }
+  }
+
+  /// Phát trực tiếp một file audio bất kỳ
+  Future<void> playAudioFile(String path) async {
+    if (!File(path).existsSync()) return;
+    _audioPlayer ??= Player();
+    await _audioPlayer!.setVolume(100.0);
+    await _audioPlayer!.open(Media(path), play: true);
   }
 
   Future<void> stopAudio() async {

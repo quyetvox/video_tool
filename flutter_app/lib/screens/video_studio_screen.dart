@@ -21,6 +21,7 @@ import '../widgets/studio_keyboard_handler.dart';
 import '../widgets/app_kit.dart';
 import '../widgets/license_dialog.dart';
 import '../core/license_service.dart';
+import '../utils/app_path_utils.dart';
 import '../widgets/resizable_collapsible_panel.dart';
 import 'video_studio/components/studio_header_toolbar.dart';
 import 'video_studio/components/studio_tools_panel.dart';
@@ -58,7 +59,7 @@ class _VideoStudioScreenState extends ConsumerState<VideoStudioScreen> {
   String _exportResolution = 'Giữ nguyên (1920x1080)';
   String _exportFps = '30 fps';
   String _exportRatio = '16:9 (Ngang)';
-  String _exportBitrate = '4M';
+  String _exportBitrate = 'auto';
 
   @override
   void initState() {
@@ -793,6 +794,7 @@ class _VideoStudioScreenState extends ConsumerState<VideoStudioScreen> {
                                       onCompleted: () => _handleVideoCompleted(toolMode, studioState),
                                       overlayWidget: StudioCanvasOverlay(
                                         currentSeconds: _currentTime,
+                                        isPlaying: _isVideoPlaying,
                                       ),
                                     ),
                                   ),
@@ -871,6 +873,8 @@ class _VideoStudioScreenState extends ConsumerState<VideoStudioScreen> {
       cutSegments: state.cutSegments,
       projectDir: projectDir,
       overwriteOriginal: _overwriteOriginalCut,
+      videoBitrate: _exportBitrate,
+      fps: _exportFps,
     );
     setState(() => _isProcessing = false);
 
@@ -900,6 +904,8 @@ class _VideoStudioScreenState extends ConsumerState<VideoStudioScreen> {
       video: video,
       splitSegments: state.splitSegments,
       projectDir: projectDir,
+      videoBitrate: _exportBitrate,
+      fps: _exportFps,
     );
     setState(() => _isProcessing = false);
 
@@ -931,6 +937,10 @@ class _VideoStudioScreenState extends ConsumerState<VideoStudioScreen> {
       mergePlaylist: state.mergePlaylist,
       projectDir: projectDir,
       customFilename: customName.isNotEmpty ? customName : null,
+      videoBitrate: _exportBitrate,
+      fps: _exportFps,
+      resolution: _exportResolution,
+      ratio: _exportRatio,
     );
     setState(() => _isProcessing = false);
 
@@ -964,6 +974,9 @@ class _VideoStudioScreenState extends ConsumerState<VideoStudioScreen> {
       customFilename: customName.isNotEmpty ? customName : null,
       videoSpeed: state.videoSpeed,
       videoBitrate: _exportBitrate,
+      fps: _exportFps,
+      resolution: _exportResolution,
+      ratio: _exportRatio,
       canvasWidth: canvasSize.width,
       canvasHeight: canvasSize.height,
       onProgress: (pct) {
@@ -1104,14 +1117,7 @@ class _VideoStudioScreenState extends ConsumerState<VideoStudioScreen> {
             icon: const Icon(Icons.folder_open, size: 14),
             label: const Text('Mở thư mục chứa', style: TextStyle(fontSize: 11)),
             onPressed: () {
-              final dir = File(targetPath).parent.path;
-              if (Platform.isMacOS) {
-                Process.run('open', [dir]);
-              } else if (Platform.isWindows) {
-                Process.run('explorer.exe', [dir]);
-              } else {
-                Process.run('xdg-open', [dir]);
-              }
+              AppPathUtils.openLocalFolder(targetPath);
             },
           ),
           ElevatedButton.icon(

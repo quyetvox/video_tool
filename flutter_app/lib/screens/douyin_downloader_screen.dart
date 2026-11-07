@@ -13,6 +13,7 @@ import '../core/providers.dart';
 import '../core/python_bridge.dart';
 import '../models/douyin_video_item.dart';
 import '../models/media_link_info.dart';
+import '../utils/app_path_utils.dart';
 import '../widgets/paywall_dialog.dart';
 import '../widgets/resizable_collapsible_panel.dart';
 import 'douyin_downloader/components/douyin_header_bar.dart';
@@ -183,6 +184,7 @@ class _DouyinDownloaderScreenState extends ConsumerState<DouyinDownloaderScreen>
         type: FileType.custom,
         allowedExtensions: ['txt'],
         dialogTitle: 'Chọn file danh sách link Douyin (.txt)',
+        initialDirectory: AppPathUtils.getDownloadsDirectory(),
       );
       if (result != null && result.files.isNotEmpty && result.files.single.path != null) {
         final selectedPath = result.files.single.path!;

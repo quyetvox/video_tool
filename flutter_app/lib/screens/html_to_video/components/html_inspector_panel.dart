@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_colors.dart';
+import '../../../core/providers.dart';
 import '../../../widgets/app_kit.dart';
 import '../../../widgets/settings_section_card.dart';
 import '../models/html_to_video_models.dart';
@@ -11,6 +13,7 @@ class HtmlInspectorPanel extends StatefulWidget {
   final ValueChanged<String> onModeChanged, onResPresetChanged, onNumWorkersChanged, onCodecChanged, onVoiceChanged, onSecondaryVoiceChanged, onSecondaryPositionChanged, onSubFontChanged, onSubColorHexChanged, onSubOutlineHexChanged;
   final VoidCallback onCustomDimensionChanged, onPickHtml, onPickOutput, onPickScript, onClearScript, onPickAudio, onClearAudio, onPickAss, onClearAss;
   final VoidCallback? onOpenTtsStudio;
+  final VoidCallback? onOpenBatchConvert;
   final double fps, speechSpeed;
   final ValueChanged<double> onFpsChanged, onSpeechSpeedChanged;
   final int crf, subFontSize;
@@ -39,6 +42,7 @@ class HtmlInspectorPanel extends StatefulWidget {
     required this.onPickHtml, required this.onPickOutput, required this.onPickScript, required this.onClearScript,
     required this.onPickAudio, required this.onClearAudio, required this.onPickAss, required this.onClearAss,
     this.onOpenTtsStudio,
+    this.onOpenBatchConvert,
   });
 
   @override
@@ -100,6 +104,14 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
         SettingsSectionCard(
           title: 'Tệp HTML Nguồn & Đích MP4', icon: Icons.html_rounded,
           subtitle: 'Chọn tệp HTML hoạt họa và đường dẫn lưu video MP4',
+          trailing: widget.onOpenBatchConvert != null
+              ? AppButton.ghost(
+                  icon: Icons.playlist_play_rounded,
+                  label: 'Convert Danh Sách',
+                  height: 26,
+                  onPressed: widget.onOpenBatchConvert,
+                )
+              : null,
           children: [
             AppInputGroup(
               label: 'File HTML nguồn (.html)',
@@ -263,9 +275,29 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
           SettingsSectionCard(
             title: 'Thuyết Minh Tự Động Từ Kịch Bản (.txt / .md)', icon: Icons.record_voice_over_rounded,
             subtitle: 'Tự động sinh giọng đọc AI và căn khớp tốc độ HTML theo từng mốc thời gian',
-            trailing: widget.onOpenTtsStudio != null
-                ? AppButton.ghost(icon: Icons.open_in_new_rounded, label: 'Mở TTS Studio', height: 26, onPressed: widget.onOpenTtsStudio)
-                : null,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.onOpenBatchConvert != null) ...[
+                  AppButton.secondary(
+                    icon: Icons.playlist_play_rounded,
+                    label: 'Convert Danh Sách',
+                    height: 26,
+                    fontSize: 10.5,
+                    onPressed: widget.onOpenBatchConvert,
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                if (widget.onOpenTtsStudio != null)
+                  AppButton.ghost(
+                    icon: Icons.open_in_new_rounded,
+                    label: 'Mở TTS Studio',
+                    height: 26,
+                    fontSize: 10.5,
+                    onPressed: widget.onOpenTtsStudio,
+                  ),
+              ],
+            ),
             children: [
               AppInputGroup(
                 label: 'File Kịch bản thuyết minh (.txt, .md)',
@@ -278,16 +310,43 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
                 button: AppButton.outlined(icon: Icons.description_outlined, label: 'Chọn', height: 34, onPressed: widget.onPickScript),
               ),
               const SizedBox(height: 10),
-              AppDropdown<String>(
-                label: 'Giọng đọc chính (Primary Voice)', value: widget.voice,
-                items: kHtmlVoicePresets.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
-                onChanged: (v) => v != null ? widget.onVoiceChanged(v) : null,
-              ),
-              const SizedBox(height: 10),
-              AppDropdown<String>(
-                label: 'Giọng phụ (Hội thoại / Secondary)', value: widget.secondaryVoice,
-                items: kHtmlSecondaryVoicePresets.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
-                onChanged: (v) => v != null ? widget.onSecondaryVoiceChanged(v) : null,
+              Consumer(
+                builder: (context, ref, _) {
+                  final customVoices = ref.watch(enabledCustomVoicesProvider);
+                  final primaryItems = [
+                    ...customVoices.map((cv) => DropdownMenuItem(
+                      value: cv.fullId,
+                      child: Text('✨ ${cv.name} (VieNeu)'),
+                    )),
+                    ...kHtmlVoicePresets.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))),
+                  ];
+                  final secItems = [
+                    ...kHtmlSecondaryVoicePresets.entries.take(1).map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))),
+                    ...customVoices.map((cv) => DropdownMenuItem(
+                      value: cv.fullId,
+                      child: Text('✨ ${cv.name} (VieNeu)'),
+                    )),
+                    ...kHtmlSecondaryVoicePresets.entries.skip(1).map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))),
+                  ];
+
+                  return Column(
+                    children: [
+                      AppDropdown<String>(
+                        label: 'Giọng đọc chính (Primary Voice)',
+                        value: widget.voice,
+                        items: primaryItems,
+                        onChanged: (v) => v != null ? widget.onVoiceChanged(v) : null,
+                      ),
+                      const SizedBox(height: 10),
+                      AppDropdown<String>(
+                        label: 'Giọng phụ (Hội thoại / Secondary)',
+                        value: widget.secondaryVoice,
+                        items: secItems,
+                        onChanged: (v) => v != null ? widget.onSecondaryVoiceChanged(v) : null,
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 10),
               AppSliderRow(

@@ -16,6 +16,7 @@ import '../screens/vlog_story/vlog_story_screen.dart';
 import '../screens/lecture_illustrator/lecture_illustrator_screen.dart';
 import '../screens/tts_studio/tts_studio_screen.dart';
 import '../screens/html_to_video/html_to_video_screen.dart';
+import '../screens/voice_training/voice_training_screen.dart';
 import '../widgets/log_console_widget.dart';
 import '../widgets/resizable_collapsible_panel.dart';
 import '../core/library_filter_state.dart';
@@ -121,6 +122,10 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                     ),
                     // 11: HTML sang Video Studio Screen
                     HtmlToVideoScreen(
+                      onNavigateTab: (idx) => setState(() => _selectedNavIndex = idx),
+                    ),
+                    // 12: Training Giọng Nói Screen
+                    VoiceTrainingScreen(
                       onNavigateTab: (idx) => setState(() => _selectedNavIndex = idx),
                     ),
                   ],

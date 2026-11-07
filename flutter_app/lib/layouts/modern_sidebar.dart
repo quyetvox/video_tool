@@ -7,6 +7,7 @@ import '../core/app_colors.dart';
 import '../core/providers.dart';
 import '../core/file_service.dart';
 import '../core/library_filter_state.dart';
+import '../utils/app_path_utils.dart';
 
 class ModernSidebar extends ConsumerWidget {
   final int selectedNavIndex;
@@ -62,6 +63,7 @@ class ModernSidebar extends ConsumerWidget {
                   final result = await FilePicker.platform.pickFiles(
                     type: FileType.custom,
                     allowedExtensions: ['mp4', 'mov', 'mkv', 'avi', 'flv', 'webm', 'ts', 'm4v'],
+                    initialDirectory: AppPathUtils.getDownloadsDirectory(),
                   );
                   if (result != null && result.files.single.path != null && activeProject != null) {
                     final srcDir = Directory(p.join(projectsDir, activeProject, 'src'));
@@ -344,6 +346,13 @@ class ModernSidebar extends ConsumerWidget {
                   statusDotColor: const Color(0xFFF59E0B),
                   isActive: selectedNavIndex == 10,
                   onTap: () => onSelectNav(10),
+                ),
+                _buildNavItem(
+                  icon: Icons.psychology_rounded,
+                  title: 'Training Giọng Nói',
+                  statusDotColor: const Color(0xFFEC4899),
+                  isActive: selectedNavIndex == 12,
+                  onTap: () => onSelectNav(12),
                 ),
                 _buildNavItem(
                   icon: Icons.html,

@@ -10,6 +10,7 @@ import 'studio_visual_gizmo_overlay.dart';
 class StudioCanvasOverlay extends ConsumerStatefulWidget {
   final double currentSeconds;
   final double aspectRatio;
+  final bool isPlaying;
 
   static Size lastCanvasSize = const Size(640, 360);
 
@@ -17,6 +18,7 @@ class StudioCanvasOverlay extends ConsumerStatefulWidget {
     super.key,
     required this.currentSeconds,
     this.aspectRatio = 16 / 9,
+    this.isPlaying = false,
   });
 
   @override
@@ -124,8 +126,8 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                             ),
                     ),
 
-                    // Selection Border
-                    if (isSelected)
+                    // Selection Border & External Tag (Hidden during playback for true WYSIWYG parity)
+                    if (isSelected && !widget.isPlaying) ...[
                       IgnorePointer(
                         child: Container(
                           decoration: BoxDecoration(
@@ -134,9 +136,52 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                           ),
                         ),
                       ),
+                      // Compact external label above top edge so inside is 100% visible
+                      Positioned(
+                        top: -20,
+                        left: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: accentColor,
+                            borderRadius: BorderRadius.circular(3),
+                            boxShadow: const [
+                              BoxShadow(color: Colors.black54, blurRadius: 2),
+                            ],
+                          ),
+                          child: Text(
+                            isInpaint
+                                ? (clip.inpaintEngine == 'apple_vision_inpaint'
+                                    ? '🤖 AI Inpaint'
+                                    : (clip.inpaintEngine == 'box_color'
+                                        ? '🔲 Hộp Che'
+                                        : '🧹 Che Mờ'))
+                                : (clip.name.isNotEmpty ? clip.name : 'Lớp phủ'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.0,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else if (!widget.isPlaying && isInpaint) ...[
+                      // Subtle hairline guide when unselected in editor so user can locate and tap it
+                      IgnorePointer(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border.all(
+                              color: accentColor.withOpacity(0.25),
+                              width: 0.8,
+                            ),
+                            borderRadius: BorderRadius.circular(clip.borderRadius),
+                          ),
+                        ),
+                      ),
+                    ],
 
-                    // 4 Corner Resize Handles (Independent Hit Targets)
-                    if (isSelected) ...[
+                    // 4 Corner Resize Handles (Independent Hit Targets - Hidden during playback)
+                    if (isSelected && !widget.isPlaying) ...[
                       // Top-Left Handle
                       _buildHandle(
                         left: -6,
@@ -224,12 +269,13 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                 _buildIndependentSecSubtitleGizmo(context, activeSub, studioState.subStyle, canvasW, canvasH, studioNotifier),
             ],
 
-            // 3. Unified WYSIWYG Gizmo Handles & Floating Toolbar
-            StudioVisualGizmoOverlay(
-              canvasSize: Size(canvasW, canvasH),
-              studioState: studioState,
-              studioNotifier: studioNotifier,
-            ),
+            // 3. Unified WYSIWYG Gizmo Handles & Floating Toolbar (Only shown when paused)
+            if (!widget.isPlaying)
+              StudioVisualGizmoOverlay(
+                canvasSize: Size(canvasW, canvasH),
+                studioState: studioState,
+                studioNotifier: studioNotifier,
+              ),
           ],
         );
       },
@@ -241,7 +287,8 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
     final borderRadius = BorderRadius.circular(effectiveRadius);
 
     if (clip.inpaintEngine == 'box_color') {
-      final bgColor = _parseColor(clip.boxColor).withOpacity(clip.boxOpacity.clamp(0.0, 1.0));
+      final effectiveOpacity = (clip.boxOpacity * clip.opacity).clamp(0.0, 1.0);
+      final bgColor = _parseColor(clip.boxColor).withOpacity(effectiveOpacity);
       final borderColor = clip.borderWidth > 0 ? _parseColor(clip.borderColor) : Colors.transparent;
       return Container(
         decoration: BoxDecoration(
@@ -269,31 +316,6 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
           decoration: BoxDecoration(
             color: Colors.transparent,
             borderRadius: borderRadius,
-            border: Border.all(
-              color: const Color(0xFFEF4444).withOpacity(0.35),
-              width: 1.0,
-            ),
-          ),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withOpacity(0.75),
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(5.0),
-                  bottomRight: Radius.circular(4.0),
-                ),
-              ),
-              child: Text(
-                isAi ? '🤖 Inpaint' : '🧹 Mờ',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 8.0,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
           ),
         ),
       ),
@@ -335,10 +357,10 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
     final boxColor = _parseColor(inpaint.color).withOpacity(inpaint.opacity.clamp(0.0, 1.0));
     final borderColor = isBoxColor && inpaint.borderWidth > 0
         ? _parseColor(inpaint.borderColor)
-        : const Color(0xFFEF4444).withOpacity(0.85);
+        : (widget.isPlaying ? Colors.transparent : const Color(0xFFEF4444).withOpacity(0.5));
     final borderWidth = isBoxColor && inpaint.borderWidth > 0
         ? inpaint.borderWidth.toDouble()
-        : 1.5;
+        : (widget.isPlaying ? 0.0 : 1.0);
     final borderRadius = isBoxColor
         ? inpaint.borderRadius.toDouble()
         : 6.0;
@@ -362,18 +384,28 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
             ref.read(activeStudioGizmoLayerProvider.notifier).state = StudioGizmoLayer.inpaint;
             ref.read(activeGizmoLayerProvider.notifier).state = FrameLayerType.inpaint;
           },
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(borderRadius),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.transparent,
-                  border: Border.all(color: borderColor, width: borderWidth),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: ClipRRect(
                   borderRadius: BorderRadius.circular(borderRadius),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.transparent,
+                        border: borderWidth > 0 ? Border.all(color: borderColor, width: borderWidth) : null,
+                        borderRadius: BorderRadius.circular(borderRadius),
+                      ),
+                    ),
+                  ),
                 ),
-                child: Align(
-                  alignment: Alignment.topLeft,
+              ),
+              if (!widget.isPlaying)
+                Positioned(
+                  top: -18,
+                  left: 0,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                     decoration: BoxDecoration(
@@ -383,8 +415,7 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                     child: const Text('🧹 Inpaint Box', style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold)),
                   ),
                 ),
-              ),
-            ),
+            ],
           ),
         ),
       );
@@ -402,23 +433,32 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
           ref.read(activeStudioGizmoLayerProvider.notifier).state = StudioGizmoLayer.inpaint;
           ref.read(activeGizmoLayerProvider.notifier).state = FrameLayerType.inpaint;
         },
-        child: Container(
-          decoration: BoxDecoration(
-            color: boxColor,
-            border: Border.all(color: borderColor, width: borderWidth),
-            borderRadius: BorderRadius.circular(borderRadius),
-          ),
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEF4444),
-                borderRadius: BorderRadius.circular(2),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: boxColor,
+                  border: borderWidth > 0 ? Border.all(color: borderColor, width: borderWidth) : null,
+                  borderRadius: BorderRadius.circular(borderRadius),
+                ),
               ),
-              child: const Text('🧹 Inpaint Box', style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold)),
             ),
-          ),
+            if (!widget.isPlaying)
+              Positioned(
+                top: -18,
+                left: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                  child: const Text('🧹 Inpaint Box', style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold)),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -461,9 +501,9 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
           opacity: inpaint.watermarkOpacity.clamp(0.1, 1.0),
           child: Container(
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF22C55E).withOpacity(0.7), width: 1.0),
+              border: widget.isPlaying ? null : Border.all(color: const Color(0xFF22C55E).withOpacity(0.7), width: 1.0),
               borderRadius: BorderRadius.circular(4),
-              color: Colors.black.withOpacity(0.2),
+              color: widget.isPlaying ? Colors.transparent : Colors.black.withOpacity(0.2),
             ),
             child: hasImage
                 ? ClipRRect(

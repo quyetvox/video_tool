@@ -13,6 +13,7 @@ import '../../core/providers.dart';
 import '../../core/python_bridge.dart';
 import '../../models/job_info.dart';
 import '../../models/video_file.dart';
+import '../../utils/app_path_utils.dart';
 import '../../widgets/asset_table_widget.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/process_logs_console_widget.dart';
@@ -91,10 +92,52 @@ class _HtmlToVideoScreenState extends ConsumerState<HtmlToVideoScreen> {
     final demoOut = p.join(rootDir, 'resources', '1', 'output', 'demo_html_rendered.mp4');
     if (File(demoHtml).existsSync()) {
       _htmlPathCtrl.text = demoHtml;
-      _outputPathCtrl.text = demoOut;
+      _applyHtmlAutoConfiguration(demoHtml);
+    } else {
+      if (File(demoScript).existsSync()) _scriptPathCtrl.text = demoScript;
+      if (File(demoOut).existsSync()) _activePreviewVideoPath = demoOut;
     }
-    if (File(demoScript).existsSync()) _scriptPathCtrl.text = demoScript;
-    if (File(demoOut).existsSync()) _activePreviewVideoPath = demoOut;
+  }
+
+  void _applyHtmlAutoConfiguration(String htmlFilePath) {
+    if (htmlFilePath.trim().isEmpty) return;
+    final htmlDir = p.dirname(htmlFilePath);
+    final stem = p.basenameWithoutExtension(htmlFilePath);
+
+    // 1. Mặc định video output ở tab html to mp4 chính là folder chọn file html
+    _outputPathCtrl.text = p.join(htmlDir, '${stem}_rendered.mp4');
+
+    // 2. Mặc định chọn file script -vi.txt trong chính folder chứa file html đang chọn để tạo giọng tts, nếu ko có thì để trống
+    final candidateNames = [
+      'script -vi.txt',
+      'script-vi.txt',
+      'script_vi.txt',
+      'script.txt',
+      '$stem.txt',
+      '${stem}_script.txt',
+      '${stem}_narration.txt',
+      'demo_narration.txt',
+    ];
+
+    String? foundScript;
+    for (final name in candidateNames) {
+      final candidatePath = p.join(htmlDir, name);
+      if (File(candidatePath).existsSync()) {
+        foundScript = candidatePath;
+        break;
+      }
+    }
+
+    if (foundScript != null) {
+      _scriptPathCtrl.text = foundScript;
+      _audioSourceMode = HtmlAudioSourceMode.autoScript;
+      _statusMessage = 'Đã tự động liên kết kịch bản: ${p.basename(foundScript)}';
+    } else {
+      _scriptPathCtrl.text = '';
+      if (_audioSourceMode == HtmlAudioSourceMode.autoScript) {
+        // để trống script path như yêu cầu của người dùng
+      }
+    }
   }
 
   @override
@@ -133,24 +176,41 @@ class _HtmlToVideoScreenState extends ConsumerState<HtmlToVideoScreen> {
   }
 
   Future<void> _pickFileInto(TextEditingController ctrl, String title, List<String> exts, {bool autoOut = false}) async {
-    final res = await FilePicker.platform.pickFiles(dialogTitle: title, type: FileType.custom, allowedExtensions: exts);
+    final currentText = ctrl.text.trim();
+    final initialDir = currentText.isNotEmpty && (File(currentText).existsSync() || Directory(currentText).existsSync())
+        ? (Directory(currentText).existsSync() ? currentText : p.dirname(currentText))
+        : AppPathUtils.getDownloadsDirectory();
+
+    final res = await FilePicker.platform.pickFiles(
+      dialogTitle: title,
+      type: FileType.custom,
+      allowedExtensions: exts,
+      initialDirectory: initialDir,
+    );
     if (res != null && res.files.single.path != null) {
       final path = res.files.single.path!;
       setState(() {
         ctrl.text = path;
         if (autoOut) {
-          final stem = p.basenameWithoutExtension(path);
-          final activeProj = ref.read(activeProjectProvider) ?? '1';
-          _outputPathCtrl.text = p.join(ref.read(projectsDirProvider), activeProj, 'output', '${stem}_rendered.mp4');
+          _applyHtmlAutoConfiguration(path);
         }
       });
     }
   }
 
   Future<void> _pickOutputPath() async {
+    final currentText = _outputPathCtrl.text.trim();
+    final htmlText = _htmlPathCtrl.text.trim();
+    final initialDir = currentText.isNotEmpty && File(currentText).existsSync()
+        ? p.dirname(currentText)
+        : (htmlText.isNotEmpty && File(htmlText).existsSync()
+            ? p.dirname(htmlText)
+            : AppPathUtils.getDownloadsDirectory());
+
     final res = await FilePicker.platform.saveFile(
       dialogTitle: 'Chọn đường dẫn lưu file MP4',
       fileName: _outputPathCtrl.text.isNotEmpty ? p.basename(_outputPathCtrl.text) : 'html_video.mp4',
+      initialDirectory: initialDir,
       type: FileType.custom,
       allowedExtensions: ['mp4'],
     );
@@ -209,7 +269,11 @@ class _HtmlToVideoScreenState extends ConsumerState<HtmlToVideoScreen> {
     if (_audioSourceMode == HtmlAudioSourceMode.autoScript && _scriptPathCtrl.text.trim().isNotEmpty) {
       args.addAll(['--script', _scriptPathCtrl.text.trim()]);
     }
-    final isViVoice = _voice.startsWith('vi') || _voice == 'gtts_vi';
+    final isViVoice = _voice.startsWith('vi') ||
+        _voice == 'gtts_vi' ||
+        _voice.startsWith('custom:') ||
+        _voice.startsWith('vieneu:') ||
+        _voice.startsWith('rvc:');
     args.addAll([
       '--voice', _voice, '--speed', _speechSpeed.toStringAsFixed(2),
       '--lang', isViVoice ? 'vi' : 'en', '--font-size', '$_subFontSize',
@@ -219,9 +283,7 @@ class _HtmlToVideoScreenState extends ConsumerState<HtmlToVideoScreen> {
     _pushLog('🚀 Bắt đầu kết xuất HTML sang MP4: ${p.basename(htmlPath)} → ${p.basename(outPath)}', type: 'system-info');
 
     try {
-      final env = Map<String, String>.from(Platform.environment)
-        ..['PYTHONPATH'] = p.join(rootDir, 'py_engine')
-        ..['PYTHONIOENCODING'] = 'utf-8';
+      final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
 
       final proc = await Process.start(pythonBin, args, workingDirectory: rootDir, environment: env);
       _activeProcess = proc;
@@ -287,12 +349,7 @@ class _HtmlToVideoScreenState extends ConsumerState<HtmlToVideoScreen> {
   }
 
   void _openPathInSystem(String targetPath, {bool revealFolder = false}) {
-    if (targetPath.isEmpty) return;
-    if (Platform.isMacOS) {
-      Process.run('open', revealFolder ? ['-R', targetPath] : [targetPath]);
-    } else if (Platform.isWindows) {
-      Process.run('explorer', revealFolder ? ['/select,', targetPath] : [targetPath]);
-    }
+    AppPathUtils.openLocalFolder(targetPath, revealFile: !revealFolder);
   }
 
   @override
@@ -335,6 +392,7 @@ class _HtmlToVideoScreenState extends ConsumerState<HtmlToVideoScreen> {
             onPickHtml: pickHtml, onStartRender: _startRender, onStopRender: _stopRender,
             onOpenOutputFolder: () => _openPathInSystem(_outputPathCtrl.text.trim(), revealFolder: true),
             onSwitchToTtsStudio: widget.onNavigateTab != null ? () => widget.onNavigateTab!(10) : null,
+            onOpenBatchConvert: () => HtmlBatchConvertDialog.show(context),
           ),
           Expanded(
             child: ResizableCollapsiblePanel(
@@ -432,6 +490,7 @@ class _HtmlToVideoScreenState extends ConsumerState<HtmlToVideoScreen> {
                     onPickAss: () => _pickFileInto(_assPathCtrl, 'Chọn file phụ đề (.ass, .srt)', ['ass', 'srt']),
                     onClearAss: () => setState(() => _assPathCtrl.clear()),
                     onOpenTtsStudio: widget.onNavigateTab != null ? () => widget.onNavigateTab!(10) : null,
+                    onOpenBatchConvert: () => HtmlBatchConvertDialog.show(context),
                   ),
                   child: HtmlVideoHeroCanvas(
                     htmlPath: _htmlPathCtrl.text, outputPath: _outputPathCtrl.text,

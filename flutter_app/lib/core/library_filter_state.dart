@@ -95,7 +95,8 @@ extension LibraryFilterX on LibraryFilter {
 /// - 9: AI Minh Họa Bài Giảng (Lecture Illustrator)
 /// - 10: TTS Studio (Tạo Giọng Đọc)
 /// - 11: HTML sang Video Studio
-const Set<int> videoToolNavIndices = {0, 1, 7, 8, 9, 10, 11};
+/// - 12: Training Giọng Nói
+const Set<int> videoToolNavIndices = {0, 1, 7, 8, 9, 10, 11, 12};
 
 /// Kiểm tra một chỉ số tab có thuộc nhóm Tool video hay không
 bool isVideoToolTab(int index) => videoToolNavIndices.contains(index);

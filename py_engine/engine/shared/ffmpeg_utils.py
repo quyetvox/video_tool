@@ -128,18 +128,21 @@ class FFmpegUtils:
         output_file: Path,
         start_sec: Optional[float] = None,
         end_sec: Optional[float] = None,
-        accurate: bool = False
+        accurate: bool = False,
+        bitrate: Optional[str] = "auto",
+        fps: Optional[float] = None,
     ) -> None:
         """
         Trim video from start_sec to end_sec.
         - If accurate=False: Tries stream copy first (<0.2s). If stream copy fails or snaps incorrectly due to Keyframe GOP, auto-fallbacks to accurate re-encode.
         - If accurate=True: Frame-accurate re-encode using HW acceleration (VideoToolbox/NVENC) with CPU (libx264 ultrafast) fallback.
+          Preserves original bitrate/fps by default to prevent video size inflation.
         """
         s_val = float(start_sec) if (start_sec is not None and float(start_sec) > 0) else None
         e_val = float(end_sec) if (end_sec is not None and float(end_sec) > 0) else None
         expected_dur = (e_val - s_val) if (s_val is not None and e_val is not None) else None
 
-        if not accurate:
+        if not accurate and fps is None:
             cmd = ["ffmpeg", "-y"]
             if s_val is not None:
                 cmd.extend(["-ss", f"{s_val:.3f}"])
@@ -165,6 +168,30 @@ class FFmpegUtils:
                 if not accurate:
                     return
 
+        # Resolve bitrate smartly to avoid inflating small files
+        b_clean = str(bitrate or "auto").strip()
+        if b_clean.lower() in ("auto", "none", "", "default"):
+            total_size = input_file.stat().st_size if input_file.exists() else 0
+            total_dur = (expected_dur or 1.0)
+            try:
+                p_in = FFmpegUtils.probe(input_file)
+                dur_in = float(p_in.get("format", {}).get("duration", 0) or 0)
+                if dur_in > 0:
+                    total_dur = dur_in
+            except Exception:
+                pass
+            if total_dur > 0 and total_size > 0:
+                avg_bps = (total_size * 8) / total_dur
+                v_bps = max(400_000, avg_bps - 192_000)
+                target_bps = int(v_bps * 1.10)
+                eff_bitrate = f"{max(500, min(6000, target_bps // 1000))}k"
+            else:
+                eff_bitrate = "2.5M"
+        elif b_clean.replace(".", "").isdigit() and float(b_clean) < 50:
+            eff_bitrate = f"{b_clean}M"
+        else:
+            eff_bitrate = b_clean
+
         # Accurate Re-encode (HW Acceleration Tier 1 -> CPU libx264 Tier 2)
         hw_encoder = FFmpegUtils.get_hardware_h264_encoder()
         cmd_hw = ["ffmpeg", "-y"]
@@ -176,7 +203,11 @@ class FFmpegUtils:
         elif e_val is not None:
             cmd_hw.extend(["-t", f"{e_val:.3f}"])
         cmd_hw.extend([
-            "-c:v", hw_encoder, "-b:v", "4M", "-pix_fmt", "yuv420p",
+            "-c:v", hw_encoder, "-b:v", eff_bitrate, "-pix_fmt", "yuv420p"
+        ])
+        if fps is not None:
+            cmd_hw.extend(["-r", str(fps)])
+        cmd_hw.extend([
             "-c:a", "aac", "-b:a", "192k",
             str(output_file)
         ])
@@ -194,7 +225,11 @@ class FFmpegUtils:
         elif e_val is not None:
             cmd_sw.extend(["-t", f"{e_val:.3f}"])
         cmd_sw.extend([
-            "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "4M", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "ultrafast", "-b:v", eff_bitrate, "-pix_fmt", "yuv420p"
+        ])
+        if fps is not None:
+            cmd_sw.extend(["-r", str(fps)])
+        cmd_sw.extend([
             "-c:a", "aac", "-b:a", "192k",
             str(output_file)
         ])

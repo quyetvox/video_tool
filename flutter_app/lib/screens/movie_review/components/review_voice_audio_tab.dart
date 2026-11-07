@@ -24,6 +24,12 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
     final budget = WordBudget.calculate(state.targetDurationSec, state.ttsSpeed);
 
     final isEnglish = config.targetLang.toLowerCase() == 'en';
+    final customVoices = ref.watch(enabledCustomVoicesProvider);
+    final customVoiceItems = customVoices.map((cv) => DropdownMenuItem<String>(
+      value: cv.fullId,
+      child: Text('✨ ${cv.name} (VieNeu)', style: const TextStyle(fontSize: 11.5, color: Colors.amberAccent)),
+    )).toList();
+
     final List<DropdownMenuItem<String>> reviewVoiceItems = isEnglish
         ? const [
             DropdownMenuItem(value: 'en-US-JennyNeural', child: Text('🇺🇸 Jenny (Nữ Mỹ — Tự nhiên, truyền cảm)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
@@ -33,10 +39,11 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
             DropdownMenuItem(value: 'en-GB-RyanNeural', child: Text('🇬🇧 Ryan (Nam Anh — Chuẩn học thuật)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
             DropdownMenuItem(value: 'en-GB-SoniaNeural', child: Text('🇬🇧 Sonia (Nữ Anh — Tinh tế, rõ ràng)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
           ]
-        : const [
-            DropdownMenuItem(value: 'hoai_my', child: Text('🌸 Hoài My (Nữ miền Nam — Truyền cảm, hấp dẫn)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            DropdownMenuItem(value: 'nam_minh', child: Text('🎙️ Nam Minh (Nam miền Bắc — Trầm ấm, hào hùng)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            DropdownMenuItem(value: 'ban_mai', child: Text('🌸 Ban Mai (Nữ miền Bắc — Rõ ràng, dứt khoát)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
+        : [
+            ...customVoiceItems,
+            const DropdownMenuItem(value: 'hoai_my', child: Text('🌸 Hoài My (Nữ miền Nam — Truyền cảm, hấp dẫn)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
+            const DropdownMenuItem(value: 'nam_minh', child: Text('🎙️ Nam Minh (Nam miền Bắc — Trầm ấm, hào hùng)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
+            const DropdownMenuItem(value: 'ban_mai', child: Text('🌸 Ban Mai (Nữ miền Bắc — Rõ ràng, dứt khoát)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
           ];
 
     final effectiveVoice = reviewVoiceItems.any((i) => i.value == state.ttsVoice)
@@ -49,10 +56,11 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
             DropdownMenuItem(value: 'en-US-ChristopherNeural', child: Text('Christopher (Nam Mỹ)', style: TextStyle(fontSize: 11, color: Colors.white))),
             DropdownMenuItem(value: 'en-GB-RyanNeural', child: Text('Ryan (Nam Anh)', style: TextStyle(fontSize: 11, color: Colors.white))),
           ]
-        : const [
-            DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('Nam Minh', style: TextStyle(fontSize: 11, color: Colors.white))),
-            DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('Ban Mai', style: TextStyle(fontSize: 11, color: Colors.white))),
-            DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('Hoài My', style: TextStyle(fontSize: 11, color: Colors.white))),
+        : [
+            ...customVoiceItems,
+            const DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('Nam Minh', style: TextStyle(fontSize: 11, color: Colors.white))),
+            const DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('Ban Mai', style: TextStyle(fontSize: 11, color: Colors.white))),
+            const DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('Hoài My', style: TextStyle(fontSize: 11, color: Colors.white))),
           ];
 
     final effectiveMale = maleVoiceItems.any((i) => i.value == config.ttsVoiceMale)
@@ -65,10 +73,11 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
             DropdownMenuItem(value: 'en-US-AriaNeural', child: Text('Aria (Nữ Mỹ)', style: TextStyle(fontSize: 11, color: Colors.white))),
             DropdownMenuItem(value: 'en-GB-SoniaNeural', child: Text('Sonia (Nữ Anh)', style: TextStyle(fontSize: 11, color: Colors.white))),
           ]
-        : const [
-            DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('Hoài My', style: TextStyle(fontSize: 11, color: Colors.white))),
-            DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('Ban Mai', style: TextStyle(fontSize: 11, color: Colors.white))),
-            DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('Nam Minh', style: TextStyle(fontSize: 11, color: Colors.white))),
+        : [
+            ...customVoiceItems,
+            const DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('Hoài My', style: TextStyle(fontSize: 11, color: Colors.white))),
+            const DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('Ban Mai', style: TextStyle(fontSize: 11, color: Colors.white))),
+            const DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('Nam Minh', style: TextStyle(fontSize: 11, color: Colors.white))),
           ];
 
     final effectiveFemale = femaleVoiceItems.any((i) => i.value == config.ttsVoiceFemale)
@@ -83,22 +92,28 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
           title: isEnglish ? '1. Giọng Đọc Lồng Tiếng AI (Tiếng Anh)' : '1. Giọng Đọc Lồng Tiếng AI',
           icon: Icons.record_voice_over_outlined,
           children: [
-            DropdownButtonFormField<String>(
-              value: effectiveVoice,
-              isExpanded: true,
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: c.surfaceLight,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-              ),
-              dropdownColor: c.surface,
-              items: reviewVoiceItems,
-              onChanged: (v) {
-                if (v != null) controller.setTtsVoice(v);
-              },
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: effectiveVoice,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      filled: true,
+                      fillColor: c.surfaceLight,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                    ),
+                    dropdownColor: c.surface,
+                    items: reviewVoiceItems,
+                    onChanged: (v) {
+                      if (v != null) controller.setTtsVoice(v);
+                    },
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
 

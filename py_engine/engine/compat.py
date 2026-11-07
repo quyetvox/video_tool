@@ -13,6 +13,7 @@ _PKG = {
     "lecture_illustrator": "engine.features.lecture_illustrator",
     "utils": "engine.shared",
     "tools": "engine.cli",
+    "voice_clone": "engine.features.voice_clone",
 }
 _MOD = {
     "analyze_video": "engine.media_tools.analyze_video",
@@ -116,6 +117,7 @@ _MOD = {
     "utils.tts_cache_manager": "engine.features.tts_studio.tts_cache_manager",
     "utils.vlog_story_prompts": "engine.features.vlog_story.vlog_story_prompts",
     "vlog_story_orchestrator": "engine.features.vlog_story.orchestrator",
+    "voice_train_cli": "engine.cli.voice_train_cli",
 }
 
 

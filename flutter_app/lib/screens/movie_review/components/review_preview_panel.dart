@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import '../../../../core/app_colors.dart';
+import '../../../../utils/app_path_utils.dart';
 import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/video_player_widget.dart';
 import '../controllers/movie_review_controller.dart';
@@ -135,12 +136,7 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                                     icon: const Icon(Icons.folder_open, size: 16, color: AppColors.primary),
                                     tooltip: 'Mở thư mục chứa video',
                                     onPressed: () {
-                                      final dir = File(state.outputVideoPath!).parent.path;
-                                      if (Platform.isMacOS) {
-                                        Process.run('open', [dir]);
-                                      } else if (Platform.isWindows) {
-                                        Process.run('explorer.exe', [dir]);
-                                      }
+                                      AppPathUtils.openLocalFolder(state.outputVideoPath);
                                     },
                                   ),
                                 ],

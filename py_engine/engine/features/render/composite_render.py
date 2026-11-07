@@ -26,6 +26,8 @@ import threading
 import subprocess
 from pathlib import Path
 
+from engine.media_tools.concat_utils import parse_fps, parse_resolution, parse_ratio
+
 
 def resolve_ffmpeg():
     """Tìm binary ffmpeg trên hệ thống."""
@@ -413,6 +415,39 @@ def render_composite(config_json_path):
             current_v_stream = next_v_stream
         total_duration_us = max(1, int(video_duration_sec * 1_000_000))
 
+        # 1.6. Xử lý FPS đầu ra (nếu có cấu hình)
+        fps_cfg = config.get("fps")
+        parsed_fps = parse_fps(fps_cfg)
+        if parsed_fps is not None and parsed_fps > 0:
+            next_v_stream = "v_fps"
+            filter_complex_parts.append(f"[{current_v_stream}]fps={parsed_fps}[{next_v_stream}]")
+            current_v_stream = next_v_stream
+
+        # 1.7. Xử lý Độ phân giải & Tỷ lệ đầu ra (nếu có cấu hình)
+        res_cfg = config.get("resolution")
+        ratio_cfg = config.get("ratio")
+        target_res = parse_resolution(res_cfg)
+        target_ratio = parse_ratio(ratio_cfg)
+        if target_res or target_ratio:
+            tw, th = target_res if target_res else (video_w, video_h)
+            if target_ratio == "9:16" and tw > th:
+                tw, th = 1080, 1920
+            elif target_ratio == "16:9" and th > tw:
+                tw, th = 1920, 1080
+            elif target_ratio == "1:1":
+                dim = min(tw, th)
+                tw, th = dim, dim
+            tw = tw & ~1
+            th = th & ~1
+            if tw != video_w or th != video_h:
+                next_v_stream = "v_scale"
+                filter_complex_parts.append(
+                    f"[{current_v_stream}]scale={tw}:{th}:force_original_aspect_ratio=decrease,"
+                    f"pad={tw}:{th}:(ow-iw)/2:(oh-ih)/2:black,setsar=1[{next_v_stream}]"
+                )
+                current_v_stream = next_v_stream
+                video_w, video_h = tw, th
+
         # 1.8. Xử lý Vùng xóa / che phụ đề cũ (Inpaint Box / Blur)
         inpaint_cfg = config.get("inpaint", {})
         if inpaint_cfg.get("enabled", False):
@@ -438,21 +473,35 @@ def render_composite(config_json_path):
                     blur_radius = max(2, min(80, raw_radius))
                     luma_power = 4 if ("apple" in engine or "opencv" in engine) else 3
 
+                    # Adaptive Safe Radius Clamping:
+                    # Trong FFmpeg boxblur (đặc biệt chuẩn YUV420p subsample 2x2):
+                    # - Kênh Luma (Y): bán kính tối đa <= (min(box_w, box_h) - 1) // 2
+                    # - Kênh Chroma (U, V): bán kính tối đa <= (min(box_w, box_h) // 2 - 1) // 2
+                    max_luma_r = max(1, min(box_w // 2 - 1, box_h // 2 - 1))
+                    max_chroma_r = max(1, min(box_w // 4 - 1, box_h // 4 - 1))
+                    safe_luma_r = max(1, min(blur_radius, max_luma_r))
+                    safe_chroma_r = max(1, min(blur_radius, max_chroma_r))
+                    if safe_luma_r < blur_radius:
+                        # Khi bị giới hạn bởi kích thước box nhỏ, tăng số vòng lặp luma_power để giữ độ che phủ sâu
+                        luma_power = min(5, luma_power + 1)
+
                     # Micro-Feathering Blur: Lõi đặc 100% (Solid Core) che sạch tuyệt đối, chỉ làm mềm 4-6px mép viền ngoài
-                    feather = max(2, min(6, (min(box_w, box_h) // 16))) & ~1
-                    feather = max(2, feather)
+                    max_feather = max(1, min(6, (min(box_w, box_h) // 16))) & ~1
+                    feather = max(2, min(max_feather, max_luma_r))
                     inner_w = max(2, box_w - 2 * feather) & ~1
                     inner_h = max(2, box_h - 2 * feather) & ~1
                     inner_x = feather
                     inner_y = feather
+                    safe_mask_chroma_r = max(1, min(feather, max_chroma_r))
 
                     next_v_stream = f"v_inp_{input_idx}"
                     filter_complex_parts.append(
                         f"[{current_v_stream}]split[v_inpb_{input_idx}][v_inpc_{input_idx}];"
-                        f"[v_inpc_{input_idx}]crop={box_w}:{box_h}:{box_x}:{box_y},boxblur=luma_radius={blur_radius}:luma_power={luma_power}[v_inpr_{input_idx}];"
+                        f"[v_inpc_{input_idx}]crop={box_w}:{box_h}:{box_x}:{box_y},"
+                        f"boxblur=luma_radius={safe_luma_r}:luma_power={luma_power}:chroma_radius={safe_chroma_r}:chroma_power={luma_power}[v_inpr_{input_idx}];"
                         f"color=c=black:s={box_w}x{box_h}:d={video_duration_sec:.3f},"
                         f"drawbox=x={inner_x}:y={inner_y}:w={inner_w}:h={inner_h}:color=white:t=fill,"
-                        f"boxblur=luma_radius={feather}:luma_power=1,scale={box_w}:{box_h}[v_inpm_{input_idx}];"
+                        f"boxblur=luma_radius={feather}:luma_power=1:chroma_radius={safe_mask_chroma_r},scale={box_w}:{box_h}[v_inpm_{input_idx}];"
                         f"[v_inpr_{input_idx}][v_inpm_{input_idx}]alphamerge[v_inpf_{input_idx}];"
                         f"[v_inpb_{input_idx}][v_inpf_{input_idx}]overlay={box_x}:{box_y}[{next_v_stream}]"
                     )
@@ -536,21 +585,35 @@ def render_composite(config_json_path):
                     blur_radius = max(2, min(80, raw_radius))
                     luma_power = 4 if ("apple" in engine or "opencv" in engine) else 3
 
+                    # Adaptive Safe Radius Clamping:
+                    # Trong FFmpeg boxblur (đặc biệt chuẩn YUV420p subsample 2x2):
+                    # - Kênh Luma (Y): bán kính tối đa <= (min(box_w, box_h) - 1) // 2
+                    # - Kênh Chroma (U, V): bán kính tối đa <= (min(box_w, box_h) // 2 - 1) // 2
+                    max_luma_r = max(1, min(box_w // 2 - 1, box_h // 2 - 1))
+                    max_chroma_r = max(1, min(box_w // 4 - 1, box_h // 4 - 1))
+                    safe_luma_r = max(1, min(blur_radius, max_luma_r))
+                    safe_chroma_r = max(1, min(blur_radius, max_chroma_r))
+                    if safe_luma_r < blur_radius:
+                        # Khi bị giới hạn bởi kích thước box nhỏ, tăng số vòng lặp luma_power để giữ độ che phủ sâu
+                        luma_power = min(5, luma_power + 1)
+
                     # Micro-Feathering Blur: Lõi đặc 100% (Solid Core) che sạch tuyệt đối, chỉ làm mềm 4-6px mép viền ngoài
-                    feather = max(2, min(6, (min(box_w, box_h) // 16))) & ~1
-                    feather = max(2, feather)
+                    max_feather = max(1, min(6, (min(box_w, box_h) // 16))) & ~1
+                    feather = max(2, min(max_feather, max_luma_r))
                     inner_w = max(2, box_w - 2 * feather) & ~1
                     inner_h = max(2, box_h - 2 * feather) & ~1
                     inner_x = feather
                     inner_y = feather
+                    safe_mask_chroma_r = max(1, min(feather, max_chroma_r))
 
                     next_v_stream = f"v_inp_{input_idx}"
                     filter_complex_parts.append(
                         f"[{current_v_stream}]split[v_inpb_bg_{input_idx}][v_inpb_fg_{input_idx}];"
-                        f"[v_inpb_fg_{input_idx}]crop={box_w}:{box_h}:{box_x}:{box_y},boxblur=luma_radius={blur_radius}:luma_power={luma_power}[v_inpr_{input_idx}];"
+                        f"[v_inpb_fg_{input_idx}]crop={box_w}:{box_h}:{box_x}:{box_y},"
+                        f"boxblur=luma_radius={safe_luma_r}:luma_power={luma_power}:chroma_radius={safe_chroma_r}:chroma_power={luma_power}[v_inpr_{input_idx}];"
                         f"color=c=black:s={box_w}x{box_h}:d={video_duration_sec:.3f},"
                         f"drawbox=x={inner_x}:y={inner_y}:w={inner_w}:h={inner_h}:color=white:t=fill,"
-                        f"boxblur=luma_radius={feather}:luma_power=1,scale={box_w}:{box_h}[v_inpm_{input_idx}];"
+                        f"boxblur=luma_radius={feather}:luma_power=1:chroma_radius={safe_mask_chroma_r},scale={box_w}:{box_h}[v_inpm_{input_idx}];"
                         f"[v_inpr_{input_idx}][v_inpm_{input_idx}]alphamerge[v_inpf_{input_idx}];"
                         f"[v_inpb_bg_{input_idx}][v_inpf_{input_idx}]overlay={box_x}:{box_y}:{enable_filter}[{next_v_stream}]"
                     )
@@ -699,13 +762,29 @@ def render_composite(config_json_path):
         # 5. Lắp ráp lệnh FFmpeg hoàn chỉnh
         # Smart Stream Copy: Nếu chỉ mix audio (không có layer ảnh phủ, không có phụ đề và không đổi tốc độ video)
         # và codec video tương thích MP4 container (h264, hevc, h265, mpeg4), dùng -c:v copy để render siêu tốc (1-2s).
-        has_visual_layers = bool(overlay_clips or subtitles or inpaint_cfg.get("enabled", False) or abs(video_speed - 1.0) > 0.01)
+        has_visual_layers = bool(
+            overlay_clips or subtitles or inpaint_cfg.get("enabled", False)
+            or abs(video_speed - 1.0) > 0.01
+            or (parsed_fps is not None)
+            or (target_res is not None)
+            or (target_ratio is not None)
+        )
         video_codec = video_stream.get("codec_name", "").lower()
         can_stream_copy = not has_visual_layers and (video_codec in ["h264", "hevc", "h265", "mpeg4"])
 
-        video_bitrate = str(config.get("videoBitrate", "4M") or "4M").strip()
-        if video_bitrate.replace(".", "").isdigit():
-            video_bitrate = f"{video_bitrate}M"
+        video_bitrate = str(config.get("videoBitrate", "auto") or "auto").strip()
+        if video_bitrate.lower() in ("auto", "none", "", "default"):
+            total_size = os.path.getsize(video_path) if os.path.exists(video_path) else 0
+            if video_duration_sec > 0 and total_size > 0:
+                avg_bps = (total_size * 8) / video_duration_sec
+                v_bps = max(400_000, avg_bps - 192_000)
+                target_bps = int(v_bps * 1.10)
+                video_bitrate = f"{max(500, min(6000, target_bps // 1000))}k"
+            else:
+                video_bitrate = "2.5M"
+        elif video_bitrate.replace(".", "").isdigit():
+            val = float(video_bitrate)
+            video_bitrate = f"{video_bitrate}M" if val < 50 else f"{int(val)}k"
 
         use_videotoolbox = sys.platform == "darwin"
         if can_stream_copy:
