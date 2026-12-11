@@ -56,10 +56,22 @@ jobs:
             releases/core/engine_manifest.json
           if-no-files-found: error
 
-  # ── 2. BUILD MACOS ARM64 DMG ────────────────────────────────────────────────
+  # ── 2. BUILD MACOS DMG (Apple Silicon + Intel) ──────────────────────────────
   build-macos:
-    name: Build macOS DMG (Apple Silicon)
-    runs-on: macos-14
+    name: Build macOS DMG (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            rust_target: aarch64-apple-darwin
+          - arch: x86_64
+            runner: macos-15-intel
+            rust_target: x86_64-apple-darwin
+    env:
+      MACOS_ARCH: ${{ matrix.arch }}
     if: >-
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/mac-v') || (startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/win-v') && !startsWith(github.ref, 'refs/tags/core-v') && !startsWith(github.ref, 'refs/tags/patch-v')))) ||
       (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'macos-only'))
@@ -82,26 +94,21 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install Rust toolchain (macOS arm64)
+      - name: Install Rust toolchain (${{ matrix.arch }})
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin
+          targets: ${{ matrix.rust_target }}
 
-      - name: Test & Build Rust Native Core (sub_video_rust)
+      - name: Build macOS DMG (${{ matrix.arch }})
         run: |
           export PYO3_PYTHON="$(which python3)"
-          echo "Using PYO3_PYTHON=$PYO3_PYTHON"
-          cargo test --manifest-path rust_core/Cargo.toml
-          RUSTFLAGS="-C link-arg=-undefined -C link-arg=dynamic_lookup" \
-            cargo build --manifest-path rust_core/Cargo.toml --release --features python-ext
+          echo "Using PYO3_PYTHON=$PYO3_PYTHON (target ${{ matrix.rust_target }})"
+          bash installer/macos/build_dmg.sh
 
-      - name: Build macOS DMG
-        run: bash installer/macos/build_dmg.sh
-
-      - name: Upload macOS Artifacts
+      - name: Upload macOS Artifacts (${{ matrix.arch }})
         uses: actions/upload-artifact@v4
         with:
-          name: macos-dmg
+          name: macos-dmg-${{ matrix.arch }}
           path: releases/macos/*.dmg
           if-no-files-found: error
 
@@ -207,8 +214,9 @@ jobs:
         if: needs.build-macos.result == 'success'
         uses: actions/download-artifact@v4
         with:
-          name: macos-dmg
+          pattern: macos-dmg-*
           path: dist-release/macos
+          merge-multiple: true
 
       - name: Download Windows Artifacts
         if: needs.build-windows.result == 'success'

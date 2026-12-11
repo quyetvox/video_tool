@@ -7,6 +7,50 @@ RELEASES_MAC_DIR="$PROJECT_ROOT/releases/macos"
 DIST_DIR="$PROJECT_ROOT/dist"
 STAGING_DIR="/tmp/sub_video_dmg_staging"
 
+# Target architecture: arm64 (Apple Silicon) or x86_64 (Intel)
+MACOS_ARCH="${MACOS_ARCH:-$(uname -m)}"
+case "$MACOS_ARCH" in
+  arm64|aarch64)
+    MACOS_ARCH="arm64"
+    RUST_TARGET="aarch64-apple-darwin"
+    ;;
+  x86_64|amd64)
+    MACOS_ARCH="x86_64"
+    RUST_TARGET="x86_64-apple-darwin"
+    ;;
+  *)
+    echo "❌ Unsupported macOS architecture: $MACOS_ARCH (expected arm64 or x86_64)"
+    exit 1
+    ;;
+esac
+echo "🍎 Target architecture: $MACOS_ARCH ($RUST_TARGET)"
+
+# Returns success only when the Mach-O file contains the target architecture.
+binary_matches_arch() {
+  local file="$1"
+  [ -f "$file" ] || return 1
+  local file_archs
+  file_archs="$(lipo -archs "$file" 2>/dev/null || true)"
+  [ -n "$file_archs" ] || return 0
+  case "$MACOS_ARCH" in
+    arm64) echo "$file_archs" | grep -qw "arm64" ;;
+    x86_64) echo "$file_archs" | grep -qw "x86_64" ;;
+    *) return 1 ;;
+  esac
+}
+
+copy_if_arch_matches() {
+  local src="$1"
+  local dest="$2"
+  if binary_matches_arch "$src"; then
+    cp "$src" "$dest"
+    return 0
+  fi
+  echo "⚠️ [SKIP] $src is not $MACOS_ARCH compatible"
+  return 1
+}
+
+
 # Extract Version from pubspec.yaml (e.g. 1.0.0)
 PUBSPEC_FILE="$PROJECT_ROOT/flutter_app/pubspec.yaml"
 RAW_VERSION=$(grep '^version:' "$PUBSPEC_FILE" | head -n 1 | awk '{print $2}' | tr -d '[:space:]')
@@ -27,9 +71,9 @@ if [ -f "$CONSTANTS_FILE" ]; then
   echo "🔄 [SYNC] Synchronized AppConstants: v${APP_VERSION} (Build ${BUILD_NUM})"
 fi
 
-VERSIONED_DMG="$RELEASES_MAC_DIR/SubVideo-AI-macOS-arm64-v${APP_VERSION}.dmg"
-LATEST_DMG="$RELEASES_MAC_DIR/SubVideo-AI-macOS-arm64.dmg"
-LEGACY_DMG="$DIST_DIR/Sub-Video-AI.dmg"
+VERSIONED_DMG="$RELEASES_MAC_DIR/SubVideo-AI-macOS-${MACOS_ARCH}-v${APP_VERSION}.dmg"
+LATEST_DMG="$RELEASES_MAC_DIR/SubVideo-AI-macOS-${MACOS_ARCH}.dmg"
+LEGACY_DMG="$DIST_DIR/Sub-Video-AI-${MACOS_ARCH}.dmg"
 
 echo "📦 [0/4] Tự động cập nhật và đóng gói Lõi Core mới nhất..."
 bash "$PROJECT_ROOT/scripts/package_engine_patch.sh" "$(cat "$PROJECT_ROOT/py_engine/VERSION" | tr -d '[:space:]')"
@@ -42,9 +86,9 @@ RESOURCES_DIR="$APP_SRC/Contents/Resources"
 mkdir -p "$RESOURCES_DIR/py_engine"
 rsync -av --delete "$PROJECT_ROOT/dist/engine_patch/py_engine/" "$RESOURCES_DIR/py_engine/"
 
-# Build and bundle Rust PyO3 native extension (sub_video_rust) for macOS arm64
+# Build and bundle Rust PyO3 native extension (sub_video_rust) for macOS $MACOS_ARCH
 if [ -f "$PROJECT_ROOT/rust_core/Cargo.toml" ] && command -v cargo >/dev/null 2>&1; then
-  echo "🦀 [2.1/4] Kiểm thử và biên dịch Rust PyO3 Core (sub_video_rust)..."
+  echo "🦀 [2.1/4] Kiểm thử và biên dịch Rust PyO3 Core (sub_video_rust) cho $MACOS_ARCH..."
   PYO3_PY="${PYO3_PYTHON:-}"
   if [ -z "$PYO3_PY" ] && [ -x "$PROJECT_ROOT/.venv/bin/python" ]; then
     PYO3_PY="$PROJECT_ROOT/.venv/bin/python"
@@ -58,29 +102,28 @@ if [ -f "$PROJECT_ROOT/rust_core/Cargo.toml" ] && command -v cargo >/dev/null 2>
     export PYO3_PYTHON="$PYO3_PY"
   fi
 
-  cargo test --manifest-path "$PROJECT_ROOT/rust_core/Cargo.toml"
+  cargo test --manifest-path "$PROJECT_ROOT/rust_core/Cargo.toml" --target "$RUST_TARGET"
   RUSTFLAGS="-C link-arg=-undefined -C link-arg=dynamic_lookup" \
-    cargo build --manifest-path "$PROJECT_ROOT/rust_core/Cargo.toml" --release --features python-ext
+    cargo build --manifest-path "$PROJECT_ROOT/rust_core/Cargo.toml" --release --target "$RUST_TARGET" --features python-ext
 
-  RUST_DYLIB=""
-  if [ -f "$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib" ]; then
+  RUST_DYLIB="$PROJECT_ROOT/rust_core/target/$RUST_TARGET/release/libsub_video_rust.dylib"
+  if [ ! -f "$RUST_DYLIB" ] && [ -f "$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib" ]; then
     RUST_DYLIB="$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib"
-  elif [ -f "$PROJECT_ROOT/rust_core/target/aarch64-apple-darwin/release/libsub_video_rust.dylib" ]; then
-    RUST_DYLIB="$PROJECT_ROOT/rust_core/target/aarch64-apple-darwin/release/libsub_video_rust.dylib"
   fi
 
-  if [ -n "$RUST_DYLIB" ]; then
+  if [ -f "$RUST_DYLIB" ] && binary_matches_arch "$RUST_DYLIB"; then
     cp "$RUST_DYLIB" "$RESOURCES_DIR/py_engine/sub_video_rust.cpython-311-darwin.so"
     ln -sf "sub_video_rust.cpython-311-darwin.so" "$RESOURCES_DIR/py_engine/sub_video_rust.so"
     cp "$RUST_DYLIB" "$PROJECT_ROOT/py_engine/sub_video_rust.cpython-311-darwin.so"
     echo "✅ Bundled Rust native extension: $RESOURCES_DIR/py_engine/sub_video_rust.cpython-311-darwin.so"
   else
-    echo "⚠️ [WARN] libsub_video_rust.dylib not found after cargo build."
+    echo "⚠️ [WARN] libsub_video_rust.dylib ($MACOS_ARCH) not found after cargo build."
   fi
 elif [ -f "$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib" ]; then
-  cp "$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib" "$RESOURCES_DIR/py_engine/sub_video_rust.cpython-311-darwin.so"
-  ln -sf "sub_video_rust.cpython-311-darwin.so" "$RESOURCES_DIR/py_engine/sub_video_rust.so"
-  echo "✅ Bundled pre-built Rust native extension into Resources/py_engine/"
+  if copy_if_arch_matches "$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib" "$RESOURCES_DIR/py_engine/sub_video_rust.cpython-311-darwin.so"; then
+    ln -sf "sub_video_rust.cpython-311-darwin.so" "$RESOURCES_DIR/py_engine/sub_video_rust.so"
+    echo "✅ Bundled pre-built Rust native extension into Resources/py_engine/"
+  fi
 fi
 
 # Ensure rust_core/target and poc_tauri are never left inside .app Resources
@@ -97,22 +140,25 @@ if [ -f "$PROJECT_ROOT/config.yaml" ]; then
 fi
 
 if [ -f "$PROJECT_ROOT/rust_native/target/release/sub_video_vision_ocr" ]; then
-  cp "$PROJECT_ROOT/rust_native/target/release/sub_video_vision_ocr" "$RESOURCES_DIR/"
-  chmod +x "$RESOURCES_DIR/sub_video_vision_ocr"
+  if copy_if_arch_matches "$PROJECT_ROOT/rust_native/target/release/sub_video_vision_ocr" "$RESOURCES_DIR/sub_video_vision_ocr"; then
+    chmod +x "$RESOURCES_DIR/sub_video_vision_ocr"
+  fi
 elif [ -f "$PROJECT_ROOT/flutter_app/macos/Runner/sub_video_vision_ocr" ]; then
-  cp "$PROJECT_ROOT/flutter_app/macos/Runner/sub_video_vision_ocr" "$RESOURCES_DIR/"
-  chmod +x "$RESOURCES_DIR/sub_video_vision_ocr"
+  if copy_if_arch_matches "$PROJECT_ROOT/flutter_app/macos/Runner/sub_video_vision_ocr" "$RESOURCES_DIR/sub_video_vision_ocr"; then
+    chmod +x "$RESOURCES_DIR/sub_video_vision_ocr"
+  fi
 fi
 
 if [ -f "$PROJECT_ROOT/rust_native/target/release/sub_video_inpaint" ]; then
-  cp "$PROJECT_ROOT/rust_native/target/release/sub_video_inpaint" "$RESOURCES_DIR/"
-  chmod +x "$RESOURCES_DIR/sub_video_inpaint"
+  if copy_if_arch_matches "$PROJECT_ROOT/rust_native/target/release/sub_video_inpaint" "$RESOURCES_DIR/sub_video_inpaint"; then
+    chmod +x "$RESOURCES_DIR/sub_video_inpaint"
+  fi
 fi
 
 if [ -f "$PROJECT_ROOT/rust_native/target/release/libsub_video_audio_dsp.dylib" ]; then
-  cp "$PROJECT_ROOT/rust_native/target/release/libsub_video_audio_dsp.dylib" "$RESOURCES_DIR/"
+  copy_if_arch_matches "$PROJECT_ROOT/rust_native/target/release/libsub_video_audio_dsp.dylib" "$RESOURCES_DIR/libsub_video_audio_dsp.dylib" || true
 elif [ -f "$PROJECT_ROOT/flutter_app/macos/Runner/libsub_video_audio_dsp.dylib" ]; then
-  cp "$PROJECT_ROOT/flutter_app/macos/Runner/libsub_video_audio_dsp.dylib" "$RESOURCES_DIR/"
+  copy_if_arch_matches "$PROJECT_ROOT/flutter_app/macos/Runner/libsub_video_audio_dsp.dylib" "$RESOURCES_DIR/libsub_video_audio_dsp.dylib" || true
 fi
 
 echo "📂 [3/4] Sao chép Sub-Video AI.app và tạo liên kết /Applications..."
@@ -145,6 +191,7 @@ fi
 echo ""
 echo "=============================================================================="
 echo "🎉 TẠO FILE CÀI ĐẶT DMG THÀNH CÔNG!"
+echo "🍎 Kiến trúc            : $MACOS_ARCH"
 echo "📁 Thư mục phát hành Mac : $RELEASES_MAC_DIR"
 echo "📦 DMG theo phiên bản    : $VERSIONED_DMG ($(ls -lh "$VERSIONED_DMG" | awk '{print $5}'))"
 echo "📦 DMG mới nhất          : $LATEST_DMG"

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sub_video_desktop/core/app_update_service.dart';
+import 'package:sub_video_desktop/core/platform_capabilities.dart';
 
 void main() {
   group('AppUpdateService SemVer and Release Tests', () {
@@ -32,6 +33,11 @@ void main() {
             'size': 60000000,
           },
           {
+            'name': 'SubVideo-AI-macOS-x86_64-v1.1.0.dmg',
+            'browser_download_url': 'https://github.com/example/releases/download/v1.1.0/SubVideo-AI-macOS-x86_64-v1.1.0.dmg',
+            'size': 76000000,
+          },
+          {
             'name': 'SubVideo-AI-macOS-arm64-v1.1.0.dmg',
             'browser_download_url': 'https://github.com/example/releases/download/v1.1.0/SubVideo-AI-macOS-arm64-v1.1.0.dmg',
             'size': 75000000,
@@ -46,9 +52,12 @@ void main() {
       expect(release.htmlUrl, 'https://github.com/example/releases/tag/v1.1.0');
 
       if (Platform.isMacOS) {
-        expect(release.assetName, 'SubVideo-AI-macOS-arm64-v1.1.0.dmg');
+        final expectedAsset = isAppleSilicon
+            ? 'SubVideo-AI-macOS-arm64-v1.1.0.dmg'
+            : 'SubVideo-AI-macOS-x86_64-v1.1.0.dmg';
+        expect(release.assetName, expectedAsset);
         expect(release.assetDownloadUrl, contains('.dmg'));
-        expect(release.assetSizeBytes, 75000000);
+        expect(release.assetSizeBytes, isAppleSilicon ? 75000000 : 76000000);
       } else if (Platform.isWindows) {
         expect(release.assetName, 'SubVideo_AI_Windows_x64_Setup_v1.1.0.exe');
         expect(release.assetDownloadUrl, contains('.exe'));

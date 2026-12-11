@@ -5,6 +5,12 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'app_constants.dart';
 import 'license_service.dart';
+import 'platform_capabilities.dart';
+
+String get _platformKey {
+  if (!Platform.isMacOS) return 'WINDOWS_X64';
+  return isAppleSilicon ? 'MACOS_ARM64' : 'MACOS_X64';
+}
 
 class AppUpdateRelease {
   final String tagName;
@@ -78,8 +84,16 @@ class AppUpdateRelease {
             matchedName = name;
             matchedSize = size;
           }
-        } else if (Platform.isMacOS) {
-          if (name.endsWith('.dmg')) {
+        } else if (Platform.isMacOS && name.endsWith('.dmg')) {
+          final lower = name.toLowerCase();
+          final isArmAsset =
+              lower.contains('arm64') || lower.contains('aarch64');
+          final isX64Asset = lower.contains('x86_64') ||
+              lower.contains('x64') ||
+              lower.contains('intel');
+          // Skip DMGs built for the other architecture; generic names match both.
+          final archMatches = isAppleSilicon ? !isX64Asset : !isArmAsset;
+          if (archMatches) {
             matchedUrl = url;
             matchedName = name;
             matchedSize = size;
@@ -121,7 +135,7 @@ class AppUpdateService {
   /// Checks if a newer App release is available from the Sub-Video server
   static Future<AppUpdateRelease?> checkAppUpdate() async {
     const currentVer = AppConstants.appVersion;
-    final platformKey = Platform.isMacOS ? 'MACOS_ARM64' : 'WINDOWS_X64';
+    final platformKey = _platformKey;
 
     try {
       final machineId = await LicenseService.getMachineId();
@@ -214,7 +228,7 @@ class AppUpdateService {
           'machineId': machineId,
           'fromVersion': AppConstants.appVersion,
           'toVersion': release.version,
-          'platform': Platform.isMacOS ? 'MACOS_ARM64' : 'WINDOWS_X64',
+          'platform': _platformKey,
           'updateType': 'APP_RELEASE',
         }),
       ).timeout(const Duration(seconds: 4)).then((_) {}).catchError((_) {});

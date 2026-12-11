@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_constants.dart';
 import 'engine_resolver.dart';
 import 'license_service.dart';
+import 'platform_capabilities.dart';
 import 'python_bridge.dart';
 
 class EngineUpdateInfo {
@@ -351,7 +352,9 @@ class EngineUpdateService {
             'machineId': machineId,
             'fromVersion': currentVer,
             'toVersion': version,
-            'platform': Platform.isMacOS ? 'MACOS_ARM64' : 'WINDOWS_X64',
+            'platform': Platform.isMacOS
+                ? (isAppleSilicon ? 'MACOS_ARM64' : 'MACOS_X64')
+                : 'WINDOWS_X64',
             'updateType': 'CORE_PATCH',
           }),
         ).timeout(const Duration(seconds: 4)).then((_) {}).catchError((_) {});

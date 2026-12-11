@@ -52,7 +52,7 @@ class AppTheme {
       ),
     );
 
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
       brightness: b,
       fontFamily: AppText.uiFontFamily,
@@ -68,28 +68,6 @@ class AppTheme {
         color: c.border,
         thickness: 1,
         space: 1,
-      ),
-      cardTheme: CardTheme(
-        color: c.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: c.border, width: 1),
-        ),
-      ),
-      dialogTheme: DialogTheme(
-        backgroundColor: c.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 4,
-        shadowColor: blackShadow.withOpacity(shadowAlpha),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: c.border, width: 1),
-        ),
-        titleTextStyle: t.title,
-        contentTextStyle: t.body.copyWith(color: c.textSecondary),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: c.surface,
@@ -194,15 +172,6 @@ class AppTheme {
           borderSide: BorderSide(color: c.danger, width: 1.5),
         ),
       ),
-      tabBarTheme: TabBarTheme(
-        indicatorColor: c.accent,
-        indicatorSize: TabBarIndicatorSize.label,
-        labelColor: c.text,
-        unselectedLabelColor: c.textSecondary,
-        labelStyle: t.bodyStrong,
-        unselectedLabelStyle: t.body,
-        dividerColor: c.border,
-      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: c.surface,
         contentTextStyle: t.body,
@@ -219,6 +188,40 @@ class AppTheme {
         linearMinHeight: 2,
       ),
       extensions: [c],
+    );
+
+    return base.copyWith(
+      cardTheme: base.cardTheme.copyWith(
+        color: c.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(color: c.border, width: 1),
+        ),
+      ),
+      dialogTheme: base.dialogTheme.copyWith(
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        shadowColor: blackShadow.withOpacity(shadowAlpha),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(color: c.border, width: 1),
+        ),
+        titleTextStyle: t.title,
+        contentTextStyle: t.body.copyWith(color: c.textSecondary),
+      ),
+      tabBarTheme: base.tabBarTheme.copyWith(
+        indicatorColor: c.accent,
+        indicatorSize: TabBarIndicatorSize.label,
+        labelColor: c.text,
+        unselectedLabelColor: c.textSecondary,
+        labelStyle: t.bodyStrong,
+        unselectedLabelStyle: t.body,
+        dividerColor: c.border,
+      ),
     );
   }
 }

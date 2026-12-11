@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../core/platform_capabilities.dart';
 import '../models/app_config.dart';
 
 /// Robust YAML Parser for Sub-Video config.yaml
@@ -283,7 +284,9 @@ class YamlConfigParser {
       // ASR & OCR
       asrEngine: () {
         final eng = asr['engine']?.toString();
-        if (Platform.isWindows && (eng == null || eng == 'mlx-whisper')) {
+        final mlxUnsupported =
+            Platform.isWindows || (Platform.isMacOS && !isAppleSilicon);
+        if (mlxUnsupported && (eng == null || eng == 'mlx-whisper')) {
           return 'whisper';
         }
         return eng ?? 'mlx-whisper';

@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
+import 'platform_capabilities.dart';
 import 'python_bridge.dart';
 
 class AiEnvironmentService {
@@ -15,6 +16,9 @@ class AiEnvironmentService {
 
   static const String defaultMacUrl =
       'https://github.com/quyetvox/Sub-Video/releases/download/v1.0.1/SubVideo-AI-Runtime-macOS-arm64.zip';
+
+  static const String defaultMacX64Url =
+      'https://github.com/quyetvox/Sub-Video/releases/download/v1.0.1/SubVideo-AI-Runtime-macOS-x64.zip';
 
   /// Optional override for isolated testing.
   @visibleForTesting
@@ -64,11 +68,15 @@ class AiEnvironmentService {
   static List<String> _requiredModulesForPlatform({
     bool? isMacOS,
     bool? isWindows,
+    bool? isSilicon,
   }) {
     final mac = isMacOS ?? Platform.isMacOS;
     final win = isWindows ?? Platform.isWindows;
     if (mac) {
-      return const ['torch', 'demucs', 'mlx_whisper'];
+      final silicon = isSilicon ?? isAppleSilicon;
+      return silicon
+          ? const ['torch', 'demucs', 'mlx_whisper']
+          : const ['torch', 'demucs', 'whisper'];
     }
     if (win) {
       return const ['torch', 'demucs', 'whisper'];
@@ -87,13 +95,26 @@ class AiEnvironmentService {
     String manifestPlatform, {
     bool? isMacOS,
     bool? isWindows,
+    bool? isSilicon,
   }) {
     final normalized = manifestPlatform.trim().toLowerCase();
     if (normalized.isEmpty) return true;
     final mac = isMacOS ?? Platform.isMacOS;
     final win = isWindows ?? Platform.isWindows;
     if (mac) {
-      return normalized.contains('macos') || normalized.contains('darwin');
+      if (!(normalized.contains('macos') || normalized.contains('darwin'))) {
+        return false;
+      }
+      final silicon = isSilicon ?? isAppleSilicon;
+      final isArm =
+          normalized.contains('arm64') || normalized.contains('aarch64');
+      final isIntel = normalized.contains('x64') ||
+          normalized.contains('x86') ||
+          normalized.contains('intel');
+      if (isArm && isIntel) return true;
+      if (isArm) return silicon;
+      if (isIntel) return !silicon;
+      return true;
     }
     if (win) {
       return normalized.contains('win');
@@ -194,7 +215,7 @@ class AiEnvironmentService {
     if (Platform.isWindows) {
       return defaultWinUrl;
     }
-    return defaultMacUrl;
+    return isAppleSilicon ? defaultMacUrl : defaultMacX64Url;
   }
 
   /// Download and install AI Runtime from GitHub Releases
@@ -212,8 +233,12 @@ class AiEnvironmentService {
           final data = jsonDecode(manifestRes.body);
           if (Platform.isWindows && data['win64']?['url'] != null) {
             url = data['win64']['url'];
-          } else if (Platform.isMacOS && data['macos_arm64']?['url'] != null) {
-            url = data['macos_arm64']['url'];
+          } else if (Platform.isMacOS) {
+            final manifestKey =
+                isAppleSilicon ? 'macos_arm64' : 'macos_x64';
+            if (data[manifestKey]?['url'] != null) {
+              url = data[manifestKey]['url'];
+            }
           }
         }
       } catch (_) {
