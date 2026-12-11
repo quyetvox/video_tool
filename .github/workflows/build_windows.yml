@@ -123,6 +123,15 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Ensure unzip is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip --yes --no-progress
+            Add-Content -Path $env:GITHUB_PATH -Value "$env:ProgramData\chocolatey\bin"
+          }
+          unzip -v | Select-Object -First 1
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
