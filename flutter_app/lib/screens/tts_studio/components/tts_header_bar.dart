@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_palette.dart';
+import '../../../theme/tokens.dart';
 import '../../../widgets/app_kit.dart';
 import '../../../widgets/tool_header_toolbar.dart';
 import '../controllers/tts_studio_controller.dart';
@@ -25,7 +26,8 @@ class TtsHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final isBusy = state.isSplitting || state.isRenderingFull;
     final total = state.segments.length;
     final doneCount = state.segments.where((s) => s.audioPath != null).length;
@@ -39,9 +41,9 @@ class TtsHeaderBar extends StatelessWidget {
 
     return ToolHeaderToolbar(
       icon: Icon(
-        Icons.record_voice_over_rounded,
+        Icons.record_voice_over_outlined,
         size: 16,
-        color: c.primary,
+        color: c.accentText,
       ),
       title: 'Tạo Giọng Đọc AI (TTS Studio)',
       breadcrumb: total > 0
@@ -49,67 +51,64 @@ class TtsHeaderBar extends StatelessWidget {
           : 'Chưa phân tách câu thoại',
       badge: isBusy
           ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.statusProcessingBg,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: c.statusProcessing.withOpacity(0.5), width: 0.8),
+                color: c.warning.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.warning.tint(0.28), width: 1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 9,
-                    height: 9,
+                    width: 10,
+                    height: 10,
                     child: CircularProgressIndicator(
                       strokeWidth: 1.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(c.statusProcessing),
+                      valueColor: AlwaysStoppedAnimation<Color>(c.warning),
                     ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpace.xs),
                   Text(
                     state.statusMessage,
-                    style: TextStyle(
-                      fontSize: 10.5,
+                    style: t.label.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: c.statusProcessing,
+                      color: c.warning,
                     ),
                   ),
                 ],
               ),
             )
           : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.surfaceLight.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: c.border.withOpacity(0.5), width: 0.8),
+                color: c.surfaceRaised,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.border, width: 1),
               ),
               child: Text(
                 '${activeVoice.flagEmoji} ${activeVoice.name} • ${state.defaultSpeed.toStringAsFixed(2)}x',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
+                style: t.label.copyWith(
                   color: c.textSecondary,
                 ),
               ),
             ),
       actions: [
-        AppButton.outlined(
-          icon: Icons.bolt_rounded,
+        AppButton.secondary(
+          icon: Icons.bolt,
           label: 'Phân Tách Câu',
           isLoading: state.isSplitting,
           onPressed: isBusy ? null : onSplitScript,
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppSpace.xs),
         AppButton.primary(
-          icon: Icons.auto_awesome_rounded,
+          icon: Icons.auto_awesome_outlined,
           label: state.isRenderingFull ? 'Đang tạo Audio...' : 'Tạo & Ghép Master Audio',
           isLoading: state.isRenderingFull,
           onPressed: (total == 0 || isBusy) ? null : onRenderFull,
         ),
-        const SizedBox(width: 6),
-        AppButton.accent(
+        const SizedBox(width: AppSpace.xs),
+        AppButton.ai(
           icon: Icons.html_rounded,
           label: 'Gửi sang HTML to MP4',
           onPressed: isBusy ? null : onSendToHtmlToMp4,

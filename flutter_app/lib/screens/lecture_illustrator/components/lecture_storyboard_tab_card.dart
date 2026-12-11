@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/app_kit.dart';
 import '../controllers/lecture_illustrator_controller.dart';
 import '../models/lecture_illustrator_model.dart';
@@ -22,7 +22,8 @@ class LectureStoryboardTabCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final hasVideo = state.videoPath != null && state.videoPath!.isNotEmpty;
     final isProcessing = state.isAnalyzing || state.isRendering;
 
@@ -35,8 +36,8 @@ class LectureStoryboardTabCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
-              border: Border(bottom: BorderSide(color: c.border, width: 0.8)),
+              color: c.inset,
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -62,18 +63,18 @@ class LectureStoryboardTabCard extends StatelessWidget {
                                     ? Icons.indeterminate_check_box_rounded
                                     : Icons.check_box_outline_blank_rounded),
                             size: 16,
-                            color: state.selectedBatchIds.isNotEmpty ? c.primary : c.textMuted,
+                            color: state.selectedBatchIds.isNotEmpty ? c.accentText : c.textMuted,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
                   ],
-                  Icon(Icons.dashboard_outlined, size: 15, color: c.primary),
-                  const SizedBox(width: 8),
+                  Icon(Icons.dashboard_outlined, size: 15, color: c.accentText),
+                  const SizedBox(width: AppSpace.sm),
                   Text(
                     'Kịch Bản Phân Đoạn & Prompt Pack (${state.batches.length})',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                    style: t.bodyStrong.copyWith(color: c.text),
                   ),
                   const SizedBox(width: 14),
                   if (hasVideo) ...[
@@ -119,22 +120,22 @@ class LectureStoryboardTabCard extends StatelessWidget {
           // ── ACTION BAR KHI CÓ BATCH ĐƯỢC CHỌN ──
           if (state.selectedBatchIds.isNotEmpty)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
               decoration: BoxDecoration(
-                color: c.primary.withOpacity(0.12),
-                border: Border(bottom: BorderSide(color: c.primary.withOpacity(0.3), width: 1.0)),
+                color: c.accent.tint(),
+                border: Border(bottom: BorderSide(color: c.accent.tint(0.28), width: 1.0)),
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
-                      color: c.primary.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(4),
+                      color: c.accent.tint(0.2),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                     ),
                     child: Text(
                       'Đã chọn: ${state.selectedBatchIds.length}/${state.batches.length}',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.primary),
+                      style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -237,7 +238,7 @@ class LectureStoryboardTabCard extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('📋 Đã sao chép kịch bản của ${state.batches.length} phân đoạn vào Clipboard!'),
-        backgroundColor: AppColors.statusCompleted,
+        backgroundColor: context.colors.success,
         duration: const Duration(seconds: 3),
       ),
     );
@@ -257,23 +258,24 @@ class LectureStoryboardTabCard extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) {
-        final c = AppColors.of(context);
+        final c = dialogCtx.colors;
+        final t = dialogCtx.text;
         return AlertDialog(
           backgroundColor: c.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
           title: Row(
             children: [
               Icon(Icons.warning_amber_rounded, color: c.warning, size: 22),
-              const SizedBox(width: 8),
-              const Text(
+              const SizedBox(width: AppSpace.sm),
+              Text(
                 'Xác nhận phân tích lại',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                style: t.title.copyWith(color: c.text),
               ),
             ],
           ),
           content: Text(
             'Hành động này sẽ xóa toàn bộ cache cũ (ASR, kịch bản, metadata và toàn bộ các scene đã tạo) và phân tích lại từ đầu cũng như sinh lại toàn bộ các scene mới.\n\nBạn có chắc chắn muốn tiếp tục không?',
-            style: TextStyle(fontSize: 13, color: c.textSecondary, height: 1.4),
+            style: t.body.copyWith(color: c.textSecondary, height: 1.4),
           ),
           actions: [
             AppButton(
@@ -304,86 +306,85 @@ class LectureStoryboardTabCard extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          backgroundColor: AppColors.of(context).surface,
-          title: const Row(
-            children: [
-              Icon(Icons.add_circle_outline_rounded, color: AppColors.primary, size: 20),
-              SizedBox(width: 8),
-              Text('Thêm Phân Cảnh Bài Giảng Mới', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          content: SizedBox(
-            width: 540,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        builder: (ctx, setDlgState) {
+          final c = ctx.colors;
+          final t = ctx.text;
+          return AlertDialog(
+            backgroundColor: c.surface,
+            title: Row(
               children: [
-                const Text(
-                  'Nội dung kịch bản / câu thoại mới:',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: textController,
-                  maxLines: 4,
-                  autofocus: true,
-                  style: const TextStyle(fontSize: 12.5),
-                  decoration: InputDecoration(
-                    hintText: 'Nhập nội dung thoại bài giảng tại đây (hệ thống sẽ tự động gọi giọng đọc TTS và đo thời lượng chuẩn xác)...',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-                    contentPadding: const EdgeInsets.all(10),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Text('Vị trí chèn:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        value: selectedIndex,
-                        isDense: true,
-                        decoration: InputDecoration(
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        ),
-                        items: [
-                          DropdownMenuItem<int>(
-                            value: state.batches.length,
-                            child: const Text('Chèn vào cuối bài giảng', style: TextStyle(fontSize: 12)),
-                          ),
-                          for (int i = 0; i < state.batches.length; i++)
-                            DropdownMenuItem<int>(
-                              value: i,
-                              child: Text('Chèn trước Cảnh ${i + 1} (${state.batches[i].id})', style: const TextStyle(fontSize: 12)),
-                            ),
-                        ],
-                        onChanged: (val) => setDlgState(() => selectedIndex = val),
-                      ),
-                    ),
-                  ],
-                ),
+                Icon(Icons.add_circle_outline_rounded, color: c.accentText, size: 20),
+                const SizedBox(width: AppSpace.sm),
+                Text('Thêm Phân Cảnh Bài Giảng Mới', style: t.title.copyWith(color: c.text)),
               ],
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Hủy'),
+            content: SizedBox(
+              width: 540,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Nội dung kịch bản / câu thoại mới:',
+                    style: t.label.copyWith(color: c.textSecondary),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  AppTextField(
+                    controller: textController,
+                    maxLines: 4,
+                    autofocus: true,
+                    hint: 'Nhập nội dung thoại bài giảng tại đây (hệ thống sẽ tự động gọi giọng đọc TTS và đo thời lượng chuẩn xác)...',
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  Row(
+                    children: [
+                      Text('Vị trí chèn:', style: t.label.copyWith(color: c.textSecondary)),
+                      const SizedBox(width: AppSpace.md),
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          value: selectedIndex,
+                          isDense: true,
+                          decoration: InputDecoration(
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                          ),
+                          items: [
+                            DropdownMenuItem<int>(
+                              value: state.batches.length,
+                              child: Text('Chèn vào cuối bài giảng', style: t.body),
+                            ),
+                            for (int i = 0; i < state.batches.length; i++)
+                              DropdownMenuItem<int>(
+                                value: i,
+                                child: Text('Chèn trước Cảnh ${i + 1} (${state.batches[i].id})', style: t.body),
+                              ),
+                          ],
+                          onChanged: (val) => setDlgState(() => selectedIndex = val),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            AppButton.primary(
-              label: 'Tạo Phân Cảnh (TTS & Timeline)',
-              icon: Icons.check_rounded,
-              onPressed: () {
-                final text = textController.text.trim();
-                if (text.isEmpty) return;
-                Navigator.pop(ctx);
-                controller.addNewBatch(text: text, insertIndex: selectedIndex);
-              },
-            ),
-          ],
-        ),
+            actions: [
+              AppButton.ghost(
+                label: 'Hủy',
+                onPressed: () => Navigator.pop(ctx),
+              ),
+              AppButton.primary(
+                label: 'Tạo Phân Cảnh (TTS & Timeline)',
+                icon: Icons.check_rounded,
+                onPressed: () {
+                  final text = textController.text.trim();
+                  if (text.isEmpty) return;
+                  Navigator.pop(ctx);
+                  controller.addNewBatch(text: text, insertIndex: selectedIndex);
+                },
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -392,35 +393,39 @@ class LectureStoryboardTabCard extends StatelessWidget {
     final count = state.selectedBatchIds.length;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.of(context).surface,
-        title: const Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: AppColors.statusFailed, size: 20),
-            SizedBox(width: 8),
-            Text('Xác Nhận Xóa Phân Cảnh', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+      builder: (ctx) {
+        final c = ctx.colors;
+        final t = ctx.text;
+        return AlertDialog(
+          backgroundColor: c.surface,
+          title: Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: c.danger, size: 20),
+              const SizedBox(width: AppSpace.sm),
+              Text('Xác Nhận Xóa Phân Cảnh', style: t.title.copyWith(color: c.text)),
+            ],
+          ),
+          content: Text(
+            'Bạn có chắc chắn muốn xóa $count phân cảnh đã chọn? Toàn bộ mốc thời gian của các phân cảnh kế tiếp sẽ được tự động dồn lại liền mạch.',
+            style: t.body.copyWith(color: c.textSecondary),
+          ),
+          actions: [
+            AppButton.ghost(
+              label: 'Hủy',
+              onPressed: () => Navigator.pop(ctx),
+            ),
+            AppButton(
+              label: 'Xóa $count Phân Cảnh',
+              icon: Icons.delete_rounded,
+              variant: AppButtonVariant.danger,
+              onPressed: () {
+                Navigator.pop(ctx);
+                controller.deleteSelectedBatches();
+              },
+            ),
           ],
-        ),
-        content: Text(
-          'Bạn có chắc chắn muốn xóa $count phân cảnh đã chọn? Toàn bộ mốc thời gian của các phân cảnh kế tiếp sẽ được tự động dồn lại liền mạch.',
-          style: const TextStyle(fontSize: 12),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy'),
-          ),
-          AppButton(
-            label: 'Xóa $count Phân Cảnh',
-            icon: Icons.delete_rounded,
-            variant: AppButtonVariant.danger,
-            onPressed: () {
-              Navigator.pop(ctx);
-              controller.deleteSelectedBatches();
-            },
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -465,7 +470,7 @@ class LectureStoryboardTabCard extends StatelessWidget {
                       ? '❌ $lastErr'
                       : '❌ Lỗi khi nạp thư mục HTML.'),
             ),
-            backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+            backgroundColor: success ? context.colors.success : context.colors.danger,
             duration: Duration(seconds: success ? 4 : 5),
           ),
         );

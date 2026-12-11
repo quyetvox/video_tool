@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../core/studio_state_notifier.dart';
 import '../../../models/studio_state.dart';
 
@@ -22,10 +22,11 @@ class StudioAudioMixerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      height: AppSize.bar,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border(top: BorderSide(color: c.border)),
@@ -34,16 +35,18 @@ class StudioAudioMixerBar extends StatelessWidget {
         children: [
           Text(
             'ÂM LƯỢNG VIDEO GỐC:',
-            style: TextStyle(color: c.textMuted, fontSize: 10, fontWeight: FontWeight.w600),
+            style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: AppSpace.md),
 
           _buildMixerChannel(
             context: context,
+            c: c,
+            t: t,
             label: 'Video',
             vol: state.mixState.origVolume,
             isMuted: state.mixState.origMuted,
-            color: AppColors.primary,
+            color: c.accentText,
             onChanged: (v) {
               final next = state.mixState.copyWith(origVolume: v);
               notifier.updateMixState(next);
@@ -62,6 +65,8 @@ class StudioAudioMixerBar extends StatelessWidget {
 
   Widget _buildMixerChannel({
     required BuildContext context,
+    required AppThemeColors c,
+    required AppText t,
     required String label,
     required int vol,
     required bool isMuted,
@@ -74,26 +79,25 @@ class StudioAudioMixerBar extends StatelessWidget {
       children: [
         InkWell(
           onTap: onToggleMute,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
           child: Padding(
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.all(AppSpace.xxs),
             child: Icon(
               isMuted ? Icons.volume_off : Icons.volume_up,
               size: 14,
-              color: isMuted ? AppColors.statusFailed : color,
+              color: isMuted ? c.danger : color,
             ),
           ),
         ),
-        const SizedBox(width: 3),
+        const SizedBox(width: AppSpace.xxs),
         Text(
           label,
-          style: TextStyle(
-            color: isMuted ? AppColors.statusFailed : AppColors.textLight,
-            fontSize: 10,
+          style: t.caption.copyWith(
+            color: isMuted ? c.danger : c.text,
             fontWeight: FontWeight.w500,
           ),
         ),
-        const SizedBox(width: 2),
+        const SizedBox(width: AppSpace.xxs),
         SizedBox(
           width: 110,
           child: SliderTheme(
@@ -106,8 +110,8 @@ class StudioAudioMixerBar extends StatelessWidget {
               value: (isMuted ? 0 : vol).toDouble(),
               min: 0,
               max: 200,
-              activeColor: isMuted ? AppColors.statusFailed : color,
-              inactiveColor: AppColors.surfaceLight,
+              activeColor: isMuted ? c.danger : color,
+              inactiveColor: c.surfaceRaised,
               onChanged: (v) => onChanged(v.toInt()),
             ),
           ),
@@ -116,10 +120,10 @@ class StudioAudioMixerBar extends StatelessWidget {
           width: 34,
           child: Text(
             isMuted ? 'Tắt' : '$vol%',
-            style: TextStyle(
-              color: isMuted ? AppColors.statusFailed : color,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w600,
+            style: t.num(
+              size: 10,
+              weight: FontWeight.w600,
+              color: isMuted ? c.danger : color,
             ),
           ),
         ),

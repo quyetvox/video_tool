@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../core/file_service.dart';
 import '../../../core/library_filter_state.dart';
 import '../../../core/providers.dart';
@@ -40,7 +40,7 @@ class _MovieReviewScreenState extends ConsumerState<MovieReviewScreen> {
         title: const Text('Xác nhận xóa'),
         content: Text('Bạn có chắc muốn xóa "${file.name}" khỏi dự án không?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+          AppButton.ghost(label: 'Hủy', onPressed: () => Navigator.pop(ctx, false)),
           AppButton.danger(
             label: 'Xóa',
             onPressed: () => Navigator.pop(ctx, true),
@@ -72,16 +72,14 @@ class _MovieReviewScreenState extends ConsumerState<MovieReviewScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Đổi tên video'),
-        content: TextField(
+        content: AppTextField(
           controller: _renameController,
           autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Tên file mới',
-            hintText: 'Nhập tên file (không cần đuôi .mp4)',
-          ),
+          label: 'Tên file mới',
+          hint: 'Nhập tên file (không cần đuôi .mp4)',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          AppButton.ghost(label: 'Hủy', onPressed: () => Navigator.pop(ctx)),
           AppButton.primary(
             label: 'Lưu',
             onPressed: () => Navigator.pop(ctx, _renameController.text.trim()),
@@ -109,7 +107,7 @@ class _MovieReviewScreenState extends ConsumerState<MovieReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
     final state = ref.watch(movieReviewProvider);
     final controller = ref.read(movieReviewProvider.notifier);
     final activeProject = ref.watch(activeProjectProvider);
@@ -139,13 +137,26 @@ class _MovieReviewScreenState extends ConsumerState<MovieReviewScreen> {
       }
     }
 
-    // Lắng nghe thay đổi của config để cập nhật API Key / Model
+    // Lắng nghe thay đổi của config để cập nhật API Key / Model / Translator / NumWorkers
     ref.listen<AppConfig>(configProvider, (prev, next) {
       if (next.translatorApiKey.isNotEmpty && state.apiKey != next.translatorApiKey) {
-        controller.setApiKey(next.translatorApiKey);
+        controller.setApiKey(next.translatorApiKey, syncToConfig: false);
       }
       if (next.translatorModel.isNotEmpty && state.aiModel != next.translatorModel) {
-        controller.setAiModel(next.translatorModel);
+        controller.setAiModel(next.translatorModel, syncToConfig: false);
+      }
+      if (next.translatorType.isNotEmpty && state.translatorType != next.translatorType) {
+        controller.setTranslatorType(next.translatorType, syncToConfig: false);
+      }
+      if (next.aspectRatio.isNotEmpty && state.aspectRatio != next.aspectRatio) {
+        controller.setAspectRatio(next.aspectRatio, syncToConfig: false);
+      }
+      if (next.targetLang.isNotEmpty && state.targetLang != next.targetLang) {
+        controller.setTargetLang(next.targetLang, syncToConfig: false);
+      }
+      final parsedW = int.tryParse(next.numWorkers);
+      if (parsedW != null && parsedW > 0 && state.numWorkers != parsedW) {
+        controller.setNumWorkers(parsedW, syncToConfig: false);
       }
     });
 
@@ -160,13 +171,22 @@ class _MovieReviewScreenState extends ConsumerState<MovieReviewScreen> {
           videoName: first.name,
           apiKey: config.translatorApiKey,
           aiModel: config.translatorModel,
+          translatorType: config.translatorType,
+          numWorkers: int.tryParse(config.numWorkers),
         );
       } else {
         if (config.translatorApiKey.isNotEmpty && state.apiKey != config.translatorApiKey) {
-          controller.setApiKey(config.translatorApiKey);
+          controller.setApiKey(config.translatorApiKey, syncToConfig: false);
         }
         if (config.translatorModel.isNotEmpty && state.aiModel != config.translatorModel) {
-          controller.setAiModel(config.translatorModel);
+          controller.setAiModel(config.translatorModel, syncToConfig: false);
+        }
+        if (config.translatorType.isNotEmpty && state.translatorType != config.translatorType) {
+          controller.setTranslatorType(config.translatorType, syncToConfig: false);
+        }
+        final parsedW = int.tryParse(config.numWorkers);
+        if (parsedW != null && parsedW > 0 && state.numWorkers != parsedW) {
+          controller.setNumWorkers(parsedW, syncToConfig: false);
         }
       }
     });
@@ -174,7 +194,7 @@ class _MovieReviewScreenState extends ConsumerState<MovieReviewScreen> {
     final isFocusMode = ref.watch(appFocusModeProvider);
 
     return Scaffold(
-      backgroundColor: c.background,
+      backgroundColor: c.bg,
       body: SafeArea(
         child: Column(
           children: [
@@ -206,7 +226,7 @@ class _MovieReviewScreenState extends ConsumerState<MovieReviewScreen> {
                   expandTooltip: 'Mở rộng nhật ký',
                   panel: Container(
                     decoration: BoxDecoration(
-                      color: c.surfaceDark,
+                      color: c.inset,
                       border: Border(
                         top: BorderSide(color: c.border),
                         left: BorderSide(color: c.border),
@@ -285,7 +305,7 @@ class _MovieReviewScreenState extends ConsumerState<MovieReviewScreen> {
                     ),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: c.surfaceDark,
+                        color: c.inset,
                         border: Border(right: BorderSide(color: c.border)),
                       ),
                       child: ReviewVideoCanvasView(

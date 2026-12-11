@@ -95,7 +95,7 @@ class SubtitleSegment {
 
     // Primary Subtitle (Vi) - always keep in 100% sync
     final primaryText = textVi.isNotEmpty ? textVi : translatedText;
-    if (primaryText.isNotEmpty) {
+    if (primaryText.isNotEmpty || map.containsKey('text_vi') || map.containsKey('translated_text')) {
       map['text_vi'] = primaryText;
       map['translated_text'] = primaryText;
       if (map.containsKey('translation')) map['translation'] = primaryText;

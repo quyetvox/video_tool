@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/color_parser_utils.dart';
+import 'app_kit.dart';
 
 class InteractiveColorPickerDialog extends StatefulWidget {
   final String initialColor;
@@ -42,18 +44,18 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
 
   // Presets
   final List<Color> _swatches = const [
-    Colors.white,
-    Color(0xFFFFFF00), // Yellow
-    Color(0xFF00FFFF), // Cyan
-    Color(0xFFFF0000), // Red
-    Color(0xFF10B981), // Green
-    Color(0xFF3B82F6), // Blue
-    Color(0xFF8B5CF6), // Purple
-    Color(0xFFF97316), // Orange
-    Color(0xFFEC4899), // Pink
-    Color(0xFF94A3B8), // Slate gray
-    Color(0xFF1E293B), // Dark slate
-    Colors.black,
+    Colors.white, // ui-exempt: color swatch
+    Color(0xFFFFFF00), // ui-exempt: color swatch
+    Color(0xFF00FFFF), // ui-exempt: color swatch
+    Color(0xFFFF0000), // ui-exempt: color swatch
+    Color(0xFF10B981), // ui-exempt: color swatch
+    Color(0xFF3B82F6), // ui-exempt: color swatch
+    Color(0xFF8B5CF6), // ui-exempt: color swatch
+    Color(0xFFF97316), // ui-exempt: color swatch
+    Color(0xFFEC4899), // ui-exempt: color swatch
+    Color(0xFF94A3B8), // ui-exempt: color swatch
+    Color(0xFF1E293B), // ui-exempt: color swatch
+    Colors.black, // ui-exempt: color swatch
   ];
 
   @override
@@ -90,46 +92,45 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     final initialParsed = ColorParserUtils.parse(widget.initialColor);
 
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: const EdgeInsets.all(AppSpace.lg),
       child: Container(
         width: 380,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(Icons.palette, size: 18, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  widget.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
+                Icon(Icons.palette_outlined, size: 18, color: c.accentText),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: t.title.copyWith(color: c.text),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 16, color: AppColors.textSecondary),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Đóng',
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadius.control),
               child: GestureDetector(
                 onPanDown: (d) => _updateSaturationValue(d.localPosition, 348, 160),
                 onPanUpdate: (d) => _updateSaturationValue(d.localPosition, 348, 160),
@@ -149,9 +150,9 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: _currentColor.withOpacity(1.0),
-                              border: Border.all(color: Colors.white, width: 2),
+                              border: Border.all(color: Colors.white, width: 2), // ui-exempt: color picker reticle
                               boxShadow: const [
-                                BoxShadow(color: Colors.black45, blurRadius: 4, spreadRadius: 1),
+                                BoxShadow(color: Colors.black45, blurRadius: 4, spreadRadius: 1), // ui-exempt: color picker reticle
                               ],
                             ),
                           ),
@@ -162,14 +163,14 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            const Text(
+            const SizedBox(height: AppSpace.md),
+            Text(
               'Dải Sắc Độ (Hue):',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w500),
+              style: t.label.copyWith(color: c.textSecondary),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadius.control),
               child: GestureDetector(
                 onPanDown: (d) => _updateHue(d.localPosition, 348),
                 onPanUpdate: (d) => _updateHue(d.localPosition, 348),
@@ -187,9 +188,9 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
                           child: Container(
                             width: 10,
                             decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(3),
-                              border: Border.all(color: Colors.black54, width: 1.5),
+                              color: Colors.white, // ui-exempt: color picker reticle
+                              borderRadius: BorderRadius.circular(AppRadius.chip),
+                              border: Border.all(color: Colors.black54, width: 1.5), // ui-exempt: color picker reticle
                             ),
                           ),
                         ),
@@ -199,27 +200,27 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Độ Đậm / Trong Suốt (Opacity):',
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w500),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
                 Text(
                   '${(_alpha * 100).toInt()}%',
-                  style: const TextStyle(color: AppColors.primary, fontSize: 10.5, fontWeight: FontWeight.bold),
+                  style: t.mono(size: 11, weight: FontWeight.w600, color: c.accentText),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
             SliderTheme(
               data: SliderThemeData(
                 trackHeight: 4,
-                activeTrackColor: AppColors.primary,
-                inactiveTrackColor: AppColors.surfaceLight,
-                thumbColor: AppColors.primary,
+                activeTrackColor: c.accent,
+                inactiveTrackColor: c.surfaceRaised,
+                thumbColor: c.accent,
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                 overlayShape: SliderComponentShape.noOverlay,
               ),
@@ -230,33 +231,33 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
                 onChanged: (val) => setState(() => _alpha = val),
               ),
             ),
-            const SizedBox(height: 10),
-            const Text(
+            const SizedBox(height: AppSpace.md),
+            Text(
               'Màu Mẫu Nhanh:',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w500),
+              style: t.label.copyWith(color: c.textSecondary),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: _swatches.map((c) {
-                final isCurrent = (c.value == _currentColor.value);
+              spacing: AppSpace.sm,
+              runSpacing: AppSpace.sm,
+              children: _swatches.map((swatch) {
+                final isCurrent = (swatch.value == _currentColor.value);
                 return InkWell(
                   onTap: () {
                     setState(() {
-                      _hsv = HSVColor.fromColor(c);
-                      _alpha = c.opacity;
+                      _hsv = HSVColor.fromColor(swatch);
+                      _alpha = swatch.opacity;
                     });
                   },
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                   child: Container(
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
-                      color: c,
-                      borderRadius: BorderRadius.circular(4),
+                      color: swatch, // ui-exempt: color swatch
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                       border: Border.all(
-                        color: isCurrent ? AppColors.primary : AppColors.border,
+                        color: isCurrent ? c.accent : c.border,
                         width: isCurrent ? 2 : 1,
                       ),
                     ),
@@ -264,41 +265,45 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
                 );
               }).toList(),
             ),
-            const SizedBox(height: 12),
-            const Divider(color: AppColors.border, height: 1),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
+            const AppDivider(),
+            const SizedBox(height: AppSpace.md),
             Row(
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Gốc ➔ Mới:', style: TextStyle(color: AppColors.textMuted, fontSize: 9.5)),
-                    const SizedBox(height: 2),
+                    Text('Gốc ➔ Mới:', style: t.caption.copyWith(color: c.textMuted)),
+                    const SizedBox(height: AppSpace.xxs),
                     Row(
                       children: [
                         Container(
                           width: 24,
                           height: 24,
                           decoration: BoxDecoration(
-                            color: initialParsed,
-                            borderRadius: const BorderRadius.horizontal(left: Radius.circular(4)),
-                            border: Border.all(color: AppColors.border),
+                            color: initialParsed, // ui-exempt: color swatch
+                            borderRadius: const BorderRadius.horizontal(
+                              left: Radius.circular(AppRadius.chip),
+                            ),
+                            border: Border.all(color: c.border, width: 1),
                           ),
                         ),
                         Container(
                           width: 24,
                           height: 24,
                           decoration: BoxDecoration(
-                            color: _currentColor,
-                            borderRadius: const BorderRadius.horizontal(right: Radius.circular(4)),
-                            border: Border.all(color: AppColors.border),
+                            color: _currentColor, // ui-exempt: color swatch
+                            borderRadius: const BorderRadius.horizontal(
+                              right: Radius.circular(AppRadius.chip),
+                            ),
+                            border: Border.all(color: c.border, width: 1),
                           ),
                         ),
                       ],
                     ),
                   ],
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,33 +311,35 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Mã Màu Xuất Ra:', style: TextStyle(color: AppColors.textMuted, fontSize: 9.5)),
+                          Text('Mã Màu Xuất Ra:', style: t.caption.copyWith(color: c.textMuted)),
                           InkWell(
                             onTap: () => setState(() => _useAssFormat = !_useAssFormat),
                             child: Text(
                               _useAssFormat ? 'Đổi sang #HEX' : 'Đổi sang ASS &H',
-                              style: const TextStyle(color: AppColors.primary, fontSize: 9.5, fontWeight: FontWeight.bold),
+                              style: t.caption.copyWith(
+                                color: c.accentText,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpace.xxs),
                       Container(
-                        height: 28,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        height: AppSize.control,
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                         alignment: Alignment.centerLeft,
                         decoration: BoxDecoration(
-                          color: AppColors.surfaceDark,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: AppColors.border, width: 0.8),
+                          color: c.inset,
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                          border: Border.all(color: c.border, width: 1),
                         ),
                         child: Text(
                           _formattedColorCode,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
+                          style: t.mono(
+                            size: 11,
+                            weight: FontWeight.w600,
+                            color: c.accentText,
                           ),
                         ),
                       ),
@@ -341,24 +348,20 @@ class _InteractiveColorPickerDialogState extends State<InteractiveColorPickerDia
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.lg),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton(
+                AppButton.ghost(
+                  label: 'Hủy',
+                  height: AppSize.form,
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Hủy', style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5)),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: AppColors.primaryText,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
-                  icon: const Icon(Icons.check, size: 14),
-                  label: const Text('Chọn Màu Này', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                const SizedBox(width: AppSpace.sm),
+                AppButton.primary(
+                  icon: Icons.check_rounded,
+                  label: 'Chọn Màu Này',
+                  height: AppSize.form,
                   onPressed: () {
                     Navigator.of(context).pop(_formattedColorCode);
                   },
@@ -380,13 +383,13 @@ class _SaturationValuePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final gradient = LinearGradient(
-      colors: [Colors.white, HSVColor.fromAHSV(1.0, hue, 1.0, 1.0).toColor()],
+      colors: [Colors.white, HSVColor.fromAHSV(1.0, hue, 1.0, 1.0).toColor()], // ui-exempt: HSV color space
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
     );
     canvas.drawRect(rect, Paint()..shader = gradient.createShader(rect));
     const vGradient = LinearGradient(
-      colors: [Colors.transparent, Colors.black],
+      colors: [Colors.transparent, Colors.black], // ui-exempt: HSV color space
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
     );
@@ -403,9 +406,13 @@ class _HueTrackPainter extends CustomPainter {
     final rect = Offset.zero & size;
     const gradient = LinearGradient(
       colors: [
-        Color(0xFFFF0000), Color(0xFFFFFF00), Color(0xFF00FF00),
-        Color(0xFF00FFFF), Color(0xFF0000FF), Color(0xFFFF00FF),
-        Color(0xFFFF0000),
+        Color(0xFFFF0000), // ui-exempt: HSV color space
+        Color(0xFFFFFF00), // ui-exempt: HSV color space
+        Color(0xFF00FF00), // ui-exempt: HSV color space
+        Color(0xFF00FFFF), // ui-exempt: HSV color space
+        Color(0xFF0000FF), // ui-exempt: HSV color space
+        Color(0xFFFF00FF), // ui-exempt: HSV color space
+        Color(0xFFFF0000), // ui-exempt: HSV color space
       ],
     );
     canvas.drawRect(rect, Paint()..shader = gradient.createShader(rect));

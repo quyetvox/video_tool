@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../widgets/app_kit.dart';
 import '../../../widgets/video_player_widget.dart';
 import '../models/html_to_video_models.dart';
@@ -68,23 +68,24 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final hasPreviewVideo = activePreviewVideoPath != null &&
         activePreviewVideoPath!.isNotEmpty &&
         File(activePreviewVideoPath!).existsSync();
 
     return Container(
       decoration: BoxDecoration(
-        color: c.surfaceDark,
+        color: c.inset,
         border: Border(right: BorderSide(color: c.border)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── TOP CANVAS MODE SWITCHER BAR (38PX) ──
+          // ── TOP CANVAS MODE SWITCHER BAR (40PX) ──
           Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: AppSize.bar,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
             decoration: BoxDecoration(
               color: c.surface,
               border: Border(bottom: BorderSide(color: c.border)),
@@ -129,7 +130,7 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
                     videoPath: activePreviewVideoPath!,
                     onToggleFullscreen: onToggleFullscreen,
                   )
-                : _buildHtmlHeroOverview(context, c, hasPreviewVideo),
+                : _buildHtmlHeroOverview(context, c, t, hasPreviewVideo),
           ),
         ],
       ),
@@ -138,7 +139,8 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
 
   Widget _buildHtmlHeroOverview(
     BuildContext context,
-    AppFallbackPalette c,
+    AppThemeColors c,
+    AppText t,
     bool hasPreviewVideo,
   ) {
     final hasHtml = htmlPath.trim().isNotEmpty;
@@ -147,47 +149,42 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
       return Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 420),
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpace.xl),
           decoration: BoxDecoration(
             color: c.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             border: Border.all(color: c.border),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(AppSpace.md),
                 decoration: BoxDecoration(
-                  color: c.primary.withOpacity(0.12),
+                  color: c.accent.tint(),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.html_rounded, size: 36, color: c.primary),
+                child: Icon(Icons.html_rounded, size: 32, color: c.accentText),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.md),
               Text(
                 'Chưa chọn tệp HTML hoạt họa',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: c.textPrimary,
-                ),
+                style: t.title.copyWith(color: c.text),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 'Chọn file .html bài giảng hoặc slide hoạt họa để kết xuất sang MP4 tốc độ cao với đa luồng Scene Split & thuyết minh tự động.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11.5,
+                style: t.body.copyWith(
                   color: c.textSecondary,
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               AppButton.primary(
                 icon: Icons.folder_open_rounded,
                 label: 'Chọn File .HTML Nguồn',
-                height: 34,
+                height: AppSize.form,
                 onPressed: onPickHtml,
               ),
             ],
@@ -239,41 +236,33 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(AppSpace.sm),
                           decoration: BoxDecoration(
-                            color: c.primary.withOpacity(0.14),
-                            borderRadius: BorderRadius.circular(8),
+                            color: c.accent.tint(),
+                            borderRadius: BorderRadius.circular(AppRadius.control),
                           ),
-                          child: Icon(Icons.movie_filter_rounded, color: c.primary, size: 22),
+                          child: Icon(Icons.movie_filter_rounded, color: c.accentText, size: 20),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpace.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 p.basename(htmlPath),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: c.textPrimary,
-                                ),
+                                style: t.title.copyWith(color: c.text),
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: AppSpace.xxs),
                               Text(
                                 htmlPath,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: c.textMuted,
-                                  fontFamily: 'monospace',
-                                ),
+                                style: t.mono(size: 11, color: c.textMuted),
                               ),
                             ],
                           ),
                         ),
-                        AppButton.outlined(
+                        AppButton.secondary(
                           icon: Icons.swap_horiz_rounded,
                           label: 'Đổi File',
                           onPressed: isRunning ? null : onPickHtml,
@@ -285,20 +274,23 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
                     const SizedBox(height: 14),
                     _buildPipelineSummaryRow(
                       c: c,
+                      t: t,
                       icon: Icons.speed_rounded,
                       title: 'Cấu hình Khung hình & Đa luồng',
                       value: '${width}x$height • ${fps.toInt()} FPS • Thời lượng ${durationStr}s • $workerText',
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpace.sm),
                     _buildPipelineSummaryRow(
                       c: c,
+                      t: t,
                       icon: Icons.record_voice_over_rounded,
                       title: 'Nguồn Thuyết minh & Âm thanh',
                       value: audioSummary,
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpace.sm),
                     _buildPipelineSummaryRow(
                       c: c,
+                      t: t,
                       icon: Icons.subtitles_outlined,
                       title: 'Phụ đề & Đầu ra MP4',
                       value:
@@ -308,19 +300,19 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.md),
 
               // ── PROGRESS / ACTION BANNER ──
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpace.lg),
                 decoration: BoxDecoration(
                   color: c.surface,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
                   border: Border.all(
                     color: isRunning
-                        ? c.statusProcessing.withOpacity(0.6)
+                        ? c.warning.withOpacity(0.6)
                         : isCompleted
-                            ? c.statusCompleted.withOpacity(0.6)
+                            ? c.success.withOpacity(0.6)
                             : c.border,
                   ),
                 ),
@@ -337,46 +329,41 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
                                   : Icons.bolt_rounded,
                           size: 16,
                           color: isRunning
-                              ? c.statusProcessing
+                              ? c.warning
                               : isCompleted
-                                  ? c.statusCompleted
-                                  : c.primary,
+                                  ? c.success
+                                  : c.accentText,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpace.sm),
                         Expanded(
                           child: Text(
                             statusMessage,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
-                            ),
+                            style: t.bodyStrong.copyWith(color: c.text),
                           ),
                         ),
                         Text(
                           '${(progress * 100).toStringAsFixed(0)}%',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'monospace',
-                            color: isCompleted ? c.statusCompleted : c.primary,
+                          style: t.mono(
+                            size: 12,
+                            weight: FontWeight.w600,
+                            color: isCompleted ? c.success : c.accentText,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpace.sm),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                       child: LinearProgressIndicator(
                         value: progress.clamp(0.0, 1.0),
-                        minHeight: 7,
-                        backgroundColor: c.surfaceDark,
+                        minHeight: 6,
+                        backgroundColor: c.inset,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          isCompleted ? c.statusCompleted : c.primary,
+                          isCompleted ? c.success : c.accent,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpace.md),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
@@ -386,27 +373,27 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
                             label: 'Phát Video Trong App',
                             onPressed: () => onTogglePreviewMode(true),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpace.sm),
                         ],
                         if (isCompleted && outputPath.isNotEmpty) ...[
-                          AppButton.outlined(
+                          AppButton.secondary(
                             icon: Icons.open_in_new_rounded,
                             label: 'Mở File MP4',
                             onPressed: onOpenOutputFile,
                           ),
-                          const SizedBox(width: 8),
-                          AppButton.outlined(
+                          const SizedBox(width: AppSpace.sm),
+                          AppButton.secondary(
                             icon: Icons.folder_open_rounded,
                             label: 'Hiện Thư Mục',
                             onPressed: onOpenOutputFolder,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpace.sm),
                         ],
                         if (!isRunning)
                           AppButton.primary(
                             icon: Icons.movie_creation_rounded,
                             label: isCompleted ? 'Kết Xuất Lại MP4' : 'Bắt Đầu Xuất Video MP4',
-                            height: 32,
+                            height: AppSize.form,
                             onPressed: onStartRender,
                           ),
                       ],
@@ -422,7 +409,8 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
   }
 
   Widget _buildPipelineSummaryRow({
-    required AppFallbackPalette c,
+    required AppThemeColors c,
+    required AppText t,
     required IconData icon,
     required String title,
     required String value,
@@ -430,28 +418,20 @@ class HtmlVideoHeroCanvas extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 15, color: c.primary),
-        const SizedBox(width: 8),
+        Icon(icon, size: 14, color: c.accentText),
+        const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 title,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: c.textSecondary,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: t.label.copyWith(color: c.textSecondary),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpace.xxs),
               Text(
                 value,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: t.bodyStrong.copyWith(color: c.text),
               ),
             ],
           ),

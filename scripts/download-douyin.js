@@ -12,15 +12,15 @@
 // ================= CONFIGURATION =================
 const CONFIG = {
     START: 1,              // Vị trí bắt đầu lấy (1-indexed: 1 = bắt đầu từ video 1, 15 = từ video 15)
-    LIMIT: 200,            // Số lượng video cần lấy (0 = lấy toàn bộ từ vị trí START)
+    LIMIT: 800,            // Số lượng video cần lấy (0 = lấy toàn bộ từ vị trí START)
     FROM_END: false,       // true = tính vị trí từ cuối kênh lên (cũ nhất), false = tính vị trí từ đầu kênh xuống (mới nhất)
     REVERSE_ORDER: false,  // true = đảo ngược thứ tự file lưu (từ cũ đến mới hoặc mới đến cũ)
     DELAY_MS: 1000         // Thời gian chờ giữa các request (ms) để tránh rate limit
 };
 // =================================================
 
-const getid = async function(sec_user_id, max_cursor) {
-    const url = `https://www.douyin.com/aweme/v1/web/aweme/post/?device_platform=webapp&aid=6383&channel=channel_pc_web&sec_user_id=${sec_user_id}&max_cursor=${max_cursor}&count=20&version_code=170400&version_name=17.4.0`;
+const getid = async function(sec_user_id, max_cursor, retries = 2) {
+    const url = `https://www.douyin.com/aweme/v1/web/aweme/post/?device_platform=webapp&aid=6383&channel=channel_pc_web&sec_user_id=${encodeURIComponent(sec_user_id)}&max_cursor=${max_cursor}&count=20&version_code=170400&version_name=17.4.0`;
     
     try {
         const res = await fetch(url, {
@@ -45,15 +45,21 @@ const getid = async function(sec_user_id, max_cursor) {
         
         if (!res.ok) {
             console.log(`HTTP Error: ${res.status}`);
-            await new Promise(resolve => setTimeout(resolve, 2000));
-            return await getid(sec_user_id, max_cursor);
+            if (retries > 0) {
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                return await getid(sec_user_id, max_cursor, retries - 1);
+            }
+            return null;
         }
         
         return await res.json();
     } catch (e) {
         console.log("Data loading error:", e);
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        return await getid(sec_user_id, max_cursor);
+        if (retries > 0) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            return await getid(sec_user_id, max_cursor, retries - 1);
+        }
+        return null;
     }
 };
 
@@ -69,9 +75,10 @@ const run = async function() {
     try {
         const result = [];
         let hasMore = 1;
-        const sec_user_id = location.pathname.replace("/user/", "");
+        const userMatch = location.pathname.match(/\/user\/([^/?#]+)/);
+        const sec_user_id = userMatch ? userMatch[1] : "";
         
-        if (!sec_user_id || location.pathname.indexOf("/user/") === -1) {
+        if (!sec_user_id) {
             alert("Please run this script on a DouYin user profile page!");
             return;
         }
@@ -103,24 +110,35 @@ const run = async function() {
                 
                 for (const video of moredata.aweme_list) {
                     let videoUrl = "";
-                    
-                    if (video.video && video.video.play_addr) {
-                        videoUrl = video.video.play_addr.url_list[0];
-                    } else if (video.video && video.video.download_addr) {
-                        videoUrl = video.video.download_addr.url_list[0];
+                    const v = video && video.video;
+                    if (v) {
+                        if (Array.isArray(v.bit_rate) && v.bit_rate.length > 0) {
+                            const sorted = [...v.bit_rate].sort((a, b) => (b.bit_rate || 0) - (a.bit_rate || 0));
+                            for (const br of sorted) {
+                                const list = br?.play_addr?.url_list;
+                                if (Array.isArray(list) && list.length > 0 && list[0]) {
+                                    videoUrl = list[0];
+                                    break;
+                                }
+                            }
+                        }
+                        if (!videoUrl && Array.isArray(v.play_addr?.url_list) && v.play_addr.url_list.length > 0) {
+                            videoUrl = v.play_addr.url_list[0];
+                        } else if (!videoUrl && Array.isArray(v.download_addr?.url_list) && v.download_addr.url_list.length > 0) {
+                            videoUrl = v.download_addr.url_list[0];
+                        }
                     }
                     
                     if (videoUrl) {
-                        if (!videoUrl.startsWith("https")) {
-                            videoUrl = videoUrl.replace("http", "https");
+                        if (videoUrl.startsWith("//")) {
+                            videoUrl = `https:${videoUrl}`;
+                        } else {
+                            videoUrl = videoUrl.replace(/^http:\/\//i, "https://");
                         }
-                        
                         result.push(videoUrl);
                     }
-                    
-                    console.clear();
-                    console.log(`Scanned total: ${result.length} videos`);
                 }
+                console.log(`Scanned total: ${result.length} videos`);
                 
                 // Nếu lấy từ đầu kênh xuống và đã quét đủ số video để trích xuất -> Dừng sớm
                 if (!CONFIG.FROM_END && CONFIG.LIMIT > 0 && result.length >= neededTotal) {

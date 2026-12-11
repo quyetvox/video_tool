@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
 import '../../../../models/app_config.dart';
+import '../../../../theme/app_palette.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../config_input_fields.dart';
 
@@ -65,7 +65,8 @@ class _ConfigAppDeviceSectionState extends State<ConfigAppDeviceSection> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final cfg = widget.cfg;
     final onUpdate = widget.onUpdate;
 
@@ -180,8 +181,10 @@ class _ConfigAppDeviceSectionState extends State<ConfigAppDeviceSection> {
                 ),
           w2: ConfigDropdown(
             label: 'Chất lượng Bitrate Video:',
-            value: cfg.videoBitrate,
-            options: const ['4.0M', '2.5M', '1.5M', '6.0M'],
+            value: const ['auto', 'crf', '1.5M', '2.5M', '4.0M', '6.0M'].contains(cfg.videoBitrate)
+                ? cfg.videoBitrate
+                : 'auto',
+            options: const ['auto', 'crf', '1.5M', '2.5M', '4.0M', '6.0M'],
             onChanged: (val) {
               if (val != null) onUpdate((c) => c.copyWith(videoBitrate: val));
             },
@@ -208,7 +211,7 @@ class _ConfigAppDeviceSectionState extends State<ConfigAppDeviceSection> {
         const SizedBox(height: 4),
         Text(
           '• auto: Tự động thông minh theo tải (Sub: 2s, Voice: 5s, Video dài: 8s) • 0: Không chờ • 5s-15s: Làm mát máy',
-          style: TextStyle(fontSize: 11, color: c.textMuted),
+          style: t.label.copyWith(color: c.textMuted),
         ),
       ],
     );

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-import '../../core/app_colors.dart';
+import '../../theme/app_theme.dart';
 import '../../core/file_service.dart';
 import '../../core/library_filter_state.dart';
 import '../../core/providers.dart';
@@ -354,7 +354,7 @@ class _HtmlToVideoScreenState extends ConsumerState<HtmlToVideoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
     final displayFiles = ref.watch(filteredProjectVideosProvider);
     final runningPaths = ref.watch(runningPathsProvider);
     final logBuffer = ref.watch(logBufferProvider);

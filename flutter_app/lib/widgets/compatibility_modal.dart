@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import 'app_kit.dart';
 
 class CompatibilityModal extends StatelessWidget {
@@ -14,20 +15,23 @@ class CompatibilityModal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return AlertDialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
       ),
       title: Row(
         children: [
-          Icon(Icons.warning_amber_rounded, color: c.primary, size: 20),
-          const SizedBox(width: 8),
-          Text(
-            'Phát hiện video không cùng thông số định dạng',
-            style: TextStyle(color: c.textPrimary, fontSize: 13.5, fontWeight: FontWeight.bold),
+          Icon(Icons.warning_amber_rounded, color: c.warning, size: 20),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              'Phát hiện video không cùng thông số định dạng',
+              style: t.title.copyWith(color: c.text),
+            ),
           ),
         ],
       ),
@@ -39,32 +43,41 @@ class CompatibilityModal extends StatelessWidget {
           children: [
             Text(
               'Các video trong danh sách ghép có thông số kỹ thuật khác nhau, cần chuẩn hóa để ghép chuẩn xác và không bị lỗi hình/tiếng:',
-              style: TextStyle(color: c.textSecondary, fontSize: 11.5),
+              style: t.body.copyWith(color: c.textSecondary),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(AppSpace.md),
               decoration: BoxDecoration(
-                color: c.surfaceDark,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.border),
+                color: c.inset,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.border, width: 1),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Các điểm khác biệt:',
-                    style: TextStyle(color: c.statusFailed, fontSize: 11, fontWeight: FontWeight.bold),
+                    style: t.label.copyWith(
+                      color: c.danger,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpace.xs),
                   ...differences.map((diff) => Padding(
-                        padding: const EdgeInsets.only(left: 6, top: 2),
+                        padding: const EdgeInsets.only(
+                          left: AppSpace.sm,
+                          top: AppSpace.xxs,
+                        ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('• ', style: TextStyle(color: c.statusFailed, fontSize: 11)),
+                            Text('• ', style: t.label.copyWith(color: c.danger)),
                             Expanded(
-                              child: Text(diff, style: TextStyle(color: c.textPrimary, fontSize: 11)),
+                              child: Text(
+                                diff,
+                                style: t.label.copyWith(color: c.text),
+                              ),
                             ),
                           ],
                         ),
@@ -72,22 +85,22 @@ class CompatibilityModal extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AppSpace.sm),
               decoration: BoxDecoration(
-                color: c.info.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.info.withOpacity(0.3)),
+                color: c.info.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.info.tint(.28), width: 1),
               ),
               child: Row(
                 children: [
                   Icon(Icons.lightbulb_outline, size: 14, color: c.info),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Text(
                       'Auto-Normalize sẽ sử dụng chip Apple Silicon VideoToolbox để chuẩn hóa kích thước, FPS và âm thanh trong ~1-2 giây.',
-                      style: TextStyle(color: c.info, fontSize: 10.5),
+                      style: t.label.copyWith(color: c.info),
                     ),
                   ),
                 ],
@@ -97,14 +110,16 @@ class CompatibilityModal extends StatelessWidget {
         ),
       ),
       actions: [
-        AppButton.outlined(
+        AppButton.ghost(
           label: 'Huỷ bỏ',
+          height: AppSize.form,
           onPressed: () => Navigator.pop(context),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppSpace.sm),
         AppButton.primary(
-          icon: Icons.auto_awesome,
+          icon: Icons.auto_awesome_outlined,
           label: 'Đồng ý & Tự Động Chuẩn Hóa',
+          height: AppSize.form,
           onPressed: () {
             Navigator.pop(context);
             onNormalize();

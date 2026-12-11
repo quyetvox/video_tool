@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/app_colors.dart';
 import '../../../core/providers.dart';
+import '../../../theme/app_palette.dart';
+import '../../../theme/app_typography.dart';
+import '../../../theme/tokens.dart';
 import '../../../widgets/app_kit.dart';
 import '../../../widgets/settings_section_card.dart';
 import '../controllers/tts_studio_controller.dart';
@@ -34,21 +36,28 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
   late TabController _tabController;
   String _langFilter = 'all';
 
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_onTabChanged);
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
       decoration: BoxDecoration(
@@ -57,25 +66,11 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
       ),
       child: Column(
         children: [
-          // ── SUBTAB HEADER (38PX - MATCHING VIDEO EDITOR INSPECTOR) ──
-          Container(
-            height: 38,
-            decoration: BoxDecoration(
-              color: c.surfaceDark,
-              border: Border(bottom: BorderSide(color: c.border)),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: c.primary,
-              indicatorWeight: 2,
-              labelColor: c.primary,
-              unselectedLabelColor: c.textSecondary,
-              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-              tabs: const [
-                Tab(text: '📖 Kịch Bản'),
-                Tab(text: '🎙️ Giọng Đọc'),
-              ],
-            ),
+          // ── SUBTAB HEADER ──
+          AppTabBar(
+            tabs: const ['📖 Kịch Bản', '🎙️ Giọng Đọc'],
+            selectedIndex: _tabController.index,
+            onChanged: (idx) => _tabController.animateTo(idx),
           ),
 
           // ── SUBTAB VIEWS ──
@@ -83,8 +78,8 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildScriptSourceTab(c),
-                _buildVoiceAndRhythmTab(c),
+                _buildScriptSourceTab(c, t),
+                _buildVoiceAndRhythmTab(c, t),
               ],
             ),
           ),
@@ -96,12 +91,12 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
   // ═══════════════════════════════════════════════════════════════════════════
   // ── TAB 1: KỊCH BẢN NGUỒN & TÁCH CÂU (1 NÚT PHÂN TÁCH DUY NHẤT) ───────────
   // ═══════════════════════════════════════════════════════════════════════════
-  Widget _buildScriptSourceTab(AppFallbackPalette c) {
+  Widget _buildScriptSourceTab(AppThemeColors c, AppText t) {
     final state = widget.state;
     final ctrl = widget.controller;
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         SettingsSectionCard(
           title: 'Nhập Hoặc Nạp Kịch Bản Thuyết Minh',
@@ -110,13 +105,13 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AppButton.outlined(
-                icon: Icons.upload_file_rounded,
+              AppButton.secondary(
+                icon: Icons.upload_file_outlined,
                 label: 'Nhập File (.txt/.md)',
-                height: 26,
+                height: AppSize.compact,
                 onPressed: widget.onPickTextFile,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpace.xs),
               AppIconButton(
                 icon: Icons.delete_sweep_outlined,
                 tooltip: 'Xóa trắng kịch bản',
@@ -126,13 +121,13 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
           ),
           children: [
             Wrap(
-              spacing: 6,
-              runSpacing: 4,
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xs,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   'Mẫu thử nhanh:',
-                  style: TextStyle(fontSize: 10.5, color: c.textSecondary),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
                 AppButton.ghost(
                   label: '🇻🇳 Mẫu Tiếng Việt',
@@ -165,13 +160,13 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
             ),
             const SizedBox(height: 12),
             AppButton.primary(
-              icon: Icons.bolt_rounded,
+              icon: Icons.bolt,
               label: state.isSplitting
                   ? 'Đang phân tách câu...'
                   : '⚡ Phân Tách Kịch Bản Thành Câu',
               isLoading: state.isSplitting,
               width: double.infinity,
-              height: 34,
+              height: AppSize.form,
               onPressed: state.isSplitting ? null : widget.onSplitScript,
             ),
           ],
@@ -185,7 +180,7 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
   // ═══════════════════════════════════════════════════════════════════════════
   // ── TAB 2: GIỌNG ĐỌC & NHỊP ĐIỆU ───────────────────────────────────────────
   // ═══════════════════════════════════════════════════════════════════════════
-  Widget _buildVoiceAndRhythmTab(AppFallbackPalette c) {
+  Widget _buildVoiceAndRhythmTab(AppThemeColors c, AppText t) {
     final state = widget.state;
     final ctrl = widget.controller;
 
@@ -285,10 +280,10 @@ class _TtsInspectorPanelState extends ConsumerState<TtsInspectorPanel>
                         if (v != null) ctrl.setDefaultVoice(v);
                       },
                     ),
-                    button: AppButton.outlined(
-                      icon: Icons.volume_up_rounded,
+                    button: AppButton.secondary(
+                      icon: Icons.volume_up_outlined,
                       label: 'Nghe mẫu',
-                      height: 34,
+                      height: AppSize.form,
                       onPressed: () => ctrl.previewVoiceSample(state.defaultVoice),
                     ),
                   ),

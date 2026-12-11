@@ -25,6 +25,31 @@ class Plugin(ASRBase):
 
             import mlx_whisper as _mlx
             from engine.shared.ffmpeg_utils import FFmpegUtils
+            from engine.cli.worker_daemon import get_model_cache
+
+            def _track_mlx_model(repo_key: str) -> None:
+                try:
+                    cache = get_model_cache()
+                    transcribe_mod = getattr(_mlx, "transcribe", None)
+                    holder = getattr(transcribe_mod, "ModelHolder", None)
+                    # Also check sys.modules in case transcribe is a function from mlx_whisper.transcribe
+                    if holder is None:
+                        import sys as _sys
+                        t_mod = _sys.modules.get("mlx_whisper.transcribe")
+                        holder = getattr(t_mod, "ModelHolder", None)
+
+                    def _on_evict(_ref: Any) -> None:
+                        if holder is not None:
+                            try:
+                                if getattr(holder, "model_path", None) == repo_key:
+                                    holder.model = None
+                                    holder.model_path = None
+                            except Exception:
+                                pass
+
+                    cache.put("whisper_mlx", repo_key, "mlx", holder if holder is not None else repo_key, on_evict=_on_evict)
+                except Exception:
+                    pass
 
             def _get_hf_repo(m_name: str) -> str:
                 if m_name.startswith("mlx-community/"):
@@ -149,6 +174,7 @@ class Plugin(ASRBase):
                     condition_on_previous_text=False,
                     temperature=0.0
                 )
+                _track_mlx_model(repo_name)
             except Exception as e_main:
                 if selected_model != "large-v3-turbo":
                     print(f"[ASR] Model '{selected_model}' failed or missing offline ({e_main}). Falling back to cached 'large-v3-turbo'...")
@@ -161,6 +187,7 @@ class Plugin(ASRBase):
                         condition_on_previous_text=False,
                         temperature=0.0
                     )
+                    _track_mlx_model(fallback_repo)
                 else:
                     raise
             segments = _parse_raw_segments(result, time_offset=0.0)

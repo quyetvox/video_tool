@@ -52,15 +52,33 @@ tar -xzf "$TEMP_CACHE/$TAR_NAME" -C "$FRAMEWORKS_DIR/python" --strip-components=
 echo "📁 Đang sao chép py_engine vào Contents/Resources/py_engine/..."
 rm -rf "$RESOURCES_DIR/py_engine"
 mkdir -p "$RESOURCES_DIR/py_engine"
-rsync -av --exclude '__pycache__' --exclude '*.pyc' --exclude '.DS_Store' --exclude 'tests' --exclude '.pytest_cache' "$ROOT_DIR/py_engine/" "$RESOURCES_DIR/py_engine/"
+rsync -av \
+  --exclude '__pycache__' \
+  --exclude '*.pyc' \
+  --exclude '.DS_Store' \
+  --exclude 'tests' \
+  --exclude '.pytest_cache' \
+  --exclude 'poc_tauri' \
+  --exclude 'rust_core' \
+  --exclude 'target' \
+  "$ROOT_DIR/py_engine/" "$RESOURCES_DIR/py_engine/"
+rm -rf "$RESOURCES_DIR/py_engine/tests" "$RESOURCES_DIR/py_engine/poc_tauri" "$RESOURCES_DIR/py_engine/rust_core"
+find "$RESOURCES_DIR/py_engine" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 
-# 3. Install requirements into Embedded Python environment
+# 3. Install base requirements into Embedded Python environment
 EMBEDDED_PY="$FRAMEWORKS_DIR/python/bin/python3"
 chmod +x "$EMBEDDED_PY"
 
-echo "📥 Đang cài đặt thư viện vào Embedded Python runtime..."
-"$EMBEDDED_PY" -m pip install --upgrade pip
-"$EMBEDDED_PY" -m pip install -r "$ROOT_DIR/py_engine/requirements.txt"
+BASE_REQ="$ROOT_DIR/py_engine/requirements-base.txt"
+if [ ! -f "$BASE_REQ" ]; then
+  echo "❌ Không tìm thấy $BASE_REQ"
+  exit 1
+fi
+
+echo "📥 Đang cài đặt thư viện nền tảng (requirements-base.txt) vào Embedded Python runtime..."
+"$EMBEDDED_PY" -m pip install --no-cache-dir --upgrade pip
+"$EMBEDDED_PY" -m pip install --no-cache-dir -r "$BASE_REQ"
+"$EMBEDDED_PY" -m pip cache purge >/dev/null 2>&1 || true
 
 echo "🎉 HOÀN TẤT ĐÓNG GÓI EMBEDDED PYTHON VÀO App!"
 echo "👉 App đã sẵn sàng chạy độc lập 100% không cần người dùng cài môi trường."

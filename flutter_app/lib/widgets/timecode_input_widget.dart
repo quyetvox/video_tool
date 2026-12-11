@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 
 class TimecodeInputWidget extends StatefulWidget {
   final double value;
@@ -101,43 +102,45 @@ class _TimecodeInputWidgetState extends State<TimecodeInputWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     return Container(
-      height: 26,
+      height: AppSize.control,
       decoration: BoxDecoration(
-        color: AppColors.surfaceDark,
-        borderRadius: BorderRadius.circular(4),
+        color: c.inset,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
         border: Border.all(
-          color: _focusNode.hasFocus ? AppColors.primary : AppColors.border,
-          width: _focusNode.hasFocus ? 1.0 : 0.6,
+          color: _focusNode.hasFocus ? c.accent : c.border,
+          width: 1,
         ),
       ),
       child: Row(
         children: [
           Expanded(
-            child: TextField(
+            child: TextField( // ui-exempt: custom inline timecode editor inside hairline container
               controller: _controller,
               focusNode: _focusNode,
-              cursorColor: AppColors.primary,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                color: Colors.white,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
+              cursorColor: c.accent,
+              style: t.mono(
+                size: 11,
+                weight: FontWeight.w600,
+                color: c.text,
               ),
+              strutStyle: const StrutStyle(fontSize: 11, forceStrutHeight: true),
               decoration: const InputDecoration(
                 isDense: true,
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
               ),
               onSubmitted: (_) => _commitValue(),
             ),
           ),
           if (widget.onSetFromPlayhead != null)
             IconButton(
-              icon: const Icon(Icons.access_time, size: 12, color: AppColors.primary),
+              icon: Icon(Icons.access_time_outlined, size: 14, color: c.accentText),
               tooltip: 'Lấy mốc thời gian hiện tại từ Playhead',
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+              constraints: const BoxConstraints(minWidth: AppSize.compact, minHeight: AppSize.compact),
               onPressed: widget.onSetFromPlayhead,
             ),
         ],

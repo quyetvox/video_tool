@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 
 enum PanelSide { left, right, top, bottom }
 
@@ -7,7 +9,7 @@ enum PanelSide { left, right, top, bottom }
 /// (left/right sidebars) and vertical (top/bottom toolbars, timelines, logs).
 /// Provides:
 /// - Cursor `SystemMouseCursors.resizeColumn` (horizontal) or `resizeRow` (vertical) on splitter hover.
-/// - Fluid drag resizing with min/max bounds.
+/// - Fluid drag resizing with min/max bounds and safe LayoutBuilder clamping.
 /// - One-click collapse / expand toggle button with smooth animated transition.
 /// - Double-click splitter to reset to default size.
 class ResizableCollapsiblePanel extends StatefulWidget {
@@ -51,10 +53,13 @@ class ResizableCollapsiblePanel extends StatefulWidget {
   });
 
   @override
-  State<ResizableCollapsiblePanel> createState() => ResizableCollapsiblePanelState();
+  State<ResizableCollapsiblePanel> createState() =>
+      ResizableCollapsiblePanelState();
 }
 
 class ResizableCollapsiblePanelState extends State<ResizableCollapsiblePanel> {
+  static const double _splitterHitSize = AppSpace.sm; // 8px hit target
+
   late double _currentSize;
   late double _lastExpandedSize;
   late bool _isCollapsed;
@@ -76,7 +81,8 @@ class ResizableCollapsiblePanelState extends State<ResizableCollapsiblePanel> {
 
   void resetSize() => _resetSize();
 
-  bool get isHorizontal => widget.side == PanelSide.left || widget.side == PanelSide.right;
+  bool get isHorizontal =>
+      widget.side == PanelSide.left || widget.side == PanelSide.right;
 
   double get _effectiveInitialSize => isHorizontal
       ? widget.initialWidth
@@ -93,7 +99,8 @@ class ResizableCollapsiblePanelState extends State<ResizableCollapsiblePanel> {
   @override
   void initState() {
     super.initState();
-    _currentSize = _effectiveInitialSize.clamp(_effectiveMinSize, _effectiveMaxSize);
+    _currentSize =
+        _effectiveInitialSize.clamp(_effectiveMinSize, _effectiveMaxSize);
     _lastExpandedSize = _currentSize;
     _isCollapsed = widget.isCollapsed ?? widget.initiallyCollapsed;
   }
@@ -101,7 +108,8 @@ class ResizableCollapsiblePanelState extends State<ResizableCollapsiblePanel> {
   @override
   void didUpdateWidget(covariant ResizableCollapsiblePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isCollapsed != null && widget.isCollapsed != oldWidget.isCollapsed) {
+    if (widget.isCollapsed != null &&
+        widget.isCollapsed != oldWidget.isCollapsed) {
       if (_isCollapsed != widget.isCollapsed!) {
         setState(() {
           _isCollapsed = widget.isCollapsed!;
@@ -127,7 +135,8 @@ class ResizableCollapsiblePanelState extends State<ResizableCollapsiblePanel> {
   void _resetSize() {
     setState(() {
       _isCollapsed = false;
-      _currentSize = _effectiveInitialSize.clamp(_effectiveMinSize, _effectiveMaxSize);
+      _currentSize =
+          _effectiveInitialSize.clamp(_effectiveMinSize, _effectiveMaxSize);
       _lastExpandedSize = _currentSize;
     });
     if (isHorizontal) {
@@ -155,7 +164,6 @@ class ResizableCollapsiblePanelState extends State<ResizableCollapsiblePanel> {
     } else if (widget.side == PanelSide.top) {
       delta = details.delta.dy;
     } else {
-      // PanelSide.bottom
       delta = -details.delta.dy;
     }
 
@@ -189,7 +197,7 @@ class ResizableCollapsiblePanelState extends State<ResizableCollapsiblePanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
 
     if (isHorizontal) {
       return _buildHorizontalLayout(c);
@@ -198,254 +206,281 @@ class ResizableCollapsiblePanelState extends State<ResizableCollapsiblePanel> {
     }
   }
 
-  Widget _buildHorizontalLayout(AppColorTokens c) {
+  Widget _buildHorizontalLayout(AppThemeColors c) {
     final isLeft = widget.side == PanelSide.left;
+    final isHighlighted = _isHoveringDivider || _isDragging;
 
-    final panelWidget = AnimatedContainer(
-      duration: _isDragging ? Duration.zero : const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      width: _isCollapsed ? 0 : _currentSize,
-      child: ClipRect(
-        child: OverflowBox(
-          alignment: isLeft ? Alignment.centerRight : Alignment.centerLeft,
-          minWidth: _effectiveMinSize,
-          maxWidth: _effectiveMaxSize,
-          child: SizedBox(
-            width: _currentSize,
-            child: widget.panel,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double maxAllowed = constraints.hasBoundedWidth && constraints.maxWidth.isFinite
+            ? math.max(0.0, constraints.maxWidth - _splitterHitSize)
+            : _effectiveMaxSize;
+        final double effectiveSize = _currentSize.clamp(0.0, maxAllowed);
+        final double effectiveMin = math.min(_effectiveMinSize, effectiveSize);
+        final double effectiveMax = math.max(effectiveMin, maxAllowed);
+
+        final panelWidget = AnimatedContainer(
+          duration: _isDragging ? Duration.zero : AppMotion.panel,
+          curve: Curves.easeOutCubic,
+          width: _isCollapsed ? 0 : effectiveSize,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: isLeft ? Alignment.centerRight : Alignment.centerLeft,
+              minWidth: effectiveMin,
+              maxWidth: effectiveMax,
+              child: SizedBox(
+                width: effectiveSize,
+                child: widget.panel,
+              ),
+            ),
           ),
-        ),
-      ),
-    );
+        );
 
-    final dividerWidget = MouseRegion(
-      cursor: SystemMouseCursors.resizeColumn,
-      onEnter: (_) => setState(() => _isHoveringDivider = true),
-      onExit: (_) => setState(() => _isHoveringDivider = false),
-      child: SizedBox(
-        width: 8,
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            // Divider Line with hover glow & drag gesture
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onDoubleTap: _resetSize,
-                onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-                onHorizontalDragUpdate: _handleDrag,
-                onHorizontalDragEnd: (_) => setState(() => _isDragging = false),
-                child: Container(
-                  color: _isHoveringDivider || _isDragging
-                      ? c.primary.withOpacity(0.15)
-                      : Colors.transparent,
-                  child: Center(
-                    child: Container(
-                      width: _isHoveringDivider || _isDragging ? 2.5 : 1.0,
-                      color: _isHoveringDivider || _isDragging
-                          ? c.primary
-                          : c.border,
+        final dividerWidget = MouseRegion(
+          cursor: SystemMouseCursors.resizeColumn,
+          onEnter: (_) => setState(() => _isHoveringDivider = true),
+          onExit: (_) => setState(() => _isHoveringDivider = false),
+          child: SizedBox(
+            width: _splitterHitSize,
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onDoubleTap: _resetSize,
+                    onHorizontalDragStart: (_) =>
+                        setState(() => _isDragging = true),
+                    onHorizontalDragUpdate: _handleDrag,
+                    onHorizontalDragEnd: (_) =>
+                        setState(() => _isDragging = false),
+                    child: Center(
+                      child: Container(
+                        width: 1.0,
+                        color: isHighlighted ? c.accent.tint(.4) : c.border,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-
-            // Collapsible Toggle Micro-Button
-            if (widget.isCollapsible)
-              Positioned(
-                top: 18,
-                child: Tooltip(
-                  message: _isCollapsed
-                      ? (widget.expandTooltip ?? (isLeft ? 'Mở thanh bên trái' : 'Mở thanh bên phải'))
-                      : (widget.collapseTooltip ?? (isLeft ? 'Thu gọn thanh bên trái' : 'Thu gọn thanh bên phải')),
-                  waitDuration: const Duration(milliseconds: 400),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: _toggleCollapse,
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        width: 14,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          color: _isHoveringDivider || _isDragging ? c.surfaceLight : c.surface,
-                          borderRadius: BorderRadius.circular(3),
-                          border: Border.all(
-                            color: _isHoveringDivider || _isDragging ? c.primary : c.border,
-                            width: 0.8,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.25),
-                              blurRadius: 3,
-                              offset: const Offset(0, 1),
+                if (widget.isCollapsible)
+                  Positioned(
+                    top: AppSpace.lg + AppSpace.xxs,
+                    child: Tooltip(
+                      message: _isCollapsed
+                          ? (widget.expandTooltip ??
+                              (isLeft
+                                  ? 'Mở thanh bên trái'
+                                  : 'Mở thanh bên phải'))
+                          : (widget.collapseTooltip ??
+                              (isLeft
+                                  ? 'Thu gọn thanh bên trái'
+                                  : 'Thu gọn thanh bên phải')),
+                      waitDuration: const Duration(milliseconds: 400),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: _toggleCollapse,
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                          child: Container(
+                            width: 14,
+                            height: AppSize.compact,
+                            decoration: BoxDecoration(
+                              color: isHighlighted ? c.surfaceRaised : c.surface,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.chip),
+                              border: Border.all(
+                                color: isHighlighted
+                                    ? c.accent.tint(.4)
+                                    : c.border,
+                                width: 1,
+                              ),
                             ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Icon(
-                            isLeft
-                                ? (_isCollapsed ? Icons.chevron_right : Icons.chevron_left)
-                                : (_isCollapsed ? Icons.chevron_left : Icons.chevron_right),
-                            size: 11,
-                            color: _isHoveringDivider || _isDragging ? c.primary : c.textSecondary,
+                            child: Center(
+                              child: Icon(
+                                isLeft
+                                    ? (_isCollapsed
+                                        ? Icons.chevron_right
+                                        : Icons.chevron_left)
+                                    : (_isCollapsed
+                                        ? Icons.chevron_left
+                                        : Icons.chevron_right),
+                                size: 12,
+                                color: isHighlighted
+                                    ? c.accentText
+                                    : c.textSecondary,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+              ],
+            ),
+          ),
+        );
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (isLeft) ...[
-          panelWidget,
-          dividerWidget,
-          Expanded(child: widget.child),
-        ] else ...[
-          Expanded(child: widget.child),
-          dividerWidget,
-          panelWidget,
-        ],
-      ],
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isLeft) ...[
+              panelWidget,
+              dividerWidget,
+              Expanded(child: widget.child),
+            ] else ...[
+              Expanded(child: widget.child),
+              dividerWidget,
+              panelWidget,
+            ],
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildVerticalLayout(AppColorTokens c) {
+  Widget _buildVerticalLayout(AppThemeColors c) {
     final isTop = widget.side == PanelSide.top;
+    final isHighlighted = _isHoveringDivider || _isDragging;
 
-    final panelWidget = AnimatedContainer(
-      duration: _isDragging ? Duration.zero : const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      height: _isCollapsed ? 0 : _currentSize,
-      child: ClipRect(
-        child: OverflowBox(
-          alignment: isTop ? Alignment.bottomCenter : Alignment.topCenter,
-          minHeight: _effectiveMinSize,
-          maxHeight: _effectiveMaxSize,
-          child: SizedBox(
-            height: _currentSize,
-            child: widget.panel,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double dividerHeight =
+            _isCollapsed ? AppSize.compact : _splitterHitSize;
+        final double maxAllowed =
+            constraints.hasBoundedHeight && constraints.maxHeight.isFinite
+                ? math.max(0.0, constraints.maxHeight - dividerHeight)
+                : _effectiveMaxSize;
+        final double effectiveSize = _currentSize.clamp(0.0, maxAllowed);
+        final double effectiveMin = math.min(_effectiveMinSize, effectiveSize);
+        final double effectiveMax = math.max(effectiveMin, maxAllowed);
+
+        final panelWidget = AnimatedContainer(
+          duration: _isDragging ? Duration.zero : AppMotion.panel,
+          curve: Curves.easeOutCubic,
+          height: _isCollapsed ? 0 : effectiveSize,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: isTop ? Alignment.bottomCenter : Alignment.topCenter,
+              minHeight: effectiveMin,
+              maxHeight: effectiveMax,
+              child: SizedBox(
+                height: effectiveSize,
+                child: widget.panel,
+              ),
+            ),
           ),
-        ),
-      ),
-    );
+        );
 
-    final dividerWidget = MouseRegion(
-      cursor: SystemMouseCursors.resizeRow,
-      onEnter: (_) => setState(() => _isHoveringDivider = true),
-      onExit: (_) => setState(() => _isHoveringDivider = false),
-      child: Container(
-        height: _isCollapsed ? 24 : 8,
-        decoration: BoxDecoration(
-          color: _isCollapsed ? c.surfaceDark : Colors.transparent,
-          border: _isCollapsed
-              ? Border(
-                  top: BorderSide(color: c.border, width: 0.8),
-                  bottom: BorderSide(color: c.border, width: 0.8),
-                )
-              : null,
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            // Divider Line with hover glow & drag gesture
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onDoubleTap: _resetSize,
-                onVerticalDragStart: (_) => setState(() => _isDragging = true),
-                onVerticalDragUpdate: _handleDrag,
-                onVerticalDragEnd: (_) => setState(() => _isDragging = false),
-                child: Container(
-                  color: _isHoveringDivider || _isDragging
-                      ? c.primary.withOpacity(0.15)
-                      : Colors.transparent,
-                  child: Center(
-                    child: Container(
-                      height: _isHoveringDivider || _isDragging ? 2.5 : 1.0,
-                      color: _isHoveringDivider || _isDragging
-                          ? c.primary
-                          : c.border,
+        final dividerWidget = MouseRegion(
+          cursor: SystemMouseCursors.resizeRow,
+          onEnter: (_) => setState(() => _isHoveringDivider = true),
+          onExit: (_) => setState(() => _isHoveringDivider = false),
+          child: Container(
+            height: dividerHeight,
+            decoration: BoxDecoration(
+              color: _isCollapsed ? c.inset : Colors.transparent,
+              border: _isCollapsed
+                  ? Border(
+                      top: BorderSide(color: c.border, width: 1),
+                      bottom: BorderSide(color: c.border, width: 1),
+                    )
+                  : null,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onDoubleTap: _resetSize,
+                    onVerticalDragStart: (_) =>
+                        setState(() => _isDragging = true),
+                    onVerticalDragUpdate: _handleDrag,
+                    onVerticalDragEnd: (_) =>
+                        setState(() => _isDragging = false),
+                    child: Center(
+                      child: Container(
+                        height: 1.0,
+                        color: isHighlighted ? c.accent.tint(.4) : c.border,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-
-            // Collapsible Toggle Micro-Button
-            if (widget.isCollapsible)
-              Positioned(
-                right: 24,
-                child: Tooltip(
-                  message: _isCollapsed
-                      ? (widget.expandTooltip ?? (isTop ? 'Mở thanh phía trên' : 'Mở thanh phía dưới'))
-                      : (widget.collapseTooltip ?? (isTop ? 'Thu gọn thanh phía trên' : 'Thu gọn thanh phía dưới')),
-                  waitDuration: const Duration(milliseconds: 400),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: _toggleCollapse,
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        width: 28,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: _isHoveringDivider || _isDragging ? c.surfaceLight : c.surface,
-                          borderRadius: BorderRadius.circular(3),
-                          border: Border.all(
-                            color: _isHoveringDivider || _isDragging ? c.primary : c.border,
-                            width: 0.8,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.25),
-                              blurRadius: 3,
-                              offset: const Offset(0, 1),
+                if (widget.isCollapsible)
+                  Positioned(
+                    right: AppSpace.xl,
+                    child: Tooltip(
+                      message: _isCollapsed
+                          ? (widget.expandTooltip ??
+                              (isTop
+                                  ? 'Mở thanh phía trên'
+                                  : 'Mở thanh phía dưới'))
+                          : (widget.collapseTooltip ??
+                              (isTop
+                                  ? 'Thu gọn thanh phía trên'
+                                  : 'Thu gọn thanh phía dưới')),
+                      waitDuration: const Duration(milliseconds: 400),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: _toggleCollapse,
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                          child: Container(
+                            width: AppSize.control,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: isHighlighted ? c.surfaceRaised : c.surface,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.chip),
+                              border: Border.all(
+                                color: isHighlighted
+                                    ? c.accent.tint(.4)
+                                    : c.border,
+                                width: 1,
+                              ),
                             ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Icon(
-                            isTop
-                                ? (_isCollapsed ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up)
-                                : (_isCollapsed ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down),
-                            size: 11,
-                            color: _isHoveringDivider || _isDragging ? c.primary : c.textSecondary,
+                            child: Center(
+                              child: Icon(
+                                isTop
+                                    ? (_isCollapsed
+                                        ? Icons.keyboard_arrow_down
+                                        : Icons.keyboard_arrow_up)
+                                    : (_isCollapsed
+                                        ? Icons.keyboard_arrow_up
+                                        : Icons.keyboard_arrow_down),
+                                size: 12,
+                                color: isHighlighted
+                                    ? c.accentText
+                                    : c.textSecondary,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+              ],
+            ),
+          ),
+        );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (isTop) ...[
-          panelWidget,
-          dividerWidget,
-          Expanded(child: widget.child),
-        ] else ...[
-          Expanded(child: widget.child),
-          dividerWidget,
-          panelWidget,
-        ],
-      ],
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isTop) ...[
+              panelWidget,
+              dividerWidget,
+              Expanded(child: widget.child),
+            ] else ...[
+              Expanded(child: widget.child),
+              dividerWidget,
+              panelWidget,
+            ],
+          ],
+        );
+      },
     );
   }
 }

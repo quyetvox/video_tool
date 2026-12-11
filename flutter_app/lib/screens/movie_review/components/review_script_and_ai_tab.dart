@@ -1,14 +1,11 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
 import '../../../../models/video_file.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/settings_section_card.dart';
-import '../../../../widgets/video_thumbnail_widget.dart';
 import '../controllers/movie_review_controller.dart';
 import '../models/movie_review_model.dart';
-import 'movie_video_picker_dialog.dart';
+import 'review_source_video_card.dart';
 
 class ReviewScriptAndAiTab extends StatelessWidget {
   final MovieReviewState state;
@@ -26,135 +23,23 @@ class ReviewScriptAndAiTab extends StatelessWidget {
     this.videoFiles = const [],
   });
 
-  void _openVideoPicker(BuildContext context) {
-    final projectName = state.projectName ?? activeProject ?? 'default';
-    showDialog(
-      context: context,
-      builder: (ctx) => MovieVideoPickerDialog(
-        projectName: projectName,
-        videoFiles: videoFiles,
-        currentSelectedPath: state.videoPath,
-        onVideoSelected: (file) {
-          controller.selectVideoFromProject(
-            projectName: projectName,
-            videoPath: file.fullPath,
-            videoName: file.name,
-            apiKey: state.apiKey,
-            aiModel: state.aiModel,
-          );
-        },
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final projectName = state.projectName ?? activeProject ?? 'default';
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
-        // 1. CHỌN VIDEO TRONG PROJECT
-        SettingsSectionCard(
-          title: 'Video Phim Nguồn (src/)',
-          icon: Icons.video_file_outlined,
-          children: [
-            if (state.videoPath != null) ...[
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: c.surfaceLight,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: c.border),
-                ),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: VideoThumbnailWidget(
-                        videoPath: state.videoPath!,
-                        width: 72,
-                        height: 44,
-                        showDuration: true,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            state.videoName ?? '',
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              const Icon(Icons.check_circle, size: 11, color: AppColors.statusCompleted),
-                              const SizedBox(width: 4),
-                              Text(
-                                state.hasCachedData ? 'Đã có kịch bản lưu' : 'Đã chọn video',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: state.hasCachedData ? AppColors.statusCompleted : c.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.swap_horiz, size: 18, color: AppColors.primary),
-                      tooltip: 'Đổi phim khác',
-                      onPressed: () => _openVideoPicker(context),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-            ] else ...[
-              SizedBox(
-                width: double.infinity,
-                height: 38,
-                child: AppButton.primary(
-                  icon: Icons.video_library,
-                  label: 'Chọn phim từ project...',
-                  onPressed: () => _openVideoPicker(context),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-
-            SizedBox(
-              width: double.infinity,
-              child: AppButton.secondary(
-                icon: Icons.folder_open,
-                label: 'Chọn file từ máy tính...',
-                onPressed: () async {
-                  final result = await FilePicker.platform.pickFiles(
-                    type: FileType.custom,
-                    allowedExtensions: ['mp4', 'mkv', 'mov', 'avi', 'flv', 'webm', 'ts', 'm4v'],
-                  );
-                  if (result != null && result.files.single.path != null) {
-                    final filePath = result.files.single.path!;
-                    controller.selectVideoFromProject(
-                      projectName: projectName,
-                      videoPath: filePath,
-                      videoName: p.basename(filePath),
-                      apiKey: state.apiKey,
-                      aiModel: state.aiModel,
-                    );
-                  }
-                },
-              ),
-            ),
-          ],
+        // 1. CHỌN VIDEO NGUỒN (LINK STREAM TRỰC TIẾP HOẶC FILE LOCAL)
+        ReviewSourceVideoCard(
+          state: state,
+          controller: controller,
+          projectName: projectName,
+          videoFiles: videoFiles,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // 2. THỂ LOẠI & THỜI LƯỢNG MỤC TIÊU (SOP)
         SettingsSectionCard(
@@ -167,100 +52,100 @@ class ReviewScriptAndAiTab extends StatelessWidget {
               decoration: InputDecoration(
                 isDense: true,
                 filled: true,
-                fillColor: c.surfaceLight,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                fillColor: c.surfaceRaised,
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
               ),
               dropdownColor: c.surface,
               items: MovieGenre.values.map((g) {
                 return DropdownMenuItem(
                   value: g,
-                  child: Text('${g.label} (${g.recommendedRange})', style: const TextStyle(fontSize: 12, color: Colors.white)),
+                  child: Text('${g.label} (${g.recommendedRange})', style: t.body),
                 );
               }).toList(),
               onChanged: (g) {
                 if (g != null) controller.setGenre(g);
               },
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
             Text(
               state.genre.description,
-              style: TextStyle(fontSize: 10, color: c.textMuted, fontStyle: FontStyle.italic),
+              style: t.caption.copyWith(color: c.textMuted, fontStyle: FontStyle.italic),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.sm),
 
             Row(
               children: [
                 Icon(Icons.style_outlined, size: 14, color: c.textSecondary),
-                const SizedBox(width: 6),
-                Text('Phong cách kịch bản:', style: TextStyle(fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600)),
+                const SizedBox(width: AppSpace.xs),
+                Text('Phong cách kịch bản:', style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600)),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
             DropdownButtonFormField<ReviewStyle>(
               value: state.reviewStyle,
               isExpanded: true,
               decoration: InputDecoration(
                 isDense: true,
                 filled: true,
-                fillColor: c.surfaceLight,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                fillColor: c.surfaceRaised,
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
               ),
               dropdownColor: c.surface,
               items: ReviewStyle.values.map((s) {
                 return DropdownMenuItem(
                   value: s,
-                  child: Text(s.label, style: const TextStyle(fontSize: 12, color: Colors.white)),
+                  child: Text(s.label, style: t.body),
                 );
               }).toList(),
               onChanged: (s) {
                 if (s != null) controller.setReviewStyle(s);
               },
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
             Text(
               state.reviewStyle.description,
-              style: TextStyle(fontSize: 10, color: c.textMuted, fontStyle: FontStyle.italic),
+              style: t.caption.copyWith(color: c.textMuted, fontStyle: FontStyle.italic),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.sm),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.auto_stories_outlined, size: 14, color: AppColors.primary),
-                    const SizedBox(width: 6),
-                    Text('Khai thác theo nội dung:', style: TextStyle(fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600)),
+                    Icon(Icons.auto_stories_outlined, size: 14, color: c.accentText),
+                    const SizedBox(width: AppSpace.xs),
+                    Text('Khai thác theo nội dung:', style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600)),
                   ],
                 ),
                 Switch(
                   value: state.isContentDriven,
-                  activeColor: AppColors.primary,
+                  activeColor: c.accent,
                   onChanged: (val) => controller.setContentDriven(val),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
             if (state.isContentDriven) ...[
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.primary.withOpacity(0.25)),
+                  color: c.accent.tint(0.08),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: c.accent.tint(0.28), width: 1),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.auto_awesome, size: 14, color: AppColors.primary),
-                    SizedBox(width: 8),
+                    Icon(Icons.auto_awesome_outlined, size: 14, color: c.accentText),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Text(
-                        'AI tự động bám theo toàn bộ cốt truyện, lời thoại và mâu thuẫn để khai thác triệt để không giới hạn thời lượng (tự động mở rộng 70 – 110+ shot).',
-                        style: TextStyle(fontSize: 10.5, color: AppColors.primary, height: 1.3),
+                        'AI tự động phân tách Tuyến chính (Main Plot) / Tuyến phụ (Subplot), loại bỏ cảnh thừa (Filler) và tự tính toán thời lượng động theo mật độ tình tiết thật của phim.',
+                        style: t.label.copyWith(color: c.accentText, height: 1.3),
                       ),
                     ),
                   ],
@@ -270,22 +155,22 @@ class ReviewScriptAndAiTab extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Thời lượng mục tiêu:', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                  Text('Thời lượng mục tiêu:', style: t.label.copyWith(color: c.textSecondary)),
                   Text(
                     '${(state.targetDurationSec / 60).toStringAsFixed(1)} phút (${state.targetDurationSec}s)',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary),
+                    style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                   ),
                 ],
               ),
               if (state.videoDuration > 0) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Row(
                   children: [
-                    const Icon(Icons.auto_awesome, size: 11, color: AppColors.primary),
-                    const SizedBox(width: 4),
+                    Icon(Icons.auto_awesome_outlined, size: 12, color: c.accentText),
+                    const SizedBox(width: AppSpace.xs),
                     Text(
                       'Khuyên dùng cho phim ${(state.videoDuration / 60).round()}p: ${(WordBudget.calculateOptimalDuration(state.videoDuration) / 60).round()} phút (${WordBudget.calculateOptimalDuration(state.videoDuration)}s)',
-                      style: const TextStyle(fontSize: 10, color: AppColors.primary, fontWeight: FontWeight.w500),
+                      style: t.caption.copyWith(color: c.accentText),
                     ),
                   ],
                 ),
@@ -295,13 +180,13 @@ class ReviewScriptAndAiTab extends StatelessWidget {
                 min: 60,
                 max: 900,
                 divisions: 14,
-                activeColor: AppColors.primary,
+                activeColor: c.accent,
                 onChanged: (val) => controller.setTargetDuration(val.toInt()),
               ),
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // ── THÔNG ĐIỆP KỊCH BẢN (TÙY CHỌN) ──
         SettingsSectionCard(
@@ -313,34 +198,35 @@ class ReviewScriptAndAiTab extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildPromptChip('🎬 Kịch tính & gay cấn', c),
-                  const SizedBox(width: 6),
-                  _buildPromptChip('🔍 Phân tích plot twist sâu', c),
-                  const SizedBox(width: 6),
-                  _buildPromptChip('😂 Hài hước & châm biếm duyên', c),
-                  const SizedBox(width: 6),
-                  _buildPromptChip('🎭 Đi sâu tâm lý nhân vật', c),
+                  _buildPromptChip('🎬 Kịch tính & gay cấn', c, t),
+                  const SizedBox(width: AppSpace.xs),
+                  _buildPromptChip('🔍 Phân tích plot twist sâu', c, t),
+                  const SizedBox(width: AppSpace.xs),
+                  _buildPromptChip('😂 Hài hước & châm biếm duyên', c, t),
+                  const SizedBox(width: AppSpace.xs),
+                  _buildPromptChip('🎭 Đi sâu tâm lý nhân vật', c, t),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             TextFormField(
               key: ValueKey(state.customPrompt),
               initialValue: state.customPrompt,
               maxLines: 3,
-              style: const TextStyle(fontSize: 12, color: Colors.white),
+              style: t.body,
               decoration: InputDecoration(
                 hintText: 'Nhập gợi ý nội dung (VD: Nhấn mạnh vào bí mật gia đình của nhân vật chính, giọng điệu sâu lắng và kịch tính...)',
-                hintStyle: TextStyle(fontSize: 11.5, color: c.textMuted.withOpacity(0.6)),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.border)),
-                focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(8)), borderSide: BorderSide(color: AppColors.primary, width: 1.5)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                hintStyle: t.label.copyWith(color: c.textMuted),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.accent, width: 1.5)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
                 filled: true,
-                fillColor: c.surfaceLight,
+                fillColor: c.surfaceRaised,
                 suffixIcon: state.customPrompt.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 16),
+                    ? AppIconButton(
+                        icon: Icons.clear_rounded,
+                        size: 16,
                         tooltip: 'Xóa gợi ý',
                         onPressed: () => controller.setCustomPrompt(''),
                       )
@@ -350,7 +236,7 @@ class ReviewScriptAndAiTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // 3. NGÔN NGỮ REVIEW & TỶ LỆ KHUNG HÌNH
         SettingsSectionCard(
@@ -359,8 +245,8 @@ class ReviewScriptAndAiTab extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text('Ngôn ngữ:', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                const SizedBox(width: 8),
+                Text('Ngôn ngữ:', style: t.label.copyWith(color: c.textSecondary)),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     value: state.targetLang,
@@ -368,16 +254,16 @@ class ReviewScriptAndAiTab extends StatelessWidget {
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
-                      fillColor: c.surfaceLight,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                      fillColor: c.surfaceRaised,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                     ),
                     dropdownColor: c.surface,
-                    items: const [
-                      DropdownMenuItem(value: 'vi', child: Text('Tiếng Việt', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-                      DropdownMenuItem(value: 'en', child: Text('English', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-                      DropdownMenuItem(value: 'zh', child: Text('中文 (Trung)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
+                    items: [
+                      DropdownMenuItem(value: 'vi', child: Text('Tiếng Việt', style: t.label.copyWith(color: c.text))),
+                      DropdownMenuItem(value: 'en', child: Text('English', style: t.label.copyWith(color: c.text))),
+                      DropdownMenuItem(value: 'zh', child: Text('中文 (Trung)', style: t.label.copyWith(color: c.text))),
                     ],
                     onChanged: (val) {
                       if (val != null) controller.setTargetLang(val);
@@ -386,70 +272,223 @@ class ReviewScriptAndAiTab extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.sm),
             Row(
               children: [
                 Expanded(
-                  child: _buildRatioOption(context, '16:9', '16:9 Ngang', Icons.crop_16_9, state.aspectRatio == '16:9'),
+                  child: _buildRatioOption(context, '16:9', '16:9 Ngang', Icons.crop_16_9_outlined, state.aspectRatio == '16:9'),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
-                  child: _buildRatioOption(context, '9:16', '9:16 Dọc', Icons.crop_portrait, state.aspectRatio == '9:16'),
+                  child: _buildRatioOption(context, '9:16', '9:16 Dọc', Icons.crop_portrait_outlined, state.aspectRatio == '9:16'),
                 ),
               ],
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
-        // 4. CẤU HÌNH AI GEMINI
+        // 4. CẤU HÌNH ĐA LUỒNG (NUM_WORKERS) & BỘ DỊCH AI
         SettingsSectionCard(
-          title: 'Cấu Hình AI Gemini',
-          icon: Icons.psychology_outlined,
+          title: 'Tăng Tốc Đa Luồng & Bộ Dịch AI',
+          icon: Icons.bolt_outlined,
+          subtitle: 'Đồng bộ trực tiếp với app.num_workers & translator trong config.yaml',
           children: [
-            if (state.aiModel.isNotEmpty) ...[
-              Row(
-                children: [
-                  Icon(Icons.smart_toy_outlined, size: 14, color: c.textSecondary),
-                  const SizedBox(width: 6),
-                  Text('Model:', style: TextStyle(fontSize: 11, color: c.textSecondary)),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.memory_outlined, size: 14, color: c.accentText),
+                    const SizedBox(width: AppSpace.xs),
+                    Text(
+                      'Số luồng xử lý (num_workers):',
+                      style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                  decoration: BoxDecoration(
+                    color: c.accent.tint(),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.accent.tint(0.28), width: 1),
+                  ),
+                  child: Text(
+                    '${state.numWorkers} luồng',
+                    style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Wrap(
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xs,
+              children: [2, 4, 6, 8, 12].map((w) {
+                final isSelected = state.numWorkers == w;
+                return InkWell(
+                  onTap: () => controller.setNumWorkers(w),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                      color: isSelected ? c.accent.tint() : c.surfaceRaised,
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(
+                        color: isSelected ? c.accent : c.border,
+                        width: 1,
+                      ),
                     ),
                     child: Text(
-                      state.aiModel,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaryHover),
+                      '${w}x',
+                      style: t.label.copyWith(
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                        color: isSelected ? c.accentText : c.textSecondary,
+                      ),
                     ),
                   ),
-                ],
+                );
+              }).toList(),
+            ),
+            Slider(
+              value: state.numWorkers.toDouble().clamp(1.0, 16.0),
+              min: 1,
+              max: 16,
+              divisions: 15,
+              activeColor: c.accent,
+              onChanged: (val) => controller.setNumWorkers(val.round()),
+            ),
+            Text(
+              'Tăng tốc song song trích xuất Keyframe, tổng hợp giọng đọc TTS và cắt ghép phân cảnh FFmpeg.',
+              style: t.caption.copyWith(color: c.textMuted, fontStyle: FontStyle.italic),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpace.sm),
+              child: AppDivider(),
+            ),
+
+            // Bộ dịch AI (translator.type)
+            Row(
+              children: [
+                Icon(Icons.hub_outlined, size: 14, color: c.textSecondary),
+                const SizedBox(width: AppSpace.xs),
+                Text(
+                  'Engine AI (translator.type):',
+                  style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpace.xs),
+            DropdownButtonFormField<String>(
+              value: (state.translatorType == 'gemini') ? 'gemini' : 'ollama',
+              isExpanded: true,
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: c.surfaceRaised,
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
               ),
-              const SizedBox(height: 8),
-            ],
+              dropdownColor: c.surface,
+              items: [
+                DropdownMenuItem(
+                  value: 'ollama',
+                  child: Text('Ollama Cloud Free (gemma4:31b-cloud — Tối ưu 0đ chi phí)', style: t.label.copyWith(color: c.text)),
+                ),
+                DropdownMenuItem(
+                  value: 'gemini',
+                  child: Text('Google Gemini API (gemini-3.5-flash-lite / 2.5-flash)', style: t.label.copyWith(color: c.text)),
+                ),
+              ],
+              onChanged: (val) {
+                if (val != null) controller.setTranslatorType(val);
+              },
+            ),
+            const SizedBox(height: AppSpace.sm),
+
+            // Model AI (translator.model)
+            Row(
+              children: [
+                Icon(Icons.smart_toy_outlined, size: 14, color: c.textSecondary),
+                const SizedBox(width: AppSpace.xs),
+                Text('Model AI (translator.model):', style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600)),
+              ],
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Wrap(
+              spacing: AppSpace.xs,
+              runSpacing: AppSpace.xs,
+              children: [
+                'gemma4:31b-cloud',
+                'gemini-3.5-flash-lite',
+                'gemini-2.5-flash',
+              ].map((m) {
+                final isSelected = state.aiModel == m;
+                return InkWell(
+                  onTap: () => controller.setAiModel(m),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                    decoration: BoxDecoration(
+                      color: isSelected ? c.accent.tint() : c.surfaceRaised,
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(
+                        color: isSelected ? c.accent : c.border,
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      m,
+                      style: t.label.copyWith(
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                        color: isSelected ? c.accentText : c.textSecondary,
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            TextFormField(
+              key: ValueKey('ai_model_${state.aiModel}'),
+              initialValue: state.aiModel,
+              style: t.body,
+              decoration: InputDecoration(
+                hintText: 'VD: gemma4:31b-cloud hoặc gemini-3.5-flash-lite',
+                hintStyle: t.label.copyWith(color: c.textMuted),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                filled: true,
+                fillColor: c.surfaceRaised,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+              ),
+              onChanged: (val) => controller.setAiModel(val.trim()),
+            ),
+            const SizedBox(height: AppSpace.sm),
+
             TextFormField(
               controller: apiKeyController,
               obscureText: true,
-              style: const TextStyle(fontSize: 12, color: Colors.white),
+              style: t.body,
               decoration: InputDecoration(
-                hintText: 'Tự động đọc từ config.yaml...',
-                hintStyle: TextStyle(fontSize: 11, color: c.textMuted),
+                hintText: 'API Key (Tự động đọc từ config.yaml, để trống nếu dùng Ollama Cloud Free)...',
+                hintStyle: t.label.copyWith(color: c.textMuted),
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
                 filled: true,
-                fillColor: c.surfaceLight,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                fillColor: c.surfaceRaised,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
               ),
               onChanged: (val) => controller.setApiKey(val),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
             Text(
-              'Đồng bộ với translator.api_key trong config.yaml',
-              style: TextStyle(fontSize: 9.5, color: c.textMuted),
+              'Đồng bộ 2 chiều với app.num_workers & translator.* trong config.yaml của dự án.',
+              style: t.caption.copyWith(color: c.textMuted),
             ),
           ],
         ),
@@ -458,32 +497,32 @@ class ReviewScriptAndAiTab extends StatelessWidget {
   }
 
   Widget _buildRatioOption(BuildContext context, String ratio, String label, IconData icon, bool isSelected) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return InkWell(
       onTap: () => controller.setAspectRatio(ratio),
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withOpacity(0.15) : c.surfaceLight,
-          borderRadius: BorderRadius.circular(6),
+          color: isSelected ? c.accent.tint() : c.surfaceRaised,
+          borderRadius: BorderRadius.circular(AppRadius.control),
           border: Border.all(
-            color: isSelected ? AppColors.primary : c.border,
-            width: isSelected ? 1.5 : 1.0,
+            color: isSelected ? c.accent : c.border,
+            width: isSelected ? 1.5 : 1,
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 14, color: isSelected ? AppColors.primary : c.textSecondary),
-            const SizedBox(width: 6),
+            Icon(icon, size: 14, color: isSelected ? c.accentText : c.textSecondary),
+            const SizedBox(width: AppSpace.xs),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? AppColors.primary : c.textSecondary,
+              style: t.label.copyWith(
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                color: isSelected ? c.accentText : c.textSecondary,
               ),
             ),
           ],
@@ -492,7 +531,7 @@ class ReviewScriptAndAiTab extends StatelessWidget {
     );
   }
 
-  Widget _buildPromptChip(String text, AppColorTokens c) {
+  Widget _buildPromptChip(String text, AppThemeColors c, AppText t) {
     final isSelected = state.customPrompt == text;
     return InkWell(
       onTap: () {
@@ -502,23 +541,22 @@ class ReviewScriptAndAiTab extends StatelessWidget {
           controller.setCustomPrompt(text);
         }
       },
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withOpacity(0.2) : c.surfaceLight,
-          borderRadius: BorderRadius.circular(6),
+          color: isSelected ? c.accent.tint() : c.surfaceRaised,
+          borderRadius: BorderRadius.circular(AppRadius.control),
           border: Border.all(
-            color: isSelected ? AppColors.primary : c.border.withOpacity(0.6),
-            width: isSelected ? 1.2 : 0.8,
+            color: isSelected ? c.accent : c.border,
+            width: 1,
           ),
         ),
         child: Text(
           text,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: isSelected ? AppColors.primary : c.textSecondary,
+          style: t.label.copyWith(
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+            color: isSelected ? c.accentText : c.textSecondary,
           ),
         ),
       ),

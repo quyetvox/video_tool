@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../models/video_file.dart';
+import '../../../../widgets/app_kit.dart';
 import '../controllers/movie_review_controller.dart';
 import '../models/movie_review_model.dart';
 import 'review_acts_structure_tab.dart';
@@ -34,10 +35,15 @@ class _ReviewInspectorCardState extends State<ReviewInspectorCard> with SingleTi
   late TabController _tabController;
   late TextEditingController _apiKeyController;
 
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 6, vsync: this);
+    _tabController.addListener(_onTabChanged);
     _apiKeyController = TextEditingController(text: widget.state.apiKey);
   }
 
@@ -51,6 +57,7 @@ class _ReviewInspectorCardState extends State<ReviewInspectorCard> with SingleTi
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _apiKeyController.dispose();
     super.dispose();
@@ -58,41 +65,29 @@ class _ReviewInspectorCardState extends State<ReviewInspectorCard> with SingleTi
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
     final state = widget.state;
     final controller = widget.controller;
 
     return Container(
       decoration: BoxDecoration(
-        color: c.surfaceDark,
+        color: c.inset,
       ),
       child: Column(
         children: [
           // ── TABBAR HEADER ──
-          Container(
-            height: 38,
-            decoration: BoxDecoration(
-              color: c.surfaceDark,
-              border: Border(bottom: BorderSide(color: c.border)),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: c.primary,
-              indicatorWeight: 2,
-              labelColor: c.primary,
-              unselectedLabelColor: c.textSecondary,
-              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [
-                const Tab(text: '🍿 Kịch Bản & Cốt Truyện'),
-                Tab(text: '🎬 Storyboard (${state.segments.length})'),
-                const Tab(text: '📊 Cấu Trúc 3 Hồi & SOP'),
-                const Tab(text: '📐 Kiểu Phụ Đề'),
-                const Tab(text: '🛡️ Khiên Bản Quyền & Inpaint'),
-                const Tab(text: '🎙️ Giọng Đọc & 3 Luồng Âm'),
-              ],
-            ),
+          AppTabBar(
+            isScrollable: true,
+            selectedIndex: _tabController.index,
+            onChanged: (idx) => _tabController.animateTo(idx),
+            tabs: [
+              '🍿 Kịch Bản & Cốt Truyện',
+              '🎬 Storyboard (${state.segments.length})',
+              '📊 Cấu Trúc 3 Hồi & SOP',
+              '📐 Kiểu Phụ Đề',
+              '🛡️ Khiên Bản Quyền & Inpaint',
+              '🎙️ Giọng Đọc & 3 Luồng Âm',
+            ],
           ),
 
           // ── TABBAR VIEWS ──

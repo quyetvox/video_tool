@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../core/app_colors.dart';
 import '../models/job_info.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
+import 'app_kit.dart';
 
 class ProcessLogsConsoleWidget extends StatefulWidget {
   final List<LogEntry> logs;
@@ -49,7 +52,8 @@ class _ProcessLogsConsoleWidgetState extends State<ProcessLogsConsoleWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final filteredLogs = widget.logs.where((log) {
       if (_levelFilter == 'all') return true;
       if (_levelFilter == 'error') return log.isError;
@@ -67,37 +71,37 @@ class _ProcessLogsConsoleWidgetState extends State<ProcessLogsConsoleWidget> {
     }).toList();
 
     return Container(
-      color: c.surfaceDark,
+      color: c.inset,
       child: Column(
         children: [
           // Header Bar
           Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            height: AppSize.bar,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
             decoration: BoxDecoration(
               color: c.surface,
-              border: Border(bottom: BorderSide(color: c.border)),
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: Row(
               children: [
-                Icon(Icons.terminal, size: 14, color: c.primary),
-                const SizedBox(width: 6),
+                Icon(Icons.terminal_outlined, size: 14, color: c.textSecondary),
+                const SizedBox(width: AppSpace.xs),
                 Text(
                   'ENGINE CONSOLE',
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 11,
+                  style: t.label.copyWith(
+                    color: c.text,
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.5,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 if (widget.isProcessRunning)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
-                      color: c.statusProcessingBg,
-                      borderRadius: BorderRadius.circular(4),
+                      color: c.warning.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: c.warning.tint(0.28)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -105,10 +109,10 @@ class _ProcessLogsConsoleWidgetState extends State<ProcessLogsConsoleWidget> {
                         SizedBox(
                           width: 8,
                           height: 8,
-                          child: CircularProgressIndicator(strokeWidth: 1.2, color: c.statusProcessing),
+                          child: CircularProgressIndicator(strokeWidth: 1.5, color: c.warning),
                         ),
-                        const SizedBox(width: 4),
-                        Text('RUNNING', style: TextStyle(color: c.statusProcessing, fontSize: 9.5, fontWeight: FontWeight.bold)),
+                        const SizedBox(width: AppSpace.xs),
+                        Text('RUNNING', style: t.caption.copyWith(color: c.warning, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -116,20 +120,11 @@ class _ProcessLogsConsoleWidgetState extends State<ProcessLogsConsoleWidget> {
                 const Spacer(),
 
                 // Level Filter
-                Container(
-                  height: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                    color: c.surfaceDark,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: c.border, width: 0.8),
-                  ),
-                  child: DropdownButton<String>(
+                SizedBox(
+                  width: 132,
+                  child: AppDropdown<String>(
+                    height: AppSize.control,
                     value: _levelFilter,
-                    underline: const SizedBox(),
-                    dropdownColor: c.surface,
-                    icon: Icon(Icons.arrow_drop_down, size: 14, color: c.textSecondary),
-                    style: TextStyle(color: c.textPrimary, fontSize: 10.5),
                     items: const [
                       DropdownMenuItem(value: 'all', child: Text('All Levels')),
                       DropdownMenuItem(value: 'info', child: Text('INFO only')),
@@ -137,46 +132,28 @@ class _ProcessLogsConsoleWidgetState extends State<ProcessLogsConsoleWidget> {
                       DropdownMenuItem(value: 'warning', child: Text('WARNING only')),
                       DropdownMenuItem(value: 'error', child: Text('ERROR only')),
                     ],
-                    onChanged: (v) => setState(() => _levelFilter = v!),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _levelFilter = v);
+                    },
                   ),
                 ),
 
                 // Stop Button (Only visible when process is active)
                 if (widget.isProcessRunning) ...[
-                  const SizedBox(width: 6),
-                  InkWell(
-                    onTap: widget.onStopProcess,
-                    borderRadius: BorderRadius.circular(5),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceLight,
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: AppColors.statusFailed.withOpacity(0.4)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.stop_circle_outlined, size: 13, color: AppColors.statusFailed),
-                          SizedBox(width: 4),
-                          Text(
-                            'Stop',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.statusFailed,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  const SizedBox(width: AppSpace.xs),
+                  AppButton.danger(
+                    label: 'Stop',
+                    icon: Icons.stop_circle_outlined,
+                    height: AppSize.control,
+                    fontSize: 11,
+                    onPressed: widget.onStopProcess,
                   ),
                 ],
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.xs),
 
                 // Clear Button
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, size: 14, color: AppColors.textSecondary),
+                  icon: Icon(Icons.delete_outline, size: 14, color: c.textSecondary),
                   tooltip: 'Xóa log',
                   onPressed: widget.onClearLogs,
                 ),
@@ -187,19 +164,19 @@ class _ProcessLogsConsoleWidgetState extends State<ProcessLogsConsoleWidget> {
           // Monospace Logs Output
           Expanded(
             child: filteredLogs.isEmpty
-                ? const Center(
+                ? Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.terminal, size: 28, color: AppColors.textMuted),
-                        SizedBox(height: 6),
-                        Text('Chưa có logs tiến trình nào', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5)),
+                        Icon(Icons.terminal_outlined, size: 20, color: c.textMuted),
+                        const SizedBox(height: AppSpace.xs),
+                        Text('Chưa có logs tiến trình nào', style: t.label.copyWith(color: c.textMuted)),
                       ],
                     ),
                   )
                 : ListView.builder(
                     controller: _scrollController,
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(AppSpace.sm),
                     itemCount: filteredLogs.length,
                     itemBuilder: (ctx, idx) {
                       final log = filteredLogs[idx];
@@ -208,6 +185,7 @@ class _ProcessLogsConsoleWidgetState extends State<ProcessLogsConsoleWidget> {
                         type: log.type,
                         isError: log.isError,
                         isSuccess: log.isSuccess,
+                        palette: c,
                       );
 
                       return Padding(
@@ -217,20 +195,11 @@ class _ProcessLogsConsoleWidgetState extends State<ProcessLogsConsoleWidget> {
                             children: [
                               TextSpan(
                                 text: '[${log.timeStr}] ',
-                                style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 10.5,
-                                  color: AppColors.logTimestamp,
-                                ),
+                                style: t.mono(size: 11, color: c.logTimestamp),
                               ),
                               TextSpan(
                                 text: log.message,
-                                style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 10.5,
-                                  color: textColor,
-                                  height: 1.35,
-                                ),
+                                style: t.mono(size: 11, color: textColor, height: 1.35),
                               ),
                             ],
                           ),

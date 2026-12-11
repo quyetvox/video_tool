@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 /// Concept 3: Cybernetic AI Boot Splash Screen
 /// Sci-Fi HUD, laser scanline, animated terminal diagnostic logs, glitch hologram logo reveal.
@@ -75,8 +76,10 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     return Scaffold(
-      backgroundColor: const Color(0xFF06090E),
+      backgroundColor: c.bg,
       body: AnimatedBuilder(
         animation: Listenable.merge([_mainController, _scanController]),
         builder: (context, child) {
@@ -91,21 +94,24 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
                 // 1. Cybernetic Grid Mesh & Laser Scanline
                 Positioned.fill(
                   child: CustomPaint(
-                    painter: _CyberGridPainter(scanProgress: _scanController.value),
+                    painter: _CyberGridPainter(
+                      scanProgress: _scanController.value,
+                      gridColor: c.success,
+                    ),
                   ),
                 ),
 
                 // 2. Top HUD Status Bar
                 Positioned(
-                  top: 24,
-                  left: 32,
-                  right: 32,
+                  top: AppSpace.xl,
+                  left: AppSpace.xl,
+                  right: AppSpace.xl,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildHudText('SYS_ID: SUB_VID_AI // CORE_V2.6'),
-                      _buildHudText('TARGET: DARWIN_ARM64 [METAL_ACCEL]'),
-                      _buildHudText('DSP_ENGINE: SYNCED [60_FPS]'),
+                      _buildHudText(c, t, 'SYS_ID: SUB_VID_AI // CORE_V2.6'),
+                      _buildHudText(c, t, 'TARGET: DARWIN_ARM64 [METAL_ACCEL]'),
+                      _buildHudText(c, t, 'DSP_ENGINE: SYNCED [60_FPS]'),
                     ],
                   ),
                 ),
@@ -114,17 +120,17 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
                 Center(
                   child: Container(
                     width: 540,
-                    padding: const EdgeInsets.all(36),
+                    padding: const EdgeInsets.all(AppSpace.xl),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF090D14).withOpacity(0.85),
-                      borderRadius: BorderRadius.circular(16),
+                      color: c.surface.withOpacity(0.9),
+                      borderRadius: BorderRadius.circular(AppRadius.card),
                       border: Border.all(
-                        color: const Color(0xFF00FFCC).withOpacity(0.25),
-                        width: 1.2,
+                        color: c.success.tint(0.28),
+                        width: 1,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF00FFCC).withOpacity(0.12),
+                          color: c.success.tint(),
                           blurRadius: 30,
                           spreadRadius: 2,
                         ),
@@ -144,7 +150,7 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFFF5A623).withOpacity(0.4),
+                                    color: c.accent.withOpacity(0.4),
                                     blurRadius: 32,
                                     spreadRadius: 4,
                                   ),
@@ -160,56 +166,48 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
                           ],
                         ),
 
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpace.lg),
 
-                        const Text(
+                        Text(
                           'SUB-VIDEO AI // NEURAL WORKSPACE',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 3.5,
-                            color: Color(0xFF00FFCC),
-                            fontFamily: 'monospace',
-                          ),
+                          style: t.mono(
+                            size: 16,
+                            weight: FontWeight.w600,
+                            color: c.success,
+                          ).copyWith(letterSpacing: 3.0),
                         ),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpace.xl),
 
                         // Terminal Diagnostic Box
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF030508),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.08),
-                            ),
+                            color: c.inset,
+                            borderRadius: BorderRadius.circular(AppRadius.control),
+                            border: Border.all(color: c.border),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               for (final log in _activeLogs)
                                 Padding(
-                                  padding: const EdgeInsets.only(bottom: 6.0),
+                                  padding: const EdgeInsets.only(bottom: AppSpace.xs),
                                   child: Row(
                                     children: [
-                                      const Text(
+                                      Text(
                                         '⚡ ',
-                                        style: TextStyle(fontSize: 10),
+                                        style: t.caption,
                                       ),
                                       Expanded(
                                         child: Text(
                                           log,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            letterSpacing: 0.5,
-                                            fontFamily: 'monospace',
-                                            color: log.contains('[READY]')
-                                                ? const Color(0xFF00FFCC)
-                                                : const Color(0xFFFFD466),
-                                          ),
+                                          style: t.mono(
+                                            size: 11,
+                                            weight: FontWeight.w600,
+                                            color: log.contains('[READY]') ? c.success : c.accentText,
+                                          ).copyWith(letterSpacing: 0.5),
                                         ),
                                       ),
                                     ],
@@ -218,23 +216,19 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
                               if (_activeLogs.length < _allLogs.length)
                                 Text(
                                   '▶ Running diagnostics ...',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontFamily: 'monospace',
-                                    color: Colors.white.withOpacity(0.35),
-                                  ),
+                                  style: t.mono(size: 10, color: c.textMuted),
                                 ),
                             ],
                           ),
                         ),
 
-                        const SizedBox(height: 24),
+                        const SizedBox(height: AppSpace.xl),
 
                         // Cyberpunk Progress Bar
                         LinearProgressIndicator(
                           value: _mainController.value.clamp(0.0, 1.0),
-                          backgroundColor: Colors.white.withOpacity(0.06),
-                          color: const Color(0xFF00FFCC),
+                          backgroundColor: c.border,
+                          color: c.success,
                           minHeight: 3,
                         ),
                       ],
@@ -244,14 +238,14 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
 
                 // 4. Bottom Corner Tech Accents
                 Positioned(
-                  bottom: 20,
-                  left: 32,
-                  child: _buildHudText('SYS_MEMORY: DUAL_BUFFER // OK'),
+                  bottom: AppSpace.lg,
+                  left: AppSpace.xl,
+                  child: _buildHudText(c, t, 'SYS_MEMORY: DUAL_BUFFER // OK'),
                 ),
                 Positioned(
-                  bottom: 20,
-                  right: 32,
-                  child: _buildHudText('ALL AI SUBSYSTEMS ARMED'),
+                  bottom: AppSpace.lg,
+                  right: AppSpace.xl,
+                  child: _buildHudText(c, t, 'ALL AI SUBSYSTEMS ARMED'),
                 ),
               ],
             ),
@@ -261,16 +255,14 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
     );
   }
 
-  Widget _buildHudText(String text) {
+  Widget _buildHudText(AppThemeColors c, AppText t, String text) {
     return Text(
       text,
-      style: TextStyle(
-        fontSize: 10,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.2,
-        fontFamily: 'monospace',
-        color: const Color(0xFF00FFCC).withOpacity(0.4),
-      ),
+      style: t.mono(
+        size: 10,
+        weight: FontWeight.w600,
+        color: c.success.withOpacity(0.5),
+      ).copyWith(letterSpacing: 1.2),
     );
   }
 }
@@ -278,13 +270,14 @@ class _SplashScreenCyberneticBootState extends State<SplashScreenCyberneticBoot>
 /// Custom Painter for Cyber Grid & Laser Scanline
 class _CyberGridPainter extends CustomPainter {
   final double scanProgress;
+  final Color gridColor;
 
-  _CyberGridPainter({required this.scanProgress});
+  _CyberGridPainter({required this.scanProgress, required this.gridColor});
 
   @override
   void paint(Canvas canvas, Size size) {
     final gridPaint = Paint()
-      ..color = const Color(0xFF00FFCC).withOpacity(0.03)
+      ..color = gridColor.withOpacity(0.03)
       ..strokeWidth = 1.0;
 
     const step = 40.0;
@@ -305,7 +298,7 @@ class _CyberGridPainter extends CustomPainter {
       ..shader = LinearGradient(
         colors: [
           Colors.transparent,
-          const Color(0xFF00FFCC).withOpacity(0.35),
+          gridColor.withOpacity(0.35),
           Colors.transparent,
         ],
       ).createShader(Rect.fromLTWH(0, scanY - 1, size.width, 2))

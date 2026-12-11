@@ -6,6 +6,7 @@ import 'package:sub_video_desktop/models/video_file.dart';
 import 'package:sub_video_desktop/screens/movie_review/components/movie_review_header_bar.dart';
 import 'package:sub_video_desktop/screens/movie_review/controllers/movie_review_controller.dart';
 import 'package:sub_video_desktop/screens/video_editor/components/video_editor_header_bar.dart';
+import 'package:sub_video_desktop/theme/app_theme.dart';
 import 'package:sub_video_desktop/widgets/app_kit.dart';
 import 'package:sub_video_desktop/widgets/tool_header_toolbar.dart';
 
@@ -68,14 +69,17 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: VideoEditorHeaderBar(
-              selectedVideo: testVideo,
-              isProcessing: false,
-              onTriggerVoice: () => voiceTriggered = true,
-              onTriggerSub: () => subTriggered = true,
-              onTriggerResume: () => resumeTriggered = true,
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: VideoEditorHeaderBar(
+                selectedVideo: testVideo,
+                isProcessing: false,
+                onTriggerVoice: () => voiceTriggered = true,
+                onTriggerSub: () => subTriggered = true,
+                onTriggerResume: () => resumeTriggered = true,
+              ),
             ),
           ),
         ),
@@ -116,15 +120,18 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: VideoEditorHeaderBar(
-              selectedVideo: testVideo,
-              isProcessing: true,
-              onTriggerVoice: () {},
-              onTriggerSub: () {},
-              onTriggerResume: () {},
-              onStop: () => stopped = true,
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: VideoEditorHeaderBar(
+                selectedVideo: testVideo,
+                isProcessing: true,
+                onTriggerVoice: () {},
+                onTriggerSub: () {},
+                onTriggerResume: () {},
+                onStop: () => stopped = true,
+              ),
             ),
           ),
         ),
@@ -160,11 +167,12 @@ void main() {
         ),
       );
 
-      // Verify sidebar toggle button with view_sidebar icon
-      final toggleFinder = find.byIcon(Icons.view_sidebar);
+      // Verify sidebar toggle button with menu (☰) icon
+      final toggleFinder = find.byIcon(Icons.menu);
       expect(toggleFinder, findsOneWidget);
 
       await tester.tap(toggleFinder);
+      await tester.pumpAndSettle();
       expect(sidebarToggled, isTrue);
     });
 
@@ -224,8 +232,8 @@ void main() {
       expect(find.text('movie.mp4'), findsOneWidget);
       expect(find.text('Phân Tích AI'), findsOneWidget);
       expect(find.text('Dựng Video'), findsOneWidget);
-      expect(find.byIcon(Icons.auto_awesome), findsOneWidget);
-      expect(find.byIcon(Icons.movie_filter_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.auto_awesome_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.movie_filter_outlined), findsOneWidget);
     });
   });
 }

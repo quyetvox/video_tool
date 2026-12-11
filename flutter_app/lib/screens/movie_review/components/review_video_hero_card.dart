@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/app_colors.dart';
 import '../../../../core/providers.dart';
 import '../../../../models/app_config.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/region_picker_dialog.dart';
 import '../../../../widgets/video_thumbnail_widget.dart';
@@ -38,7 +38,8 @@ class ReviewVideoHeroCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final config = ref.watch(configProvider);
     final videoPath = state.videoPath!;
     final videoName = state.videoName ?? 'video';
@@ -47,20 +48,13 @@ class ReviewVideoHeroCard extends ConsumerWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xl, horizontal: AppSpace.lg),
         child: Container(
           width: 580,
           decoration: BoxDecoration(
             color: c.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: c.border, width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.3),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              )
-            ],
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: c.border, width: 1),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -68,43 +62,43 @@ class ReviewVideoHeroCard extends ConsumerWidget {
             children: [
               // 1. Header with Video Badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
                 decoration: BoxDecoration(
-                  color: c.surfaceLight,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
-                  border: Border(bottom: BorderSide(color: c.border)),
+                  color: c.surfaceRaised,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+                  border: Border(bottom: BorderSide(color: c.border, width: 1)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.movie_filter_outlined, size: 20, color: AppColors.primary),
-                    const SizedBox(width: 8),
+                    Icon(Icons.movie_filter_outlined, size: 20, color: c.accentText),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             videoName,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                            style: t.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: AppSpace.xxs),
                           Row(
                             children: [
                               Text(
                                 'Dung lượng: $fileSize',
-                                style: TextStyle(fontSize: 11, color: c.textMuted),
+                                style: t.label.copyWith(color: c.textMuted),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppSpace.sm),
                               Container(
                                 width: 3,
                                 height: 3,
                                 decoration: BoxDecoration(color: c.textMuted, shape: BoxShape.circle),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppSpace.sm),
                               Text(
                                 'Tỷ lệ: ${state.aspectRatio}',
-                                style: TextStyle(fontSize: 11, color: c.textMuted),
+                                style: t.label.copyWith(color: c.textMuted),
                               ),
                             ],
                           ),
@@ -112,20 +106,20 @@ class ReviewVideoHeroCard extends ConsumerWidget {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                       decoration: BoxDecoration(
-                        color: AppColors.statusProcessing.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.statusProcessing.withOpacity(0.3)),
+                        color: c.warning.tint(),
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        border: Border.all(color: c.warning.tint(0.28), width: 1),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.pending_outlined, size: 12, color: AppColors.statusProcessing),
-                          SizedBox(width: 4),
+                          Icon(Icons.pending_outlined, size: 14, color: c.warning),
+                          const SizedBox(width: AppSpace.xs),
                           Text(
                             'Chưa phân tích',
-                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.statusProcessing),
+                            style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.warning),
                           ),
                         ],
                       ),
@@ -136,11 +130,11 @@ class ReviewVideoHeroCard extends ConsumerWidget {
 
               // 2. Big Video Thumbnail 16:9 Preview
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpace.lg),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(AppRadius.card),
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -149,7 +143,7 @@ class ReviewVideoHeroCard extends ConsumerWidget {
                           showDuration: true,
                         ),
                         // Visual Region Gizmo Overlay (Inpaint & Subtitle)
-                        _buildRegionVisualGizmo(context, ref, config, c),
+                        _buildRegionVisualGizmo(context, ref, config, c, t),
                         // Dark gradient overlay
                         Container(
                           decoration: BoxDecoration(
@@ -158,34 +152,37 @@ class ReviewVideoHeroCard extends ConsumerWidget {
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                Colors.black.withOpacity(0.6),
+                                c.canvasBg.withOpacity(0.6),
                               ],
                             ),
                           ),
                         ),
                         // Bottom overlay info
                         Positioned(
-                          left: 12,
-                          bottom: 12,
-                          right: 12,
+                          left: AppSpace.md,
+                          bottom: AppSpace.md,
+                          right: AppSpace.md,
                           child: Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                                 decoration: BoxDecoration(
-                                  color: Colors.black87,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: AppColors.primary, width: 0.8),
+                                  color: c.canvasBg.withOpacity(0.85),
+                                  borderRadius: BorderRadius.circular(AppRadius.control),
+                                  border: Border.all(color: c.accent, width: 1),
                                 ),
                                 child: Text(
                                   'SOP: ${state.genre.label}',
-                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                  style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                                 ),
                               ),
                               const Spacer(),
                               Text(
                                 'Mục tiêu: ~${(state.targetDurationSec / 60).toStringAsFixed(1)} phút (${budget.totalWords} từ)',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                                style: t.label.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white, // ui-exempt: text over dark video thumbnail
+                                ),
                               ),
                             ],
                           ),
@@ -198,37 +195,37 @@ class ReviewVideoHeroCard extends ConsumerWidget {
 
               // 3. Golden Ratio SOP Blueprint Preview
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
                 child: Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpace.md),
                   decoration: BoxDecoration(
-                    color: c.surfaceLight,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: c.border),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    border: Border.all(color: c.border, width: 1),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.auto_awesome, size: 14, color: AppColors.primary),
-                          SizedBox(width: 6),
+                          Icon(Icons.auto_awesome_outlined, size: 14, color: c.accentText),
+                          const SizedBox(width: AppSpace.xs),
                           Text(
                             'Kịch Bản Tỷ Lệ Vàng 4 Hồi Dự Kiến (Two-Stage AI):',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
+                            style: t.bodyStrong,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpace.sm),
                       Row(
                         children: [
-                          _buildRatioBadge('🪝 Hook 5%', '${budget.hookWords} từ', AppColors.statusProcessing),
-                          const SizedBox(width: 6),
-                          _buildRatioBadge('📖 Story 70%', '${budget.storyWords} từ', AppColors.primary),
-                          const SizedBox(width: 6),
-                          _buildRatioBadge('🔍 Review 20%', '${budget.reviewWords} từ', const Color(0xFF38BDF8)),
-                          const SizedBox(width: 6),
-                          _buildRatioBadge('🎬 Outro 5%', '${budget.outroWords} từ', AppColors.statusCompleted),
+                          _buildRatioBadge(c, t, '🪝 Hook 5%', '${budget.hookWords} từ', c.warning),
+                          const SizedBox(width: AppSpace.xs),
+                          _buildRatioBadge(c, t, '📖 Story 70%', '${budget.storyWords} từ', c.accentText),
+                          const SizedBox(width: AppSpace.xs),
+                          _buildRatioBadge(c, t, '🔍 Review 20%', '${budget.reviewWords} từ', c.info),
+                          const SizedBox(width: AppSpace.xs),
+                          _buildRatioBadge(c, t, '🎬 Outro 5%', '${budget.outroWords} từ', c.success),
                         ],
                       ),
                     ],
@@ -238,15 +235,14 @@ class ReviewVideoHeroCard extends ConsumerWidget {
 
               // 4. Hero Call To Action Button
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  height: 46,
-                  child: AppButton.primary(
-                    icon: Icons.rocket_launch,
-                    label: '🚀 PHÂN TÍCH & TẠO KỊCH BẢN CHO ${videoName.toUpperCase()}',
-                    isLoading: state.isAnalyzing,
-                    onPressed: state.isAnalyzing ? null : () => controller.startAnalysis(),
-                  ),
+                padding: const EdgeInsets.all(AppSpace.lg),
+                child: AppButton.primary(
+                  width: double.infinity,
+                  height: AppSize.form,
+                  icon: Icons.rocket_launch_outlined,
+                  label: '🚀 PHÂN TÍCH & TẠO KỊCH BẢN CHO ${videoName.toUpperCase()}',
+                  isLoading: state.isAnalyzing,
+                  onPressed: state.isAnalyzing ? null : () => controller.startAnalysis(),
                 ),
               ),
             ],
@@ -256,27 +252,27 @@ class ReviewVideoHeroCard extends ConsumerWidget {
     );
   }
 
-  Widget _buildRatioBadge(String title, String words, Color color) {
+  Widget _buildRatioBadge(AppThemeColors c, AppText t, String title, String words, Color color) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs, horizontal: AppSpace.xs),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: color.withOpacity(0.35), width: 0.8),
+          color: color.tint(),
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          border: Border.all(color: color.tint(0.28), width: 1),
         ),
         child: Column(
           children: [
             Text(
               title,
-              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: color),
+              style: t.caption.copyWith(fontWeight: FontWeight.w600, color: color),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpace.xxs),
             Text(
               words,
-              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white70),
+              style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.textSecondary),
             ),
           ],
         ),
@@ -288,7 +284,8 @@ class ReviewVideoHeroCard extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     AppConfig config,
-    AppColorTokens c,
+    AppThemeColors c,
+    AppText t,
   ) {
     final region = config.inpaintRegion ?? const [0.58, 0.08, 0.64, 0.94];
     final subRegion = config.subtitleRegion;
@@ -307,7 +304,7 @@ class ReviewVideoHeroCard extends ConsumerWidget {
 
         return Stack(
           children: [
-            // 1. Inpaint Bounding Box (Xanh Neon)
+            // 1. Inpaint Bounding Box
             if (state.enableInpaint)
               Positioned(
                 top: top,
@@ -315,7 +312,7 @@ class ReviewVideoHeroCard extends ConsumerWidget {
                 width: boxW,
                 height: boxH,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(
                       sigmaX: ((config.inpaintBlurRadius) * 0.45).clamp(2.0, 30.0),
@@ -324,24 +321,23 @@ class ReviewVideoHeroCard extends ConsumerWidget {
                     child: Container(
                       decoration: BoxDecoration(
                         color: config.inpaintEngine == 'box_color'
-                            ? AppColors.primary.withOpacity(0.25)
+                            ? c.info.tint(0.25)
                             : Colors.transparent,
-                        border: Border.all(color: AppColors.primary, width: 1.5),
-                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: c.info, width: 1.5),
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
                       ),
                       alignment: Alignment.center,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.8),
-                          borderRadius: BorderRadius.circular(4),
+                          color: c.canvasBg.withOpacity(0.8),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
                         ),
-                        child: const Text(
+                        child: Text(
                           '🟦 VÙNG CHE SUB CŨ (INPAINT)',
-                          style: TextStyle(
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
+                          style: t.caption.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: c.info,
                           ),
                         ),
                       ),
@@ -350,31 +346,35 @@ class ReviewVideoHeroCard extends ConsumerWidget {
                 ),
               ),
 
-            // 2. Subtitle Preview Bar (Vàng / Trắng)
+            // 2. Subtitle Preview Bar
             if (state.burnSubtitles)
               Positioned(
-                left: 16,
-                right: 16,
+                left: AppSpace.lg,
+                right: AppSpace.lg,
                 bottom: subRegion != null && subRegion.length == 4
                     ? ((1.0 - subRegion[2]) * h).clamp(8.0, h - 30)
                     : 14.0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.6),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: const Color(0xFFFACC15).withOpacity(0.7), width: 1.0),
+                    color: c.canvasBg.withOpacity(0.6),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.accent.withOpacity(0.7), width: 1),
                   ),
                   child: Text(
                     '🟨 [Demo Sub] Một đứa trẻ ba tuổi rưỡi đi lạc giữa rừng sâu...',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontFamily: config.fontName.isNotEmpty ? config.fontName : 'Arial',
-                      fontSize: ((double.tryParse(config.fontSize) ?? 34.0) * 0.35).clamp(10.0, 15.0),
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      fontFamily: config.fontName.isNotEmpty ? config.fontName : 'Inter',
+                      fontSize: ((double.tryParse(config.fontSize) ?? 34.0) * 0.35).clamp(10.0, 15.0), // ui-exempt: scaled subtitle preview
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white, // ui-exempt: subtitle demo text over video
                       shadows: const [
-                        Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1)),
+                        Shadow(
+                          color: Colors.black, // ui-exempt: subtitle outline shadow
+                          blurRadius: 4,
+                          offset: Offset(1, 1),
+                        ),
                       ],
                     ),
                     maxLines: 1,
@@ -385,13 +385,13 @@ class ReviewVideoHeroCard extends ConsumerWidget {
 
             // 3. Quick Action: Button Căn Chỉnh Vùng Trực Tiếp Trên Video
             Positioned(
-              top: 8,
-              right: 8,
+              top: AppSpace.sm,
+              right: AppSpace.sm,
               child: Material(
-                color: Colors.black.withOpacity(0.75),
-                borderRadius: BorderRadius.circular(6),
+                color: c.canvasBg.withOpacity(0.75),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
                   onTap: () async {
                     final res = await RegionPickerDialog.show(
                       context,
@@ -404,16 +404,19 @@ class ReviewVideoHeroCard extends ConsumerWidget {
                           );
                     }
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.crop, size: 12, color: AppColors.primary),
-                        SizedBox(width: 4),
+                        Icon(Icons.crop_rounded, size: 14, color: c.accent),
+                        const SizedBox(width: AppSpace.xs),
                         Text(
                           'Căn chỉnh vùng',
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: t.label.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white, // ui-exempt: text over dark video
+                          ),
                         ),
                       ],
                     ),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../core/studio_state_notifier.dart';
 import '../../../models/studio_state.dart';
 import '../../../utils/time_format_utils.dart';
@@ -29,20 +29,21 @@ class StudioToolsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     switch (mode) {
       case StudioToolMode.cut:
-        return _buildCutPanel(context, c);
+        return _buildCutPanel(context, c, t);
       case StudioToolMode.split:
-        return _buildSplitPanel(context, c);
+        return _buildSplitPanel(context, c, t);
       case StudioToolMode.merge:
-        return _buildMergePanel(context, c);
+        return _buildMergePanel(context, c, t);
       case StudioToolMode.composite:
-        return _buildCompositePanel(context, c);
+        return _buildCompositePanel(context, c, t);
     }
   }
 
-  Widget _buildCutPanel(BuildContext context, AppColorTokens c) {
+  Widget _buildCutPanel(BuildContext context, AppThemeColors c, AppText t) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -52,67 +53,57 @@ class StudioToolsPanel extends StatelessWidget {
               child: Text(
                 '✂️ Chọn đoạn rác:',
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: c.statusFailed, fontSize: 10.5, fontWeight: FontWeight.w600),
+                style: t.label.copyWith(color: c.danger, fontWeight: FontWeight.w600),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpace.xs),
             InkWell(
               onTap: () => notifier.toggleCutBoxVisible(),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: state.showCutBox ? c.statusFailedBg : c.surfaceDark,
-                  border: Border.all(color: state.showCutBox ? c.statusFailed.withOpacity(0.5) : c.border),
-                  borderRadius: BorderRadius.circular(4),
+                  color: state.showCutBox ? c.danger.tint() : c.inset,
+                  border: Border.all(color: state.showCutBox ? c.danger.tint(0.28) : c.border),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                 ),
                 child: Row(
                   children: [
-                    Icon(state.showCutBox ? Icons.visibility : Icons.visibility_off, size: 10.5, color: state.showCutBox ? c.statusFailed : c.textMuted),
-                    const SizedBox(width: 3),
-                    Text(state.showCutBox ? 'Đang hiện' : 'Đã ẩn', style: TextStyle(color: state.showCutBox ? c.statusFailed : c.textMuted, fontSize: 9.5)),
+                    Icon(state.showCutBox ? Icons.visibility : Icons.visibility_off, size: 11, color: state.showCutBox ? c.danger : c.textMuted),
+                    const SizedBox(width: AppSpace.xxs),
+                    Text(state.showCutBox ? 'Đang hiện' : 'Đã ẩn', style: t.caption.copyWith(color: state.showCutBox ? c.danger : c.textMuted)),
                   ],
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
 
         // Quick Preset Buttons
         Row(
           children: [
             Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: c.surfaceDark,
-                  foregroundColor: c.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-                  minimumSize: Size.zero,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: c.border, width: 0.6)),
-                ),
-                icon: const Icon(Icons.location_on, size: 10),
-                label: const Text('10s tại Playhead', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w500)),
+              child: AppButton.secondary(
+                icon: Icons.location_on,
+                label: '10s Playhead',
+                height: AppSize.compact,
+                fontSize: 10,
                 onPressed: () => notifier.setCutRange(currentTime, (currentTime + 10.0).clamp(0.0, duration)),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpace.xs),
             Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: c.surfaceDark,
-                  foregroundColor: c.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-                  minimumSize: Size.zero,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4), side: BorderSide(color: c.border, width: 0.6)),
-                ),
-                icon: const Icon(Icons.timer, size: 10),
-                label: const Text('10s đầu', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w500)),
+              child: AppButton.secondary(
+                icon: Icons.timer,
+                label: '10s đầu',
+                height: AppSize.compact,
+                fontSize: 10,
                 onPressed: () => notifier.setCutRange(0.0, 10.0.clamp(0.0, duration)),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
 
         // Timecode Inputs
         Row(
@@ -121,8 +112,8 @@ class StudioToolsPanel extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Bắt đầu:', style: TextStyle(color: c.textSecondary, fontSize: 9.5)),
-                  const SizedBox(height: 2),
+                  Text('Bắt đầu:', style: t.caption.copyWith(color: c.textSecondary)),
+                  const SizedBox(height: AppSpace.xxs),
                   TimecodeInputWidget(
                     value: state.currentJunkStart,
                     maxValue: duration,
@@ -132,13 +123,13 @@ class StudioToolsPanel extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpace.xs),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Kết thúc:', style: TextStyle(color: c.textSecondary, fontSize: 9.5)),
-                  const SizedBox(height: 2),
+                  Text('Kết thúc:', style: t.caption.copyWith(color: c.textSecondary)),
+                  const SizedBox(height: AppSpace.xxs),
                   TimecodeInputWidget(
                     value: state.currentJunkEnd,
                     maxValue: duration,
@@ -150,14 +141,14 @@ class StudioToolsPanel extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
 
         AppActionButton(
           icon: Icons.add,
           label: '+ Thêm đoạn rác này',
-          color: c.primary,
+          color: c.accentText,
           isFullWidth: true,
-          fontSize: 10.5,
+          fontSize: 11,
           onPressed: () => notifier.addCutSegment(state.currentJunkStart, state.currentJunkEnd),
         ),
         const SizedBox(height: 6),
@@ -178,18 +169,18 @@ class StudioToolsPanel extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 3),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                       decoration: BoxDecoration(
-                        color: c.surfaceDark,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: c.border, width: 0.5),
+                        color: c.inset,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: c.border, width: 1),
                       ),
                       child: Row(
                         children: [
-                          Text('${idx + 1}.', style: TextStyle(color: c.statusFailed, fontSize: 10, fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 4),
+                          Text('${idx + 1}.', style: t.num(size: 10, weight: FontWeight.w600, color: c.danger)),
+                          const SizedBox(width: AppSpace.xs),
                           Expanded(
                             child: Text(
                               '${TimeFormatUtils.formatSubtitleTime(seg.start)} ➔ ${TimeFormatUtils.formatSubtitleTime(seg.end)}',
-                              style: TextStyle(fontFamily: 'monospace', color: c.textPrimary, fontSize: 9.5),
+                              style: t.mono(size: 10, color: c.text),
                             ),
                           ),
                           AppIconButton(
@@ -210,12 +201,10 @@ class StudioToolsPanel extends StatelessWidget {
         // Overwrite Original Checkbox
         AppCheckboxRow(
           value: overwriteOriginalCut,
-          activeColor: c.statusFailed,
+          activeColor: c.danger,
           label: overwriteOriginalCut ? 'Ghi đè file gốc src/' : 'Lưu vào cut/ (Giữ video gốc)',
-          labelStyle: TextStyle(
-            color: overwriteOriginalCut ? c.statusFailed : c.statusCompleted,
-            fontSize: 9.5,
-            fontWeight: FontWeight.w500,
+          labelStyle: t.caption.copyWith(
+            color: overwriteOriginalCut ? c.danger : c.success,
           ),
           onChanged: (val) => onOverwriteOriginalCutChanged(val ?? false),
         ),
@@ -223,66 +212,66 @@ class StudioToolsPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildSplitPanel(BuildContext context, AppColorTokens c) {
+  Widget _buildSplitPanel(BuildContext context, AppThemeColors c, AppText t) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('🔀 Chia clip tại vị trí con trỏ Playhead:', style: TextStyle(color: c.primary, fontSize: 11.5, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
+        Text('🔀 Chia clip tại vị trí con trỏ Playhead:', style: t.bodyStrong.copyWith(color: c.accentText)),
+        const SizedBox(height: AppSpace.xs),
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: c.surfaceDark,
-            borderRadius: BorderRadius.circular(6),
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.control),
             border: Border.all(color: c.border),
           ),
           child: Row(
             children: [
-              Text('Vị trí chia: ', style: TextStyle(color: c.textSecondary, fontSize: 11)),
+              Text('Vị trí chia: ', style: t.label.copyWith(color: c.textSecondary)),
               Text(
                 TimeFormatUtils.formatSubtitleTime(currentTime),
-                style: TextStyle(fontFamily: 'monospace', color: c.textPrimary, fontSize: 12, fontWeight: FontWeight.bold),
+                style: t.mono(size: 12, weight: FontWeight.w600, color: c.text),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         AppButton.primary(
           icon: Icons.splitscreen,
           label: 'Chia đôi clip tại đây (Lưu vào cut/)',
           width: double.infinity,
-          height: 30,
+          height: AppSize.control,
           fontSize: 11,
           onPressed: () => notifier.addSplitAt(currentTime, duration),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
-        Text('Các phân đoạn đã chia (${state.splitSegments.length})', style: TextStyle(color: c.textSecondary, fontSize: 11, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
+        Text('Các phân đoạn đã chia (${state.splitSegments.length})', style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600)),
+        const SizedBox(height: AppSpace.xs),
 
         Expanded(
           child: state.splitSegments.isEmpty
               ? Center(
-                  child: Text('Chưa có điểm chia nào. Đặt Playhead và bấm Chia đôi clip.', style: TextStyle(color: c.textMuted, fontSize: 11)),
+                  child: Text('Chưa có điểm chia nào. Đặt Playhead và bấm Chia đôi clip.', style: t.label.copyWith(color: c.textMuted)),
                 )
               : ListView.builder(
                   itemCount: state.splitSegments.length,
                   itemBuilder: (ctx, idx) {
                     final seg = state.splitSegments[idx];
                     return Container(
-                      margin: const EdgeInsets.only(bottom: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      margin: const EdgeInsets.only(bottom: AppSpace.xs),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                       decoration: BoxDecoration(
-                        color: c.surfaceDark,
-                        borderRadius: BorderRadius.circular(4),
+                        color: c.inset,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
                         border: Border.all(color: c.border),
                       ),
                       child: Row(
                         children: [
-                          Text(seg.name, style: TextStyle(color: c.info, fontSize: 11, fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 8),
-                          Text('${TimeFormatUtils.formatSubtitleTime(seg.start)} - ${TimeFormatUtils.formatSubtitleTime(seg.end)}', style: TextStyle(color: c.textSecondary, fontSize: 10.5)),
+                          Text(seg.name, style: t.label.copyWith(color: c.info, fontWeight: FontWeight.w600)),
+                          const SizedBox(width: AppSpace.sm),
+                          Text('${TimeFormatUtils.formatSubtitleTime(seg.start)} - ${TimeFormatUtils.formatSubtitleTime(seg.end)}', style: t.label.copyWith(color: c.textSecondary)),
                           const Spacer(),
                           AppIconButton(
                             icon: Icons.close,
@@ -301,19 +290,19 @@ class StudioToolsPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildMergePanel(BuildContext context, AppColorTokens c) {
+  Widget _buildMergePanel(BuildContext context, AppThemeColors c, AppText t) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('🥞 Danh sách video cần ghép (${state.mergePlaylist.length} file):', style: TextStyle(color: c.statusCompleted, fontSize: 12, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
-        Text('💡 Click video ở sidebar bên trái để thêm vào danh sách ghép (Lưu vào merge/)', style: TextStyle(color: c.textMuted, fontSize: 10.5)),
-        const SizedBox(height: 8),
+        Text('🥞 Danh sách video cần ghép (${state.mergePlaylist.length} file):', style: t.bodyStrong.copyWith(color: c.success)),
+        const SizedBox(height: AppSpace.xs),
+        Text('💡 Click video ở sidebar bên trái để thêm vào danh sách ghép (Lưu vào merge/)', style: t.label.copyWith(color: c.textMuted)),
+        const SizedBox(height: AppSpace.sm),
 
         Expanded(
           child: state.mergePlaylist.isEmpty
               ? Center(
-                  child: Text('Danh sách ghép đang trống', style: TextStyle(color: c.textMuted, fontSize: 11)),
+                  child: Text('Danh sách ghép đang trống', style: t.label.copyWith(color: c.textMuted)),
                 )
               : ReorderableListView.builder(
                   buildDefaultDragHandles: false,
@@ -325,11 +314,11 @@ class StudioToolsPanel extends StatelessWidget {
                     final item = state.mergePlaylist[idx];
                     return Container(
                       key: ValueKey(item.id),
-                      margin: const EdgeInsets.only(bottom: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      margin: const EdgeInsets.only(bottom: AppSpace.xs),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                       decoration: BoxDecoration(
-                        color: c.surfaceDark,
-                        borderRadius: BorderRadius.circular(4),
+                        color: c.inset,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
                         border: Border.all(color: c.border),
                       ),
                       child: Row(
@@ -338,19 +327,19 @@ class StudioToolsPanel extends StatelessWidget {
                             index: idx,
                             child: Icon(Icons.drag_handle, size: 14, color: c.textMuted),
                           ),
-                          const SizedBox(width: 8),
-                          Text('${idx + 1}.', style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.bold)),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpace.sm),
+                          Text('${idx + 1}.', style: t.num(size: 11, weight: FontWeight.w600, color: c.accentText)),
+                          const SizedBox(width: AppSpace.sm),
                           Expanded(
                             child: Text(
                               item.name,
-                              style: TextStyle(color: c.textPrimary, fontSize: 11),
+                              style: t.label.copyWith(color: c.text),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           Text(
                             TimeFormatUtils.formatSubtitleTime(item.duration),
-                            style: TextStyle(color: c.textMuted, fontSize: 10),
+                            style: t.caption.copyWith(color: c.textMuted),
                           ),
                           const SizedBox(width: 6),
                           AppIconButton(
@@ -370,50 +359,50 @@ class StudioToolsPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildCompositePanel(BuildContext context, AppColorTokens c) {
+  Widget _buildCompositePanel(BuildContext context, AppThemeColors c, AppText t) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('🎬 Biên Tập & Xuất Bản Đa Lớp:', style: TextStyle(color: c.primary, fontSize: 12, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
-        Text('💡 Phối trộn Video + Lớp phủ ảnh + Nhạc nền + SFX + Subtitles thành một video hoàn chỉnh.', style: TextStyle(color: c.textSecondary, fontSize: 10.5)),
-        const SizedBox(height: 10),
+        Text('🎬 Biên Tập & Xuất Bản Đa Lớp:', style: t.bodyStrong.copyWith(color: c.accentText)),
+        const SizedBox(height: AppSpace.xs),
+        Text('💡 Phối trộn Video + Lớp phủ ảnh + Nhạc nền + SFX + Subtitles thành một video hoàn chỉnh.', style: t.label.copyWith(color: c.textSecondary)),
+        const SizedBox(height: AppSpace.sm),
 
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: c.surfaceDark,
-            borderRadius: BorderRadius.circular(6),
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.control),
             border: Border.all(color: c.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('• Track Lớp Phủ: ${state.overlayTracks.length} track (${state.overlayClips.length} ảnh)', style: TextStyle(color: c.info, fontSize: 11)),
-              const SizedBox(height: 4),
-              Text('• Track Âm Thanh: ${state.audioTracks.length} track (${state.audioClips.length} clip)', style: TextStyle(color: c.statusCompleted, fontSize: 11)),
-              const SizedBox(height: 4),
-              Text('• Phụ Đề: ${state.subtitles.length} câu', style: TextStyle(color: c.primary, fontSize: 11)),
+              Text('• Track Lớp Phủ: ${state.overlayTracks.length} track (${state.overlayClips.length} ảnh)', style: t.label.copyWith(color: c.info)),
+              const SizedBox(height: AppSpace.xs),
+              Text('• Track Âm Thanh: ${state.audioTracks.length} track (${state.audioClips.length} clip)', style: t.label.copyWith(color: c.success)),
+              const SizedBox(height: AppSpace.xs),
+              Text('• Phụ Đề: ${state.subtitles.length} câu', style: t.label.copyWith(color: c.accentText)),
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
         const Spacer(),
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: c.primary.withOpacity(0.08),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: c.primary.withOpacity(0.35)),
+            color: c.accent.tint(),
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            border: Border.all(color: c.accent.tint(0.28)),
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline, size: 14, color: c.primary),
-              const SizedBox(width: 6),
+              Icon(Icons.info_outline, size: 14, color: c.accentText),
+              const SizedBox(width: AppSpace.xs),
               Expanded(
                 child: Text(
                   'Bấm nút "Xuất video" ở góc phải để render bản phối đa lớp vào output/.',
-                  style: TextStyle(color: c.primary, fontSize: 10),
+                  style: t.caption.copyWith(color: c.accentText),
                 ),
               ),
             ],

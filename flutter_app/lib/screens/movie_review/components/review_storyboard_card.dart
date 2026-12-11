@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
 import '../../../../core/python_bridge.dart';
+import '../../../../theme/app_theme.dart';
+import '../../../../widgets/app_kit.dart';
 import '../models/movie_review_model.dart';
 import 'scene_picker_dialog.dart';
 
@@ -10,6 +10,7 @@ class ReviewStoryboardCard extends StatefulWidget {
   final ScriptSegment segment;
   final String projectName;
   final String videoName;
+  final String? workspacePath;
   final double ttsSpeed;
   final List<SceneMeta> availableScenes;
   final bool isPlayingTts;
@@ -26,6 +27,7 @@ class ReviewStoryboardCard extends StatefulWidget {
     required this.segment,
     required this.projectName,
     required this.videoName,
+    this.workspacePath,
     required this.ttsSpeed,
     required this.availableScenes,
     this.isPlayingTts = false,
@@ -66,23 +68,26 @@ class _ReviewStoryboardCardState extends State<ReviewStoryboardCard> {
     super.dispose();
   }
 
-  String get _keyframesDirPath {
+  String get _resolvedWorkspacePath {
+    if (widget.workspacePath != null && widget.workspacePath!.isNotEmpty) {
+      return widget.workspacePath!;
+    }
     final root = PythonBridge.resolveRootDir();
     final safeName = p.withoutExtension(widget.videoName).replaceAll(RegExp(r'[^\w\-]+'), '_');
-    return p.join(root, 'resources', widget.projectName, 'workspace', 'movie_review', safeName, 'keyframes');
+    return p.join(root, 'resources', widget.projectName, 'workspace', 'movie_review', safeName);
   }
 
-  Color _getSectionColor(String section) {
+  Color _getSectionColor(String section, AppThemeColors c) {
     switch (section.toLowerCase()) {
       case 'hook':
-        return Colors.orangeAccent;
+        return c.warning;
       case 'review':
-        return Colors.purpleAccent;
+        return c.ai;
       case 'outro':
-        return AppColors.statusCompleted;
+        return c.success;
       case 'storytelling':
       default:
-        return AppColors.primary;
+        return c.accentText;
     }
   }
 
@@ -102,117 +107,112 @@ class _ReviewStoryboardCardState extends State<ReviewStoryboardCard> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final sectionColor = _getSectionColor(widget.segment.section);
+    final c = context.colors;
+    final t = context.text;
+    final sectionColor = _getSectionColor(widget.segment.section, c);
 
     final words = widget.segment.voiceoverText.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
     final wpm = 140.0 * widget.ttsSpeed;
     final estSec = wpm > 0 ? (words / wpm) * 60.0 : 0.0;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpace.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceLight,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
-              border: Border(bottom: BorderSide(color: c.border)),
+              color: c.surfaceRaised,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: Row(
               children: [
                 // Tag Phân đoạn
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
-                    color: sectionColor.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: sectionColor.withOpacity(0.3)),
+                    color: sectionColor.tint(),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: sectionColor.tint(0.28), width: 1),
                   ),
                   child: Text(
                     _getSectionLabel(widget.segment.section),
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: sectionColor),
+                    style: t.caption.copyWith(fontWeight: FontWeight.w600, color: sectionColor),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
+                if (widget.segment.episode != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                    decoration: BoxDecoration(
+                      color: c.accent.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                    ),
+                    child: Text(
+                      'Tập ${widget.segment.episode}',
+                      style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.xs),
+                ],
                 Text(
                   'Câu #${widget.segment.id.toString().padLeft(2, '0')}',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: t.bodyStrong,
                 ),
                 const Spacer(),
 
                 // Thống kê số chữ & thời lượng của câu
                 Text(
                   '$words chữ (~${estSec.toStringAsFixed(1)}s)',
-                  style: TextStyle(fontSize: 11, color: c.textSecondary),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpace.md),
 
                 // 1. Nút Nghe thử TTS
-                Tooltip(
-                  message: widget.isPlayingTts ? 'Dừng phát âm thanh' : 'Nghe thử giọng đọc câu này',
-                  child: InkWell(
-                    onTap: widget.onPreviewTts,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        widget.isPlayingTts ? Icons.stop_circle : Icons.volume_up_outlined,
-                        size: 16,
-                        color: widget.isPlayingTts ? Colors.amberAccent : AppColors.primary,
-                      ),
-                    ),
-                  ),
+                AppIconButton(
+                  icon: widget.isPlayingTts ? Icons.stop_circle_outlined : Icons.volume_up_outlined,
+                  size: 16,
+                  color: widget.isPlayingTts ? c.warning : c.accentText,
+                  tooltip: widget.isPlayingTts ? 'Dừng phát âm thanh' : 'Nghe thử giọng đọc câu này',
+                  onPressed: widget.onPreviewTts,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
 
                 // 2. Nút Tách phân cảnh
-                Tooltip(
-                  message: 'Tách phân cảnh (Split câu thoại)',
-                  child: InkWell(
-                    onTap: widget.onSplitSegment,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(Icons.call_split, size: 16, color: c.textSecondary),
-                    ),
-                  ),
+                AppIconButton(
+                  icon: Icons.call_split_rounded,
+                  size: 16,
+                  color: c.textSecondary,
+                  tooltip: 'Tách phân cảnh (Split câu thoại)',
+                  onPressed: widget.onSplitSegment,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
 
                 // 3. Nút Gộp với phân cảnh kế tiếp
-                Tooltip(
-                  message: 'Gộp với phân cảnh tiếp theo',
-                  child: InkWell(
-                    onTap: widget.onMergeWithNext,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(Icons.merge_type, size: 16, color: c.textSecondary),
-                    ),
-                  ),
+                AppIconButton(
+                  icon: Icons.merge_type_rounded,
+                  size: 16,
+                  color: c.textSecondary,
+                  tooltip: 'Gộp với phân cảnh tiếp theo',
+                  onPressed: widget.onMergeWithNext,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
 
                 // 4. Xóa câu thoại
-                Tooltip(
-                  message: 'Xóa phân cảnh này',
-                  child: InkWell(
-                    onTap: widget.onDeleteSegment,
-                    borderRadius: BorderRadius.circular(4),
-                    child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
-                    ),
-                  ),
+                AppIconButton(
+                  icon: Icons.delete_outline,
+                  size: 16,
+                  color: c.danger,
+                  tooltip: 'Xóa phân cảnh này',
+                  onPressed: widget.onDeleteSegment,
                 ),
               ],
             ),
@@ -220,38 +220,19 @@ class _ReviewStoryboardCardState extends State<ReviewStoryboardCard> {
 
           // Soạn thảo câu thoại (Preserves cursor)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
+            child: AppTextField(
               controller: _textController,
               maxLines: null,
-              style: const TextStyle(fontSize: 13, height: 1.4, color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Nhập câu thoại voiceover cho phân cảnh này...',
-                hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
-                filled: true,
-                fillColor: c.surfaceLight.withOpacity(0.5),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: BorderSide(color: c.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: BorderSide(color: c.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: AppColors.primary),
-                ),
-              ),
+              style: t.subtitle.copyWith(fontWeight: FontWeight.w400, height: 1.4),
+              hint: 'Nhập câu thoại voiceover cho phân cảnh này...',
               onChanged: widget.onTextChanged,
             ),
           ),
 
           // Dải thumbnail cảnh minh họa (scenes_to_use)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -259,7 +240,7 @@ class _ReviewStoryboardCardState extends State<ReviewStoryboardCard> {
                   children: [
                     Text(
                       'Cảnh ghép minh họa (${widget.segment.scenesToUse.length}):',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: c.textSecondary),
+                      style: t.label.copyWith(color: c.textSecondary),
                     ),
                     const Spacer(),
                     // Nút Thêm Cảnh
@@ -271,40 +252,45 @@ class _ReviewStoryboardCardState extends State<ReviewStoryboardCard> {
                             availableScenes: widget.availableScenes,
                             videoName: widget.videoName,
                             projectName: widget.projectName,
+                            workspacePath: _resolvedWorkspacePath,
                             onSceneSelected: widget.onAddScene,
                           ),
                         );
                       },
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.add_photo_alternate_outlined, size: 14, color: AppColors.primary),
-                          SizedBox(width: 4),
-                          Text(
-                            '+ Thêm cảnh',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
-                          ),
-                        ],
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add_photo_alternate_outlined, size: 14, color: c.accentText),
+                            const SizedBox(width: AppSpace.xs),
+                            Text(
+                              '+ Thêm cảnh',
+                              style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
 
                 // Danh sách ngang các thumbnail cảnh
                 if (widget.segment.scenesToUse.isEmpty)
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
                     decoration: BoxDecoration(
-                      color: c.surfaceLight.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: c.border),
+                      color: c.inset,
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: c.border, width: 1),
                     ),
                     child: Center(
                       child: Text(
                         'Chưa gán cảnh minh họa. Bấm "+ Thêm cảnh" để chọn từ kho ảnh.',
-                        style: TextStyle(fontSize: 11, color: c.textMuted),
+                        style: t.label.copyWith(color: c.textMuted),
                       ),
                     ),
                   )
@@ -314,17 +300,17 @@ class _ReviewStoryboardCardState extends State<ReviewStoryboardCard> {
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: widget.segment.scenesToUse.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      separatorBuilder: (_, __) => const SizedBox(width: AppSpace.sm),
                       itemBuilder: (context, idx) {
                         final sc = widget.segment.scenesToUse[idx];
-                        final imgFile = File(p.join(_keyframesDirPath, sc.imagePath));
+                        final imgFile = sc.resolveKeyframeFile(_resolvedWorkspacePath);
 
                         return Container(
                           width: 105,
                           decoration: BoxDecoration(
-                            color: c.surfaceLight,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: c.border),
+                            color: c.surfaceRaised,
+                            borderRadius: BorderRadius.circular(AppRadius.control),
+                            border: Border.all(color: c.border, width: 1),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: Stack(
@@ -333,23 +319,30 @@ class _ReviewStoryboardCardState extends State<ReviewStoryboardCard> {
                               if (imgFile.existsSync())
                                 Image.file(imgFile, fit: BoxFit.cover)
                               else
-                                const Center(
-                                  child: Icon(Icons.movie_outlined, size: 20, color: Colors.white24),
+                                Container(
+                                  color: c.canvasBg,
+                                  child: Center(
+                                    child: Icon(Icons.movie_outlined, size: 20, color: c.textMuted),
+                                  ),
                                 ),
 
                               // Label Scene & Delete button
                               Positioned(
-                                top: 2,
-                                right: 2,
+                                top: AppSpace.xxs,
+                                right: AppSpace.xxs,
                                 child: InkWell(
                                   onTap: () => widget.onRemoveScene(sc.sceneId),
                                   child: Container(
-                                    padding: const EdgeInsets.all(2),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.black54,
+                                    padding: const EdgeInsets.all(AppSpace.xxs),
+                                    decoration: BoxDecoration(
+                                      color: c.canvasBg.withOpacity(0.75),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(Icons.close, size: 12, color: Colors.white),
+                                    child: const Icon(
+                                      Icons.close_rounded,
+                                      size: 12,
+                                      color: Colors.white, // ui-exempt: icon over dark video keyframe
+                                    ),
                                   ),
                                 ),
                               ),
@@ -359,11 +352,13 @@ class _ReviewStoryboardCardState extends State<ReviewStoryboardCard> {
                                 right: 0,
                                 bottom: 0,
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                  color: Colors.black87,
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                                  color: c.canvasBg.withOpacity(0.8),
                                   child: Text(
                                     '#${sc.sceneId} (${sc.startSec.toStringAsFixed(0)}s)',
-                                    style: const TextStyle(fontSize: 9, color: Colors.white),
+                                    style: t.caption.copyWith(
+                                      color: Colors.white, // ui-exempt: text over dark video keyframe
+                                    ),
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),

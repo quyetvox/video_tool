@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/studio_state_notifier.dart';
 import '../../../../models/studio_state.dart';
 import '../../../../utils/color_parser_utils.dart';
@@ -52,7 +52,8 @@ class StudioClipInspectorCard extends StatelessWidget {
   }
 
   Widget _buildAudioClipInspector(BuildContext context, AudioClip clip) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final track = state.audioTracks.cast<StudioAudioTrack?>().firstWhere(
           (t) => t?.id == clip.trackId,
           orElse: () => null,
@@ -78,43 +79,43 @@ class StudioClipInspectorCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF065F46),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: const Color(0xFF34D399).withOpacity(0.5)),
+                  color: c.trackAudio.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.trackAudio.tint(0.28)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.music_note_outlined, size: 11, color: Color(0xFF34D399)),
-                    const SizedBox(width: 4),
+                    Icon(Icons.music_note_outlined, size: 11, color: c.trackAudio),
+                    const SizedBox(width: AppSpace.xs),
                     Text(
                       trackName,
-                      style: const TextStyle(color: Color(0xFF34D399), fontSize: 10.5, fontWeight: FontWeight.w600),
+                      style: t.label.copyWith(color: c.trackAudio, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(
                   '⏱️ ${TimeFormatUtils.formatDuration(clip.start)} – ${TimeFormatUtils.formatDuration(clip.end)} (${dur.toStringAsFixed(1)}s)',
-                  style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'monospace'),
+                  style: t.mono(size: 11, color: c.textSecondary),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
 
           // 2. Volume Slider & Mute Toggle
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: c.border, width: 0.6),
+              color: c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.border, width: 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,17 +128,15 @@ class StudioClipInspectorCard extends StatelessWidget {
                         AppIconButton(
                           icon: clip.muted ? Icons.volume_off : Icons.volume_up,
                           size: 16,
-                          color: clip.muted ? c.statusFailed : const Color(0xFF34D399),
+                          color: clip.muted ? c.danger : c.trackAudio,
                           tooltip: clip.muted ? 'Bật âm thanh clip' : 'Tắt tiếng clip',
                           onPressed: () => notifier.toggleAudioClipMute(clip.id),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.xs),
                         Text(
                           clip.muted ? 'ĐÃ TẮT TIẾNG' : 'Âm lượng clip: ${clip.volume}%',
-                          style: TextStyle(
-                            color: clip.muted ? c.statusFailed : c.textPrimary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                          style: t.bodyStrong.copyWith(
+                            color: clip.muted ? c.danger : c.text,
                           ),
                         ),
                       ],
@@ -145,20 +144,20 @@ class StudioClipInspectorCard extends StatelessWidget {
                     if (clip.volume != 100)
                       AppButton(
                         label: '100%',
-                        height: 24,
+                        height: AppSize.compact,
                         fontSize: 10,
                         variant: AppButtonVariant.secondary,
                         onPressed: () => notifier.setAudioClipVolume(clip.id, 100),
                       ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.xs),
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: const Color(0xFF34D399),
-                    inactiveTrackColor: c.surfaceLight,
-                    thumbColor: const Color(0xFF34D399),
-                    overlayColor: const Color(0xFF34D399).withOpacity(0.16),
+                    activeTrackColor: c.trackAudio,
+                    inactiveTrackColor: c.surfaceRaised,
+                    thumbColor: c.trackAudio,
+                    overlayColor: c.trackAudio.tint(0.16),
                     trackHeight: 3.5,
                     thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                   ),
@@ -173,9 +172,9 @@ class StudioClipInspectorCard extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('0%', style: TextStyle(color: c.textMuted, fontSize: 9.5)),
-                    Text('100% (Gốc)', style: TextStyle(color: c.textMuted, fontSize: 9.5)),
-                    Text('200% (Gấp đôi)', style: TextStyle(color: c.textMuted, fontSize: 9.5)),
+                    Text('0%', style: t.caption.copyWith(color: c.textMuted)),
+                    Text('100% (Gốc)', style: t.caption.copyWith(color: c.textMuted)),
+                    Text('200% (Gấp đôi)', style: t.caption.copyWith(color: c.textMuted)),
                   ],
                 ),
               ],
@@ -203,7 +202,8 @@ class StudioClipInspectorCard extends StatelessWidget {
   }
 
   Widget _buildOverlayClipInspector(BuildContext context, OverlayClip clip) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final track = state.overlayTracks.cast<OverlayTrack?>().firstWhere(
           (t) => t?.id == clip.trackId,
           orElse: () => null,
@@ -229,43 +229,43 @@ class StudioClipInspectorCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0369A1),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: const Color(0xFF38BDF8).withOpacity(0.5)),
+                  color: c.info.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.info.tint(0.28)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.image_outlined, size: 11, color: Color(0xFF38BDF8)),
-                    const SizedBox(width: 4),
+                    Icon(Icons.image_outlined, size: 11, color: c.info),
+                    const SizedBox(width: AppSpace.xs),
                     Text(
                       trackName,
-                      style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 10.5, fontWeight: FontWeight.w600),
+                      style: t.label.copyWith(color: c.info, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(
                   '⏱️ ${TimeFormatUtils.formatDuration(clip.start)} – ${TimeFormatUtils.formatDuration(clip.end)} (${dur.toStringAsFixed(1)}s)',
-                  style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'monospace'),
+                  style: t.mono(size: 11, color: c.textSecondary),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.sm),
 
           // 2. Opacity Slider
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: c.border, width: 0.6),
+              color: c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.border, width: 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,12 +275,12 @@ class StudioClipInspectorCard extends StatelessWidget {
                   children: [
                     Text(
                       'Độ mờ (Opacity): ${(clip.opacity * 100).round()}%',
-                      style: TextStyle(color: c.textPrimary, fontSize: 11, fontWeight: FontWeight.w600),
+                      style: t.label.copyWith(color: c.text, fontWeight: FontWeight.w600),
                     ),
                     if (clip.opacity != 1.0)
                       AppButton(
                         label: '100%',
-                        height: 24,
+                        height: AppSize.compact,
                         fontSize: 10,
                         variant: AppButtonVariant.secondary,
                         onPressed: () => notifier.updateOverlayClipGeometry(clip.id, opacity: 1.0),
@@ -289,9 +289,9 @@ class StudioClipInspectorCard extends StatelessWidget {
                 ),
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: const Color(0xFF38BDF8),
-                    inactiveTrackColor: c.surfaceLight,
-                    thumbColor: const Color(0xFF38BDF8),
+                    activeTrackColor: c.info,
+                    inactiveTrackColor: c.surfaceRaised,
+                    thumbColor: c.info,
                     trackHeight: 3.5,
                     thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
                   ),
@@ -305,24 +305,24 @@ class StudioClipInspectorCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.sm),
 
           // 3. Geometry (X, Y, W, H) - Realtime synchronized with Canvas
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: c.border, width: 0.6),
+              color: c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.border, width: 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Vị trí & Kích thước (Đồng bộ Canvas):',
-                  style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600),
+                  style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.xs),
                 Row(
                   children: [
                     Expanded(
@@ -332,11 +332,11 @@ class StudioClipInspectorCard extends StatelessWidget {
                         value: clip.x.clamp(0.0, 95.0),
                         min: 0.0,
                         max: 95.0,
-                        color: const Color(0xFF38BDF8),
+                        color: c.info,
                         onChanged: (v) => notifier.updateOverlayClipGeometry(clip.id, x: v),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: _buildMiniParamSlider(
                         context: context,
@@ -344,13 +344,13 @@ class StudioClipInspectorCard extends StatelessWidget {
                         value: clip.y.clamp(0.0, 95.0),
                         min: 0.0,
                         max: 95.0,
-                        color: const Color(0xFF38BDF8),
+                        color: c.info,
                         onChanged: (v) => notifier.updateOverlayClipGeometry(clip.id, y: v),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Row(
                   children: [
                     Expanded(
@@ -360,11 +360,11 @@ class StudioClipInspectorCard extends StatelessWidget {
                         value: clip.width.clamp(5.0, 100.0),
                         min: 5.0,
                         max: 100.0,
-                        color: const Color(0xFFFACC15),
+                        color: c.accentText,
                         onChanged: (v) => notifier.updateOverlayClipGeometry(clip.id, width: v),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: _buildMiniParamSlider(
                         context: context,
@@ -372,7 +372,7 @@ class StudioClipInspectorCard extends StatelessWidget {
                         value: clip.height.clamp(5.0, 100.0),
                         min: 5.0,
                         max: 100.0,
-                        color: const Color(0xFFFACC15),
+                        color: c.accentText,
                         onChanged: (v) => notifier.updateOverlayClipGeometry(clip.id, height: v),
                       ),
                     ),
@@ -413,7 +413,8 @@ class StudioClipInspectorCard extends StatelessWidget {
   }
 
   Widget _buildInpaintClipInspector(BuildContext context, OverlayClip clip) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final track = state.overlayTracks.cast<OverlayTrack?>().firstWhere(
           (t) => t?.id == clip.trackId,
           orElse: () => null,
@@ -439,43 +440,43 @@ class StudioClipInspectorCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF7F1D1D),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.5)),
+                  color: c.danger.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.danger.tint(0.28)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.blur_on, size: 11, color: Color(0xFFEF4444)),
-                    const SizedBox(width: 4),
+                    Icon(Icons.blur_on, size: 11, color: c.danger),
+                    const SizedBox(width: AppSpace.xs),
                     Text(
                       trackName,
-                      style: const TextStyle(color: Color(0xFFEF4444), fontSize: 10.5, fontWeight: FontWeight.w600),
+                      style: t.label.copyWith(color: c.danger, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(
                   '⏱️ ${TimeFormatUtils.formatDuration(clip.start)} – ${TimeFormatUtils.formatDuration(clip.end)} (${dur.toStringAsFixed(1)}s)',
-                  style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontFamily: 'monospace'),
+                  style: t.mono(size: 11, color: c.textSecondary),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.sm),
 
           // 2. Inpaint Engine Dropdown & Parameters
           Container(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: c.border, width: 0.6),
+              color: c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.border, width: 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -513,10 +514,10 @@ class StudioClipInspectorCard extends StatelessWidget {
                     label: 'Màu Nền Hộp:',
                     currentColor: clip.boxColor,
                     presets: const [
-                      ColorPreset(label: '⚫ Đen (black)', code: '#000000', previewColor: Colors.black),
-                      ColorPreset(label: '🌑 Đen Slate (#0f172a)', code: '#0f172a', previewColor: Color(0xFF0F172A)),
-                      ColorPreset(label: '🔘 Xám Đậm (#1e1e1e)', code: '#1e1e1e', previewColor: Color(0xFF1E1E1E)),
-                      ColorPreset(label: '⚪ Trắng (white)', code: '#ffffff', previewColor: Colors.white),
+                      ColorPreset(label: '⚫ Đen (black)', code: '#000000', previewColor: Colors.black), // ui-exempt: user-selected inpaint clip color preset
+                      ColorPreset(label: '🌑 Đen Slate (#0f172a)', code: '#0f172a', previewColor: Color(0xFF0F172A)), // ui-exempt: user-selected inpaint clip color preset
+                      ColorPreset(label: '🔘 Xám Đậm (#1e1e1e)', code: '#1e1e1e', previewColor: Color(0xFF1E1E1E)), // ui-exempt: user-selected inpaint clip color preset
+                      ColorPreset(label: '⚪ Trắng (white)', code: '#ffffff', previewColor: Colors.white), // ui-exempt: user-selected inpaint clip color preset
                     ],
                     onChanged: (hex) => notifier.updateOverlayClipProperties(clip.id, boxColor: hex),
                   ),
@@ -534,9 +535,9 @@ class StudioClipInspectorCard extends StatelessWidget {
                     label: 'Màu Viền Hộp:',
                     currentColor: clip.borderColor,
                     presets: const [
-                      ColorPreset(label: '🔴 Đỏ (#EF4444)', code: '#EF4444', previewColor: Color(0xFFEF4444)),
-                      ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white),
-                      ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)),
+                      ColorPreset(label: '🔴 Đỏ (#EF4444)', code: '#EF4444', previewColor: Color(0xFFEF4444)), // ui-exempt: user-selected inpaint clip border preset
+                      ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white), // ui-exempt: user-selected inpaint clip border preset
+                      ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)), // ui-exempt: user-selected inpaint clip border preset
                       ColorPreset(label: '🚫 Không Viền (none)', code: '#00000000', previewColor: Colors.transparent),
                     ],
                     onChanged: (hex) => notifier.updateOverlayClipProperties(clip.id, borderColor: hex),
@@ -585,7 +586,7 @@ class StudioClipInspectorCard extends StatelessWidget {
               children: [
                 Text(
                   'Vị trí & Kích thước (Đồng bộ Canvas):',
-                  style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600),
+                  style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -597,11 +598,11 @@ class StudioClipInspectorCard extends StatelessWidget {
                         value: clip.x.clamp(0.0, 95.0),
                         min: 0.0,
                         max: 95.0,
-                        color: const Color(0xFFEF4444),
+                        color: c.danger,
                         onChanged: (v) => notifier.updateOverlayClipGeometry(clip.id, x: v),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: _buildMiniParamSlider(
                         context: context,
@@ -609,13 +610,13 @@ class StudioClipInspectorCard extends StatelessWidget {
                         value: clip.y.clamp(0.0, 95.0),
                         min: 0.0,
                         max: 95.0,
-                        color: const Color(0xFFEF4444),
+                        color: c.danger,
                         onChanged: (v) => notifier.updateOverlayClipGeometry(clip.id, y: v),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Row(
                   children: [
                     Expanded(
@@ -625,11 +626,11 @@ class StudioClipInspectorCard extends StatelessWidget {
                         value: clip.width.clamp(5.0, 100.0),
                         min: 5.0,
                         max: 100.0,
-                        color: const Color(0xFFEF4444),
+                        color: c.danger,
                         onChanged: (v) => notifier.updateOverlayClipGeometry(clip.id, width: v),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: _buildMiniParamSlider(
                         context: context,
@@ -637,7 +638,7 @@ class StudioClipInspectorCard extends StatelessWidget {
                         value: clip.height.clamp(5.0, 100.0),
                         min: 5.0,
                         max: 100.0,
-                        color: const Color(0xFFEF4444),
+                        color: c.danger,
                         onChanged: (v) => notifier.updateOverlayClipGeometry(clip.id, height: v),
                       ),
                     ),
@@ -686,15 +687,16 @@ class StudioClipInspectorCard extends StatelessWidget {
     required Color color,
     required ValueChanged<double> onChanged,
   }) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: c.textMuted, fontSize: 9.5)),
+        Text(label, style: t.caption.copyWith(color: c.textMuted)),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: color,
-            inactiveTrackColor: c.surfaceLight,
+            inactiveTrackColor: c.surfaceRaised,
             thumbColor: color,
             trackHeight: 2.5,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),

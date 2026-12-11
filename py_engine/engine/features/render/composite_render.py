@@ -27,6 +27,9 @@ import subprocess
 from pathlib import Path
 
 from engine.media_tools.concat_utils import parse_fps, parse_resolution, parse_ratio
+from engine.shared.ffmpeg_utils import FFmpegUtils
+import engine.shared.process_guardian as process_guardian
+from engine.shared.process_guardian import JobCancelledError
 
 
 def resolve_ffmpeg():
@@ -772,30 +775,18 @@ def render_composite(config_json_path):
         video_codec = video_stream.get("codec_name", "").lower()
         can_stream_copy = not has_visual_layers and (video_codec in ["h264", "hevc", "h265", "mpeg4"])
 
-        video_bitrate = str(config.get("videoBitrate", "auto") or "auto").strip()
-        if video_bitrate.lower() in ("auto", "none", "", "default"):
-            total_size = os.path.getsize(video_path) if os.path.exists(video_path) else 0
-            if video_duration_sec > 0 and total_size > 0:
-                avg_bps = (total_size * 8) / video_duration_sec
-                v_bps = max(400_000, avg_bps - 192_000)
-                target_bps = int(v_bps * 1.10)
-                video_bitrate = f"{max(500, min(6000, target_bps // 1000))}k"
-            else:
-                video_bitrate = "2.5M"
-        elif video_bitrate.replace(".", "").isdigit():
-            val = float(video_bitrate)
-            video_bitrate = f"{video_bitrate}M" if val < 50 else f"{int(val)}k"
+        raw_bitrate = str(config.get("videoBitrate", "auto") or "auto").strip()
+        raw_codec = str(config.get("videoCodec", "auto") or "auto").strip()
+        target_codec = FFmpegUtils.resolve_video_codec(Path(video_path), raw_codec)
+        video_bitrate = FFmpegUtils.resolve_smart_video_bitrate(Path(video_path), raw_bitrate, codec=target_codec)
 
-        use_videotoolbox = sys.platform == "darwin"
+        hw_encoder = FFmpegUtils.get_hardware_video_encoder(target_codec)
         if can_stream_copy:
             v_codec_args = ["-c:v", "copy"]
             pix_fmt_args = []
             print(f"⚡ Kích hoạt Smart Stream Copy (-c:v copy, codec={video_codec}) do không có layer hình ảnh và giữ nguyên tốc độ...")
-        elif use_videotoolbox:
-            v_codec_args = ["-c:v", "h264_videotoolbox", "-b:v", video_bitrate]
-            pix_fmt_args = ["-pix_fmt", "yuv420p"]
         else:
-            v_codec_args = ["-c:v", "libx264", "-b:v", video_bitrate, "-preset", "fast"]
+            v_codec_args = FFmpegUtils.get_video_encode_args(hw_encoder, bitrate=video_bitrate, preset="fast", pix_fmt=None)
             pix_fmt_args = ["-pix_fmt", "yuv420p"]
 
         v_map_arg = f"[{current_v_stream}]" if current_v_stream != "0:v" else "0:v"
@@ -809,7 +800,7 @@ def render_composite(config_json_path):
             "-map", f"[{final_a_stream}]",
             *v_codec_args,
             "-c:a", "aac",
-            "-b:a", "192k",
+            "-b:a", FFmpegUtils.DEFAULT_AUDIO_BITRATE,
             *pix_fmt_args,
             "-movflags", "+faststart",
             "-shortest",
@@ -820,14 +811,24 @@ def render_composite(config_json_path):
 
         def _run_with_progress(cmd):
             """Chạy FFmpeg, stream PROGRESS:N ra stdout, log FFmpeg ra stderr."""
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-                bufsize=1,
-                universal_newlines=True,
-            )
+            get_token_fn = getattr(process_guardian, "get_active_cancel_token", None)
+            token = get_token_fn() if callable(get_token_fn) else None
+            if token is not None and hasattr(token, "raise_if_cancelled"):
+                token.raise_if_cancelled()
+
+            popen_kwargs = {
+                "stdout": subprocess.PIPE,
+                "stderr": subprocess.PIPE,
+                "text": True,
+                "bufsize": 1,
+                "universal_newlines": True,
+            }
+            if sys.platform == "win32" or os.name == "nt":
+                popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+            else:
+                popen_kwargs["start_new_session"] = True
+
+            proc = subprocess.Popen(cmd, **popen_kwargs)
 
             def _relay_stderr():
                 for ln in proc.stderr:
@@ -836,36 +837,70 @@ def render_composite(config_json_path):
             t = threading.Thread(target=_relay_stderr, daemon=True)
             t.start()
 
+            cancelled = False
             last_pct = -1
-            for ln in proc.stdout:
-                ln = ln.strip()
-                if ln.startswith("out_time_ms="):
-                    try:
-                        out_us = int(ln.split("=", 1)[1])
-                        pct = min(99, int(out_us / total_duration_us * 100))
-                        if pct != last_pct:
-                            print(f"PROGRESS:{pct}", flush=True)
-                            last_pct = pct
-                    except (ValueError, ZeroDivisionError):
-                        pass
-
-            proc.wait()
-            t.join(timeout=3)
             try:
-                if proc.stdout:
-                    proc.stdout.close()
-                if proc.stderr:
-                    proc.stderr.close()
-            except Exception:
-                pass
+                if token is not None and hasattr(token, "register_popen"):
+                    token.register_popen(proc)
+                elif hasattr(process_guardian, "register_active_popen"):
+                    process_guardian.register_active_popen(proc)
+
+                for ln in proc.stdout:
+                    if token is not None and token.is_cancelled():
+                        cancelled = True
+                        kill_fn = getattr(process_guardian, "_kill_popen_tree", None)
+                        if callable(kill_fn):
+                            kill_fn(proc)
+                        else:
+                            proc.terminate()
+                        break
+                    ln = ln.strip()
+                    if ln.startswith("out_time_ms="):
+                        try:
+                            out_us = int(ln.split("=", 1)[1])
+                            pct = min(99, int(out_us / total_duration_us * 100))
+                            if pct != last_pct:
+                                print(f"PROGRESS:{pct}", flush=True)
+                                last_pct = pct
+                        except (ValueError, ZeroDivisionError):
+                            pass
+
+                if not cancelled:
+                    proc.wait()
+                if token is not None and token.is_cancelled():
+                    cancelled = True
+            except JobCancelledError:
+                cancelled = True
+                raise
+            finally:
+                if token is not None and hasattr(token, "unregister_popen"):
+                    token.unregister_popen(proc)
+                elif hasattr(process_guardian, "unregister_active_popen"):
+                    process_guardian.unregister_active_popen(proc)
+                t.join(timeout=3)
+                try:
+                    if proc.stdout:
+                        proc.stdout.close()
+                    if proc.stderr:
+                        proc.stderr.close()
+                except Exception:
+                    pass
+                if cancelled:
+                    try:
+                        if os.path.exists(output_path):
+                            os.remove(output_path)
+                    except OSError:
+                        pass
+            if cancelled:
+                raise JobCancelledError("Cancelled by CancelToken")
             return proc.returncode
 
         print(f"🚀 Bắt đầu render bản phối đa lớp: {output_path}")
         returncode = _run_with_progress(ffmpeg_cmd)
 
-        # Nếu encoder chính lỗi (ví dụ videotoolbox), fallback sang libx264
-        if returncode != 0:
-            print("⚠️ Encoder chính không khả dụng, chuyển sang libx264...", file=sys.stderr)
+        # Nếu encoder chính lỗi (ví dụ videotoolbox/nvenc hoặc stream copy), fallback sang libx264
+        if returncode != 0 and (can_stream_copy or hw_encoder != "libx264"):
+            print(f"⚠️ Encoder chính ({'copy' if can_stream_copy else hw_encoder}) không khả dụng, chuyển sang libx264...", file=sys.stderr)
             fallback_cmd = [
                 ffmpeg_bin,
                 "-y",
@@ -886,9 +921,10 @@ def render_composite(config_json_path):
                 output_path,
             ]
             returncode = _run_with_progress(fallback_cmd)
-            if returncode != 0:
-                print(f"❌ Fallback thất bại", file=sys.stderr)
-                sys.exit(returncode)
+
+        if returncode != 0:
+            print("❌ Render composite thất bại", file=sys.stderr)
+            sys.exit(returncode)
 
         print("PROGRESS:100", flush=True)
         print(f"✅ Render bản phối thành công: {output_path}")
@@ -904,4 +940,8 @@ if __name__ == "__main__":
         sys.exit(1)
 
     config_file = sys.argv[1]
-    render_composite(config_file)
+    try:
+        render_composite(config_file)
+    except JobCancelledError as exc:
+        print(f"⚠️ {exc}", file=sys.stderr)
+        sys.exit(1)

@@ -1,7 +1,33 @@
+import os as _os
+import subprocess
 import wave
-import numpy as np
 from pathlib import Path
 from typing import Any, Dict, List
+
+try:
+    import engine.shared.process_guardian as _process_guardian
+except ImportError:
+    _process_guardian = None
+
+_ORIG_SUBPROCESS_RUN = subprocess.run
+
+
+def _get_rust_core():
+    if _os.environ.get("SUBVIDEO_DISABLE_RUST") == "1":
+        return None
+    try:
+        import sub_video_rust as _mod
+        return _mod
+    except ImportError:
+        return None
+
+
+def _run_ffmpeg_cmd(cmd: List[str]) -> subprocess.CompletedProcess:
+    if subprocess.run is _ORIG_SUBPROCESS_RUN and _process_guardian is not None:
+        run_cancellable = getattr(_process_guardian, "run_cancellable", None)
+        if callable(run_cancellable):
+            return run_cancellable(cmd, capture_output=True)
+    return subprocess.run(cmd, capture_output=True)
 
 
 class AudioVAD:
@@ -17,7 +43,17 @@ class AudioVAD:
         if not segments or not audio_path.exists():
             return segments
 
+        if audio_path.suffix.lower() == ".wav":
+            rust_core = _get_rust_core()
+            if rust_core is not None and hasattr(rust_core, "refine_timestamps"):
+                try:
+                    return rust_core.refine_timestamps(str(audio_path), segments)
+                except Exception:
+                    pass
+
         try:
+            import numpy as np
+
             with wave.open(str(audio_path), "rb") as wf:
                 sr = wf.getframerate()
                 n_channels = wf.getnchannels()
@@ -122,8 +158,36 @@ class AudioVAD:
         if not audio_path.exists():
             return 0.0, window_sec, -100.0
 
+        tmp_wav = None
+        wav_target = audio_path
         try:
-            with wave.open(str(audio_path), "rb") as wf:
+            if audio_path.suffix.lower() != ".wav":
+                import tempfile
+                tmp_f = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
+                tmp_wav = Path(tmp_f.name)
+                tmp_f.close()
+                cmd = ["ffmpeg", "-y", "-i", str(audio_path), "-t", "300", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le", str(tmp_wav)]
+                res = _run_ffmpeg_cmd(cmd)
+                if res.returncode == 0 and tmp_wav.exists() and tmp_wav.stat().st_size > 44:
+                    wav_target = tmp_wav
+                else:
+                    if tmp_wav and tmp_wav.exists():
+                        tmp_wav.unlink(missing_ok=True)
+                    return 0.0, window_sec, -30.0  # Mức năng lượng giọng nói an toàn
+
+            rust_core = _get_rust_core()
+            if rust_core is not None and hasattr(rust_core, "find_peak_voice_window"):
+                try:
+                    res_win = rust_core.find_peak_voice_window(
+                        str(wav_target), float(window_sec), float(hop_sec)
+                    )
+                    return (float(res_win[0]), float(res_win[1]), float(res_win[2]))
+                except Exception:
+                    pass
+
+            import numpy as np
+
+            with wave.open(str(wav_target), "rb") as wf:
                 sr = wf.getframerate()
                 n_channels = wf.getnchannels()
                 n_frames = wf.getnframes()
@@ -161,6 +225,13 @@ class AudioVAD:
 
             return round(best_start, 2), round(best_start + window_sec, 2), round(float(best_rms), 1)
         except Exception as e:
+            if _process_guardian is not None:
+                job_cancelled_cls = getattr(_process_guardian, "JobCancelledError", None)
+                if job_cancelled_cls is not None and isinstance(e, job_cancelled_cls):
+                    raise
             print(f"[VAD] Error finding peak voice window: {e}")
             return 0.0, window_sec, -100.0
+        finally:
+            if tmp_wav and tmp_wav.exists():
+                tmp_wav.unlink(missing_ok=True)
 

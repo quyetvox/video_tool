@@ -150,12 +150,38 @@ def split_long_segments_by_speed(
                         chunk_start = round(sc_start + c_idx * dur, 2)
                         chunk_end = round(chunk_start + dur, 2)
                         sub_item["scenes_to_use"] = [{
+                            **sc,
                             "scene_id": sc.get("scene_id", 1),
                             "start_sec": chunk_start,
                             "end_sec": chunk_end
                         }]
                     else:
                         sub_item["scenes_to_use"] = [orig_scenes[c_idx % len(orig_scenes)]]
+
+            # Nội suy source_time_range / time_range và phân bổ anchored_scene_ids theo tiến trình c_idx / num_chunks
+            tr = item.get("source_time_range") or item.get("time_range")
+            if isinstance(tr, (list, tuple)) and len(tr) == 2:
+                try:
+                    t0, t1 = float(tr[0]), float(tr[1])
+                    if t1 > t0:
+                        span = (t1 - t0) / float(num_chunks)
+                        sub_t0 = round(t0 + c_idx * span, 2)
+                        sub_t1 = round(t0 + (c_idx + 1) * span, 2)
+                        sub_item["source_time_range"] = [sub_t0, sub_t1]
+                except (ValueError, TypeError):
+                    pass
+
+            orig_anchors = item.get("anchored_scene_ids")
+            if isinstance(orig_anchors, (list, tuple)) and len(orig_anchors) > 0:
+                if len(orig_anchors) >= num_chunks:
+                    a_start = c_idx * len(orig_anchors) // num_chunks
+                    a_end = max(a_start + 1, (c_idx + 1) * len(orig_anchors) // num_chunks)
+                    sub_item["anchored_scene_ids"] = list(orig_anchors[a_start:a_end])
+                elif c_idx < len(orig_anchors):
+                    sub_item["anchored_scene_ids"] = [orig_anchors[c_idx]]
+                else:
+                    sub_item["anchored_scene_ids"] = []
+
             result.append(sub_item)
 
     # Đánh lại ID tuần tự 1, 2, 3...

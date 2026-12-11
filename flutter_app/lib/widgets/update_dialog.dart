@@ -1,9 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
 import '../core/app_constants.dart';
 import '../core/app_update_service.dart';
 import '../core/engine_update_service.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
+import 'app_kit.dart';
 
 class UpdateDialog extends StatefulWidget {
   const UpdateDialog({super.key});
@@ -164,19 +166,20 @@ class _UpdateDialogState extends State<UpdateDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Dialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         side: BorderSide(color: c.border, width: 1),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xl, vertical: AppSpace.lg),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 620),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpace.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -188,58 +191,63 @@ class _UpdateDialogState extends State<UpdateDialog> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF3B82F6).withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      color: c.info.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                     ),
-                    child: const Icon(Icons.system_update_alt, color: Color(0xFF60A5FA), size: 20),
+                    child: Icon(Icons.system_update_alt_outlined, color: c.info, size: 20),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Trung Tâm Cập Nhật Sub-Video AI',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
+                          style: t.heading.copyWith(color: c.text),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpace.xxs),
                         Text(
                           'Quản lý phiên bản Lõi Video Engine và Ứng dụng Desktop',
-                          style: TextStyle(fontSize: 12, color: c.textSecondary),
+                          style: t.body.copyWith(color: c.textSecondary),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: _isChecking
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.blueAccent),
-                          )
-                        : const Icon(Icons.refresh, size: 18),
-                    tooltip: 'Kiểm tra lại',
-                    onPressed: _isChecking ? null : _checkAllUpdates,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 18),
+                  if (_isChecking)
+                    SizedBox(
+                      width: AppSize.compact,
+                      height: AppSize.compact,
+                      child: Center(
+                        child: SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: c.info),
+                        ),
+                      ),
+                    )
+                  else
+                    AppIconButton(
+                      icon: Icons.refresh_rounded,
+                      tooltip: 'Kiểm tra lại',
+                      onPressed: _checkAllUpdates,
+                    ),
+                  const SizedBox(width: AppSpace.xs),
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    tooltip: 'Đóng',
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              const Divider(height: 1),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
+              const AppDivider(),
+              const SizedBox(height: AppSpace.lg),
 
               // ── CARD 1: CORE ENGINE UPDATE ───────────────────────────────
               _buildSectionCard(
                 context,
-                icon: Icons.memory,
-                iconColor: const Color(0xFF10B981),
+                icon: Icons.memory_outlined,
+                iconColor: c.success,
                 title: '1. Lõi Xử Lý Video (Core Engine)',
                 currentLabel: 'Bản vá hiện tại:',
                 currentValue: _coreInfo?.version ?? 'Đang tải...',
@@ -250,17 +258,16 @@ class _UpdateDialogState extends State<UpdateDialog> {
                 isProcessing: _isApplyingCore,
                 progress: _coreProgress,
                 actionButtonText: 'Nạp Bản Vá Core Ngay',
-                actionButtonColor: const Color(0xFF059669),
                 onAction: _applyCorePatch,
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.md),
 
               // ── CARD 2: APP GUI DESKTOP UPDATE ──────────────────────────
               _buildSectionCard(
                 context,
-                icon: Icons.desktop_windows,
-                iconColor: const Color(0xFF3B82F6),
+                icon: Icons.desktop_windows_outlined,
+                iconColor: c.info,
                 title: '2. Ứng Dụng Desktop',
                 currentLabel: 'Phiên bản hiện tại:',
                 currentValue: AppConstants.appVersion,
@@ -273,16 +280,16 @@ class _UpdateDialogState extends State<UpdateDialog> {
                 actionButtonText: Platform.isWindows
                     ? 'Tải & Cài Đặt Tự Động (.exe)'
                     : 'Tải Bản Cập Nhật (.dmg)',
-                actionButtonColor: const Color(0xFF2563EB),
                 onAction: _downloadAndInstallApp,
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpace.lg),
               Align(
                 alignment: Alignment.centerRight,
-                child: TextButton(
+                child: AppButton.ghost(
+                  label: 'Đóng',
+                  height: AppSize.form,
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Đóng', style: TextStyle(color: Colors.white70)),
                 ),
               ),
             ],
@@ -306,18 +313,18 @@ class _UpdateDialogState extends State<UpdateDialog> {
     required bool isProcessing,
     required double progress,
     required String actionButtonText,
-    required Color actionButtonColor,
     required VoidCallback onAction,
   }) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
-        color: c.surfaceLight,
-        borderRadius: BorderRadius.circular(8),
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(
-          color: hasUpdate ? iconColor.withOpacity(0.5) : c.border,
+          color: hasUpdate ? iconColor.tint(.4) : c.border,
           width: 1,
         ),
       ),
@@ -327,71 +334,64 @@ class _UpdateDialogState extends State<UpdateDialog> {
           Row(
             children: [
               Icon(icon, size: 16, color: iconColor),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Text(
                 title,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
+                style: t.subtitle.copyWith(color: c.text),
               ),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.sm,
+                  vertical: AppSpace.xxs,
+                ),
                 decoration: BoxDecoration(
-                  color: Colors.black26,
-                  borderRadius: BorderRadius.circular(4),
+                  color: c.inset,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.border, width: 1),
                 ),
                 child: Text(
                   '$currentLabel $currentValue',
-                  style: const TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w500),
+                  style: t.mono(size: 11, weight: FontWeight.w500, color: c.textSecondary),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
 
           Text(
             statusMessage,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: hasUpdate ? Colors.white : c.textSecondary,
-              fontWeight: hasUpdate ? FontWeight.w600 : FontWeight.normal,
+            style: t.body.copyWith(
+              color: hasUpdate ? c.text : c.textSecondary,
+              fontWeight: hasUpdate ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
 
           if (isProcessing) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             LinearProgressIndicator(
               value: progress > 0 ? progress : null,
-              backgroundColor: Colors.white12,
-              color: actionButtonColor,
-              minHeight: 4,
-              borderRadius: BorderRadius.circular(2),
+              backgroundColor: c.border,
+              color: iconColor,
+              minHeight: 2,
             ),
           ],
 
           if (hasUpdate && !isProcessing) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Row(
               children: [
                 if (updateSize != null) ...[
                   Text(
                     updateSize,
-                    style: TextStyle(fontSize: 11, color: c.textMuted),
+                    style: t.label.copyWith(color: c.textMuted),
                   ),
                   const Spacer(),
                 ],
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: actionButtonColor,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
-                  icon: const Icon(Icons.download, size: 14),
-                  label: Text(
-                    actionButtonText,
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-                  ),
+                AppButton.primary(
+                  icon: Icons.download_outlined,
+                  label: actionButtonText,
+                  height: AppSize.form,
                   onPressed: onAction,
                 ),
               ],

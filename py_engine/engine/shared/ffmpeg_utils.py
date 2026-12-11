@@ -6,12 +6,17 @@ except ModuleNotFoundError:
     _sys.path.insert(0, str(next(p.parent for p in _P(__file__).resolve().parents if p.name == "engine")))
     from engine.paths import ENGINE_DIR as _ENGINE_DIR
 import os
+import re
 import sys
 import json
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+import engine.shared.process_guardian as process_guardian
+
+_ORIG_SUBPROCESS_RUN = subprocess.run
 
 
 def ensure_system_path():
@@ -46,6 +51,52 @@ ensure_system_path()
 
 
 class FFmpegUtils:
+    _hw_encoder_cache: Dict[str, str] = {}
+
+    @staticmethod
+    def _run_ffmpeg(
+        cmd: List[str],
+        *,
+        check: bool = False,
+        capture_output: bool = True,
+        text: bool = False,
+        timeout: Optional[int] = None,
+        cleanup_paths: Optional[List[Path]] = None,
+    ) -> subprocess.CompletedProcess:
+        """Run an FFmpeg subprocess via process_guardian.run_cancellable when available."""
+        if subprocess.run is _ORIG_SUBPROCESS_RUN:
+            run_cancellable = getattr(process_guardian, "run_cancellable", None)
+            if callable(run_cancellable):
+                return run_cancellable(
+                    cmd,
+                    check=check,
+                    capture_output=capture_output,
+                    text=text,
+                    timeout=timeout,
+                    cleanup_paths=cleanup_paths,
+                )
+        return subprocess.run(
+            cmd,
+            check=check,
+            capture_output=capture_output,
+            text=text,
+            timeout=timeout,
+        )
+
+    @staticmethod
+    def _resolve_fonts_param() -> str:
+        """Resolve libass :fontsdir='...' parameter if bundled TTF fonts exist."""
+        root_dir = _ENGINE_DIR.parent
+        for fonts_dir in (
+            root_dir / "resources" / "fonts",
+            root_dir / "assets" / "fonts",
+            _ENGINE_DIR / "assets" / "fonts",
+        ):
+            if fonts_dir.exists() and any(fonts_dir.glob("*.ttf")):
+                fdir_str = str(fonts_dir).replace("\\", "/").replace(":", "\\:").replace("'", "'\\''")
+                return f":fontsdir='{fdir_str}'"
+        return ""
+
     @staticmethod
     def probe(input_file: Path) -> Dict[str, Any]:
         """Run ffprobe on an input video file and return JSON stream metadata."""
@@ -86,14 +137,14 @@ class FFmpegUtils:
         ] + dur_args + [
             "-an", "-sn", "-c:v", "copy", str(video_out)
         ]
-        res_v = subprocess.run(cmd_v, capture_output=True)
+        res_v = FFmpegUtils._run_ffmpeg(cmd_v, capture_output=True, cleanup_paths=[video_out])
         if res_v.returncode != 0 or not video_out.exists() or video_out.stat().st_size == 0:
             cmd_v_fallback = [
                 "ffmpeg", "-y", "-i", str(input_file)
             ] + dur_args + [
                 "-an", "-sn", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast", str(video_out)
             ]
-            subprocess.run(cmd_v_fallback, capture_output=True, check=True)
+            FFmpegUtils._run_ffmpeg(cmd_v_fallback, capture_output=True, check=True, cleanup_paths=[video_out])
 
         # Extract Audio
         cmd_a = [
@@ -101,7 +152,7 @@ class FFmpegUtils:
         ] + dur_args + [
             "-vn", "-sn", "-c:a", "pcm_s16le", str(audio_out)
         ]
-        subprocess.run(cmd_a, capture_output=True, check=True)
+        FFmpegUtils._run_ffmpeg(cmd_a, capture_output=True, check=True, cleanup_paths=[audio_out])
 
         # Extract Subtitles if sub_out specified
         if sub_out:
@@ -110,17 +161,211 @@ class FFmpegUtils:
             ] + dur_args + [
                 "-map", "0:s:0", str(sub_out)
             ]
-            subprocess.run(cmd_s, capture_output=True, check=False)
+            FFmpegUtils._run_ffmpeg(cmd_s, capture_output=True, check=False)
+
+    DEFAULT_AUDIO_BITRATE = "128k"
+
+    @classmethod
+    def get_hardware_video_encoder(cls, codec: str = "h264") -> str:
+        """Detect best available H.264 or HEVC encoder based on platform (probed once per process)."""
+        norm_codec = "hevc" if (codec or "").lower().strip() in ("hevc", "h265") else "h264"
+        platform = sys.platform
+        cache_key = f"{platform}:{norm_codec}"
+        if platform == "darwin":
+            return "hevc_videotoolbox" if norm_codec == "hevc" else "h264_videotoolbox"
+        if cache_key in cls._hw_encoder_cache:
+            return cls._hw_encoder_cache[cache_key]
+
+        sw_fallback = "libx265" if norm_codec == "hevc" else "libx264"
+        nvenc_target = "hevc_nvenc" if norm_codec == "hevc" else "h264_nvenc"
+        detected = sw_fallback
+        if platform.startswith("win") or platform.startswith("linux"):
+            try:
+                res = subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-encoders"],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                if res.returncode == 0 and re.search(rf"\b{nvenc_target}\b", res.stdout or ""):
+                    if subprocess.run is _ORIG_SUBPROCESS_RUN:
+                        probe_nvenc = subprocess.run(
+                            [
+                                "ffmpeg", "-hide_banner", "-y",
+                                "-f", "lavfi", "-i", "color=c=black:s=64x64:d=0.1",
+                                "-frames:v", "1", "-c:v", nvenc_target, "-f", "null", "-",
+                            ],
+                            capture_output=True,
+                            text=True,
+                            timeout=10,
+                        )
+                        if probe_nvenc.returncode == 0:
+                            detected = nvenc_target
+                    else:
+                        detected = nvenc_target
+            except Exception:
+                detected = sw_fallback
+
+        cls._hw_encoder_cache[cache_key] = detected
+        return detected
+
+    @classmethod
+    def get_hardware_h264_encoder(cls) -> str:
+        """Detect best available H.264 encoder based on platform (probed once per process)."""
+        return cls.get_hardware_video_encoder("h264")
 
     @staticmethod
-    def get_hardware_h264_encoder() -> str:
-        """Detect best available hardware encoder based on platform."""
-        import sys
-        if sys.platform == "darwin":
-            return "h264_videotoolbox"
-        elif sys.platform.startswith("win") or sys.platform.startswith("linux"):
-            return "h264_nvenc"
-        return "libx264"
+    def probe_video_stream_info(video_path: Optional[Path]) -> Dict[str, Any]:
+        """Extract source video codec name and video bitrate (bps) safely."""
+        if not video_path or not Path(video_path).exists():
+            return {"codec_name": "", "video_bitrate_bps": 0}
+        try:
+            probe_info = FFmpegUtils.probe(Path(video_path))
+            codec_name = ""
+            video_bps = 0
+            audio_bps = 0
+            for s in probe_info.get("streams", []):
+                stype = s.get("codec_type")
+                if stype == "video" and not codec_name:
+                    codec_name = str(s.get("codec_name") or "").lower().strip()
+                    try:
+                        video_bps = int(s.get("bit_rate") or 0)
+                    except (TypeError, ValueError):
+                        video_bps = 0
+                elif stype == "audio" and audio_bps == 0:
+                    try:
+                        audio_bps = int(s.get("bit_rate") or 0)
+                    except (TypeError, ValueError):
+                        audio_bps = 0
+
+            if video_bps <= 0:
+                fmt = probe_info.get("format", {}) or {}
+                try:
+                    total_bps = int(fmt.get("bit_rate") or 0)
+                except (TypeError, ValueError):
+                    total_bps = 0
+                if total_bps <= 0:
+                    try:
+                        dur = float(fmt.get("duration") or 0.0)
+                        size_bytes = Path(video_path).stat().st_size
+                        if dur > 0 and size_bytes > 0:
+                            total_bps = int((size_bytes * 8) / dur)
+                    except Exception:
+                        total_bps = 0
+                if total_bps > 0:
+                    video_bps = max(100_000, total_bps - (audio_bps or 96_000))
+
+            return {"codec_name": codec_name, "video_bitrate_bps": video_bps}
+        except Exception:
+            return {"codec_name": "", "video_bitrate_bps": 0}
+
+    @staticmethod
+    def resolve_video_codec(video_path: Optional[Path], configured_codec: str = "auto") -> str:
+        """Resolve target video codec ('h264' or 'hevc'). 'auto' mirrors HEVC sources to preserve efficiency."""
+        raw = str(configured_codec or "auto").lower().strip()
+        if raw in ("hevc", "h265", "x265"):
+            return "hevc"
+        if raw in ("h264", "avc", "avc1", "x264"):
+            return "h264"
+        info = FFmpegUtils.probe_video_stream_info(video_path)
+        if info.get("codec_name") in ("hevc", "h265"):
+            return "hevc"
+        return "h264"
+
+    @staticmethod
+    def resolve_smart_video_bitrate(
+        video_path: Optional[Path],
+        configured_bitrate: str = "auto",
+        codec: str = "h264",
+    ) -> str:
+        """Resolve effective bitrate string ('crf' or '<N>k'/'<N>M') without inflating low-bitrate sources."""
+        raw = str(configured_bitrate or "auto").strip()
+        low = raw.lower()
+        if low == "crf":
+            return "crf"
+
+        norm_codec = "hevc" if (codec or "").lower().strip() in ("hevc", "h265") else "h264"
+        if low not in ("auto", "smart", "none", "", "default"):
+            if low.endswith("m"):
+                try:
+                    return f"{int(float(low[:-1]) * 1000)}k"
+                except ValueError:
+                    return raw
+            if low.endswith("k"):
+                return low
+            if raw.replace(".", "", 1).isdigit():
+                val = float(raw)
+                return f"{int(val * 1000)}k" if val < 50 else f"{int(val)}k"
+            return raw
+
+        info = FFmpegUtils.probe_video_stream_info(video_path)
+        src_bps = int(info.get("video_bitrate_bps") or 0)
+        if src_bps <= 0:
+            return "900k" if norm_codec == "hevc" else "1.5M"
+
+        # Low-bitrate sources (e.g. Douyin HEVC 140-350kbps) get modest headroom for crisp subtitles/inpaint
+        if src_bps < 500_000:
+            target_bps = max(350_000, min(int(src_bps * 2.2), 750_000))
+        else:
+            target_bps = max(500_000, min(int(src_bps * 1.15), 6_000_000))
+
+        if norm_codec == "hevc":
+            target_bps = max(280_000, int(target_bps * 0.65))
+
+        return f"{max(280, target_bps // 1000)}k"
+
+    @staticmethod
+    def get_video_encode_args(
+        encoder: str,
+        bitrate: str = "1.5M",
+        preset: str = "fast",
+        pix_fmt: Optional[str] = "yuv420p",
+        quality: Optional[int] = None,
+    ) -> List[str]:
+        """Build clean FFmpeg H.264/HEVC encoding arguments for VideoToolbox, NVENC, or libx264/libx265."""
+        is_hevc = "hevc" in encoder or "265" in encoder
+        b_low = str(bitrate or "").strip().lower()
+        use_quality = b_low in ("crf", "auto", "smart", "none", "", "default") or quality is not None
+
+        if encoder in ("h264_videotoolbox", "hevc_videotoolbox"):
+            if use_quality:
+                q_val = quality if quality is not None else (62 if is_hevc else 60)
+                args = ["-c:v", encoder, "-q:v", str(q_val)]
+            else:
+                args = ["-c:v", encoder, "-b:v", str(bitrate)]
+        elif encoder in ("h264_nvenc", "hevc_nvenc"):
+            if use_quality:
+                cq_val = quality if quality is not None else (26 if is_hevc else 24)
+                args = ["-c:v", encoder, "-preset", preset, "-rc", "vbr", "-cq", str(cq_val)]
+            else:
+                args = ["-c:v", encoder, "-preset", preset, "-b:v", str(bitrate)]
+        else:
+            if use_quality:
+                crf_val = quality if quality is not None else (26 if is_hevc else 23)
+                args = ["-c:v", encoder, "-preset", preset, "-crf", str(crf_val)]
+            else:
+                args = ["-c:v", encoder, "-preset", preset, "-b:v", str(bitrate)]
+
+        if is_hevc:
+            args.extend(["-tag:v", "hvc1"])
+        if pix_fmt:
+            args.extend(["-pix_fmt", pix_fmt])
+        return args
+
+    @staticmethod
+    def get_h264_encode_args(
+        encoder: str,
+        bitrate: str = "1.5M",
+        preset: str = "fast",
+        pix_fmt: Optional[str] = "yuv420p",
+    ) -> List[str]:
+        """Backward-compatible wrapper for get_video_encode_args."""
+        return FFmpegUtils.get_video_encode_args(
+            encoder=encoder,
+            bitrate=bitrate,
+            preset=preset,
+            pix_fmt=pix_fmt,
+        )
 
     @staticmethod
     def trim_video(
@@ -168,52 +413,30 @@ class FFmpegUtils:
                 if not accurate:
                     return
 
-        # Resolve bitrate smartly to avoid inflating small files
-        b_clean = str(bitrate or "auto").strip()
-        if b_clean.lower() in ("auto", "none", "", "default"):
-            total_size = input_file.stat().st_size if input_file.exists() else 0
-            total_dur = (expected_dur or 1.0)
-            try:
-                p_in = FFmpegUtils.probe(input_file)
-                dur_in = float(p_in.get("format", {}).get("duration", 0) or 0)
-                if dur_in > 0:
-                    total_dur = dur_in
-            except Exception:
-                pass
-            if total_dur > 0 and total_size > 0:
-                avg_bps = (total_size * 8) / total_dur
-                v_bps = max(400_000, avg_bps - 192_000)
-                target_bps = int(v_bps * 1.10)
-                eff_bitrate = f"{max(500, min(6000, target_bps // 1000))}k"
-            else:
-                eff_bitrate = "2.5M"
-        elif b_clean.replace(".", "").isdigit() and float(b_clean) < 50:
-            eff_bitrate = f"{b_clean}M"
-        else:
-            eff_bitrate = b_clean
+        # Resolve bitrate smartly to avoid inflating small files or passing 'auto' to -b:v
+        eff_bitrate = FFmpegUtils.resolve_smart_video_bitrate(input_file, bitrate, codec="h264")
 
         # Accurate Re-encode (HW Acceleration Tier 1 -> CPU libx264 Tier 2)
         hw_encoder = FFmpegUtils.get_hardware_h264_encoder()
-        cmd_hw = ["ffmpeg", "-y"]
-        if s_val is not None:
-            cmd_hw.extend(["-ss", f"{s_val:.3f}"])
-        cmd_hw.extend(["-i", str(input_file)])
-        if expected_dur is not None:
-            cmd_hw.extend(["-t", f"{expected_dur:.3f}"])
-        elif e_val is not None:
-            cmd_hw.extend(["-t", f"{e_val:.3f}"])
-        cmd_hw.extend([
-            "-c:v", hw_encoder, "-b:v", eff_bitrate, "-pix_fmt", "yuv420p"
-        ])
-        if fps is not None:
-            cmd_hw.extend(["-r", str(fps)])
-        cmd_hw.extend([
-            "-c:a", "aac", "-b:a", "192k",
-            str(output_file)
-        ])
-        res_hw = subprocess.run(cmd_hw, capture_output=True)
-        if res_hw.returncode == 0 and output_file.exists() and output_file.stat().st_size > 0:
-            return
+        if hw_encoder != "libx264":
+            cmd_hw = ["ffmpeg", "-y"]
+            if s_val is not None:
+                cmd_hw.extend(["-ss", f"{s_val:.3f}"])
+            cmd_hw.extend(["-i", str(input_file)])
+            if expected_dur is not None:
+                cmd_hw.extend(["-t", f"{expected_dur:.3f}"])
+            elif e_val is not None:
+                cmd_hw.extend(["-t", f"{e_val:.3f}"])
+            cmd_hw.extend(FFmpegUtils.get_h264_encode_args(hw_encoder, bitrate=eff_bitrate, pix_fmt="yuv420p"))
+            if fps is not None:
+                cmd_hw.extend(["-r", str(fps)])
+            cmd_hw.extend([
+                "-c:a", "aac", "-b:a", FFmpegUtils.DEFAULT_AUDIO_BITRATE,
+                str(output_file)
+            ])
+            res_hw = FFmpegUtils._run_ffmpeg(cmd_hw, capture_output=True, cleanup_paths=[output_file])
+            if res_hw.returncode == 0 and output_file.exists() and output_file.stat().st_size > 0:
+                return
 
         # Tier 2: CPU libx264 ultrafast (Universal fallback for all machines without GPU)
         cmd_sw = ["ffmpeg", "-y"]
@@ -224,58 +447,89 @@ class FFmpegUtils:
             cmd_sw.extend(["-t", f"{expected_dur:.3f}"])
         elif e_val is not None:
             cmd_sw.extend(["-t", f"{e_val:.3f}"])
-        cmd_sw.extend([
-            "-c:v", "libx264", "-preset", "ultrafast", "-b:v", eff_bitrate, "-pix_fmt", "yuv420p"
-        ])
+        cmd_sw.extend(FFmpegUtils.get_h264_encode_args("libx264", bitrate=eff_bitrate, preset="ultrafast", pix_fmt="yuv420p"))
         if fps is not None:
             cmd_sw.extend(["-r", str(fps)])
         cmd_sw.extend([
             "-c:a", "aac", "-b:a", "192k",
             str(output_file)
         ])
-        subprocess.run(cmd_sw, capture_output=True, check=True)
+        FFmpegUtils._run_ffmpeg(cmd_sw, capture_output=True, check=True, cleanup_paths=[output_file])
 
+
+    @staticmethod
+    def is_valid_video(video_path: Path) -> bool:
+        """Return True if video_path exists, is non-empty, and has a readable video stream (valid moov atom)."""
+        if not video_path or not video_path.exists() or not video_path.is_file():
+            return False
+        if video_path.stat().st_size <= 1024:
+            return False
+        try:
+            res = subprocess.run(
+                [
+                    "ffprobe", "-v", "error",
+                    "-select_streams", "v:0",
+                    "-show_entries", "stream=codec_type",
+                    "-of", "csv=p=0",
+                    str(video_path),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            return res.returncode == 0 and "video" in (res.stdout or "")
+        except Exception:
+            return False
 
     @staticmethod
     def burn_subtitles(video_in: Path, sub_in: Path, video_out: Path, bitrate: str = "1.5M") -> None:
         """Burn subtitles (SRT/ASS) into video stream using Hardware Acceleration if available."""
         if not sub_in.exists() or sub_in.stat().st_size == 0:
             cmd = ["ffmpeg", "-y", "-i", str(video_in), "-c", "copy", str(video_out)]
-            subprocess.run(cmd, capture_output=True, check=True)
+            res_copy = FFmpegUtils._run_ffmpeg(cmd, capture_output=True, text=True, cleanup_paths=[video_out])
+            if res_copy.returncode != 0 or not video_out.exists() or video_out.stat().st_size == 0:
+                err_tail = (res_copy.stderr or "").strip()[-500:]
+                raise RuntimeError(f"FFmpeg burn_subtitles (copy) failed (exit {res_copy.returncode}): {err_tail}")
             return
 
+        eff_bitrate = FFmpegUtils.resolve_smart_video_bitrate(video_in, bitrate, codec="h264")
         sub_path_str = str(sub_in).replace("\\", "/").replace(":", "\\:").replace("'", "'\\''")
-        
-        # Check if assets/fonts directory exists
-        fonts_dir = _ENGINE_DIR.parent / "assets" / "fonts"
-        fonts_param = ""
-        if fonts_dir.exists() and any(fonts_dir.glob("*.ttf")):
-            fdir_str = str(fonts_dir).replace("\\", "/").replace(":", "\\:").replace("'", "'\\''")
-            fonts_param = f":fontsdir='{fdir_str}'"
+        fonts_param = FFmpegUtils._resolve_fonts_param()
+        hw_encoder = FFmpegUtils.get_hardware_h264_encoder()
 
-        sub_filter_hw = f"subtitles=filename='{sub_path_str}'{fonts_param},format=nv12"
-        sub_filter_sw = f"subtitles=filename='{sub_path_str}'{fonts_param}"
-        
-        # Try Apple Silicon VideoToolbox Hardware Encoder first (requires format=nv12 for subtitle filter output)
-        cmd_hw = [
-            "ffmpeg", "-y", "-i", str(video_in),
-            "-vf", sub_filter_hw,
-            "-c:v", "h264_videotoolbox", "-b:v", str(bitrate),
-            "-c:a", "copy",
-            str(video_out)
-        ]
-        try:
-            subprocess.run(cmd_hw, capture_output=True, check=True)
-        except Exception:
-            # Fallback to libx264 ultrafast preset if hardware encoder fails
-            cmd_sw = [
+        if hw_encoder != "libx264":
+            if hw_encoder == "h264_videotoolbox":
+                sub_filter_hw = f"subtitles=filename='{sub_path_str}'{fonts_param},format=nv12"
+                hw_args = FFmpegUtils.get_h264_encode_args(hw_encoder, bitrate=str(eff_bitrate), pix_fmt=None)
+            else:
+                sub_filter_hw = f"subtitles=filename='{sub_path_str}'{fonts_param}"
+                hw_args = FFmpegUtils.get_h264_encode_args(hw_encoder, bitrate=str(eff_bitrate), pix_fmt="yuv420p")
+
+            cmd_hw = [
                 "ffmpeg", "-y", "-i", str(video_in),
-                "-vf", sub_filter_sw,
-                "-c:v", "libx264", "-preset", "ultrafast", "-b:v", str(bitrate),
+                "-vf", sub_filter_hw,
+                *hw_args,
                 "-c:a", "copy",
                 str(video_out)
             ]
-            subprocess.run(cmd_sw, capture_output=True, check=True)
+            res_hw = FFmpegUtils._run_ffmpeg(cmd_hw, capture_output=True, text=True, cleanup_paths=[video_out])
+            if res_hw.returncode == 0 and video_out.exists() and video_out.stat().st_size > 0:
+                return
+
+        # Fallback to libx264 ultrafast preset if hardware encoder fails or unavailable
+        sub_filter_sw = f"subtitles=filename='{sub_path_str}'{fonts_param}"
+        sw_args = FFmpegUtils.get_h264_encode_args("libx264", bitrate=str(eff_bitrate), preset="ultrafast", pix_fmt="yuv420p")
+        cmd_sw = [
+            "ffmpeg", "-y", "-i", str(video_in),
+            "-vf", sub_filter_sw,
+            *sw_args,
+            "-c:a", "copy",
+            str(video_out)
+        ]
+        res_sw = FFmpegUtils._run_ffmpeg(cmd_sw, capture_output=True, text=True, cleanup_paths=[video_out])
+        if res_sw.returncode != 0 or not video_out.exists() or video_out.stat().st_size == 0:
+            err_tail = (res_sw.stderr or "").strip()[-500:]
+            raise RuntimeError(f"FFmpeg burn_subtitles failed (exit {res_sw.returncode}): {err_tail}")
 
     @staticmethod
     def mix_audio(
@@ -324,7 +578,7 @@ class FFmpegUtils:
         if count == 0:
             dur = f"{target_duration:.2f}" if target_duration else "1.00"
             cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", dur, "-c:a", "pcm_s16le", str(output_path)]
-            subprocess.run(cmd, capture_output=True, check=True)
+            FFmpegUtils._run_ffmpeg(cmd, capture_output=True, check=True, cleanup_paths=[output_path])
             return
 
         if count == 1:
@@ -336,7 +590,7 @@ class FFmpegUtils:
             if target_duration:
                 cmd.extend(["-t", f"{target_duration:.2f}"])
             cmd.extend(["-c:a", "pcm_s16le", str(output_path)])
-            subprocess.run(cmd, capture_output=True, check=True)
+            FFmpegUtils._run_ffmpeg(cmd, capture_output=True, check=True, cleanup_paths=[output_path])
             return
 
         # Multi-track mixing with volume filters
@@ -354,10 +608,10 @@ class FFmpegUtils:
         if target_duration:
             cmd.extend(["-t", f"{target_duration:.2f}"])
         cmd.extend(["-c:a", "pcm_s16le", str(output_path)])
-        subprocess.run(cmd, capture_output=True, check=True)
+        FFmpegUtils._run_ffmpeg(cmd, capture_output=True, check=True, cleanup_paths=[output_path])
 
     @staticmethod
-    def encode_final(video_in: Path, audio_in: Path, output_file: Path, bitrate: str = "1.5M") -> None:
+    def encode_final(video_in: Path, audio_in: Optional[Path], output_file: Path, bitrate: str = "1.5M") -> None:
         """Combine final video stream and audio stream into MP4 container with H.264 & AAC compatible codecs."""
         probe_info = FFmpegUtils.probe(video_in)
         video_codec = None
@@ -366,47 +620,49 @@ class FFmpegUtils:
                 video_codec = s.get("codec_name")
                 break
 
-        # If already standard h264, use fast stream copy (completes in ~0.1s)
-        if video_codec in ("h264", "avc1"):
+        has_audio = bool(audio_in and audio_in.exists() and audio_in.stat().st_size > 0)
+        audio_inputs = ["-i", str(audio_in)] if has_audio else []
+        audio_map_args = ["-c:a", "aac", "-b:a", FFmpegUtils.DEFAULT_AUDIO_BITRATE, "-map", "0:v:0", "-map", "1:a:0", "-shortest"] if has_audio else ["-map", "0:v:0", "-an"]
+
+        # If already standard h264 or hvc1/hevc, use fast stream copy (completes in ~0.1s)
+        if video_codec in ("h264", "avc1", "hevc", "hvc1", "h265"):
             cmd_copy = [
                 "ffmpeg", "-y",
                 "-i", str(video_in),
-                "-i", str(audio_in),
+                *audio_inputs,
                 "-c:v", "copy",
-                "-c:a", "aac",
-                "-map", "0:v:0",
-                "-map", "1:a:0",
-                "-shortest",
+                *audio_map_args,
                 str(output_file)
             ]
-            res = subprocess.run(cmd_copy, capture_output=True, check=False)
+            res = FFmpegUtils._run_ffmpeg(cmd_copy, capture_output=True, check=False, cleanup_paths=[output_file])
             if res.returncode == 0 and output_file.exists() and output_file.stat().st_size > 0:
                 return
 
-        # Otherwise re-encode video to H.264 (Apple VideoToolbox HW encoder first, fallback libx264 yuv420p)
-        cmd_hw = [
-            "ffmpeg", "-y",
-            "-i", str(video_in),
-            "-i", str(audio_in),
-            "-c:v", "h264_videotoolbox", "-b:v", str(bitrate), "-pix_fmt", "yuv420p",
-            "-c:a", "aac",
-            "-map", "0:v:0",
-            "-map", "1:a:0",
-            str(output_file)
-        ]
-        res_hw = subprocess.run(cmd_hw, capture_output=True, check=False)
-        if res_hw.returncode != 0:
-            cmd_sw = [
+        eff_bitrate = FFmpegUtils.resolve_smart_video_bitrate(video_in, bitrate, codec="h264")
+        # Otherwise re-encode video to H.264 (HW encoder first, fallback libx264 yuv420p)
+        hw_encoder = FFmpegUtils.get_hardware_h264_encoder()
+        if hw_encoder != "libx264":
+            cmd_hw = [
                 "ffmpeg", "-y",
                 "-i", str(video_in),
-                "-i", str(audio_in),
-                "-c:v", "libx264", "-preset", "fast", "-b:v", str(bitrate), "-pix_fmt", "yuv420p",
-                "-c:a", "aac",
-                "-map", "0:v:0",
-                "-map", "1:a:0",
+                *audio_inputs,
+                *FFmpegUtils.get_h264_encode_args(hw_encoder, bitrate=str(eff_bitrate), pix_fmt="yuv420p"),
+                *audio_map_args,
                 str(output_file)
             ]
-            subprocess.run(cmd_sw, capture_output=True, check=True)
+            res_hw = FFmpegUtils._run_ffmpeg(cmd_hw, capture_output=True, check=False, cleanup_paths=[output_file])
+            if res_hw.returncode == 0 and output_file.exists() and output_file.stat().st_size > 0:
+                return
+
+        cmd_sw = [
+            "ffmpeg", "-y",
+            "-i", str(video_in),
+            *audio_inputs,
+            *FFmpegUtils.get_h264_encode_args("libx264", bitrate=str(eff_bitrate), preset="fast", pix_fmt="yuv420p"),
+            *audio_map_args,
+            str(output_file)
+        ]
+        FFmpegUtils._run_ffmpeg(cmd_sw, capture_output=True, check=True, cleanup_paths=[output_file])
 
     @staticmethod
     def fused_render_and_encode(
@@ -414,46 +670,158 @@ class FFmpegUtils:
         sub_file: Optional[Path],
         audio_file: Optional[Path],
         output_file: Path,
-        bitrate: str = "1.5M"
+        bitrate: str = "auto",
+        inpaint_plan: Optional[Dict[str, Any]] = None,
+        watermark_config: Optional[Dict[str, Any]] = None,
+        video_width: Optional[int] = None,
+        video_height: Optional[int] = None,
+        video_codec: str = "auto",
+        denoise: bool = False,
+        reference_video: Optional[Path] = None,
     ) -> None:
-        """Single-pass Fused Render: Burns ASS subtitles and muxes audio in 1 HW encode command (~2s)."""
-        hw_encoder = FFmpegUtils.get_hardware_h264_encoder()
-        cmd = ["ffmpeg", "-y", "-i", str(clean_video)]
+        """Single-pass Fused Render: Combines optional denoise + deferred inpaint + ASS subtitles + watermark + audio mix in 1 encode pass."""
+        probe_target = reference_video if (reference_video and Path(reference_video).exists()) else clean_video
+        inputs: List[str] = ["-i", str(clean_video)]
         has_audio = bool(audio_file and audio_file.exists() and audio_file.stat().st_size > 0)
+        audio_input_idx: Optional[int] = None
         if has_audio:
-            cmd.extend(["-i", str(audio_file)])
+            audio_input_idx = inputs.count("-i")
+            inputs.extend(["-i", str(audio_file)])
 
-        if sub_file and sub_file.exists():
-            ass_path_escaped = str(sub_file.absolute()).replace("\\", "/").replace(":", "\\:")
-            cmd.extend(["-vf", f"ass='{ass_path_escaped}'"])
+        filters: List[str] = []
+        last_stream = "[0:v]"
 
-        cmd.extend([
-            "-c:v", hw_encoder, "-b:v", str(bitrate), "-pix_fmt", "yuv420p"
-        ])
-        if has_audio:
-            cmd.extend(["-c:a", "aac", "-b:a", "192k", "-map", "0:v:0", "-map", "1:a:0", "-shortest"])
-        else:
-            cmd.extend(["-an"])
+        # Optional light artifact cleanup for heavily compressed low-bitrate sources
+        src_info = FFmpegUtils.probe_video_stream_info(probe_target)
+        src_bps = int(src_info.get("video_bitrate_bps") or 0)
+        is_auto_mode = str(bitrate or "auto").strip().lower() in ("auto", "smart", "crf", "none", "", "default")
+        if denoise or (is_auto_mode and 0 < src_bps < 350_000):
+            filters.append(f"{last_stream}hqdn3d=1.2:1.2:2.5:2.5[v_denoised]")
+            last_stream = "[v_denoised]"
 
-        cmd.append(str(output_file))
-        res = subprocess.run(cmd, capture_output=True)
-        if res.returncode == 0 and output_file.exists() and output_file.stat().st_size > 0:
+        # Resolve video dimensions only if needed by inpaint or watermark filters
+        need_dims = bool(
+            (inpaint_plan and inpaint_plan.get("inpaint_needed"))
+            or (watermark_config and watermark_config.get("enabled"))
+        )
+        if need_dims and (not video_width or not video_height):
+            if inpaint_plan and inpaint_plan.get("width") and inpaint_plan.get("height"):
+                video_width = int(inpaint_plan["width"])
+                video_height = int(inpaint_plan["height"])
+            else:
+                try:
+                    probe = FFmpegUtils.probe(clean_video)
+                    for s in probe.get("streams", []):
+                        if s.get("codec_type") == "video":
+                            video_width = int(s.get("width") or 1920)
+                            video_height = int(s.get("height") or 1080)
+                            break
+                except Exception:
+                    pass
+            video_width = int(video_width or 1920)
+            video_height = int(video_height or 1080)
+
+        # 1. Deferred Inpaint filter fragment (if any)
+        if inpaint_plan and inpaint_plan.get("inpaint_needed"):
+            frag = inpaint_plan.get("filter_fragment")
+            frag_out = inpaint_plan.get("out_stream")
+            if frag and frag_out:
+                filters.append(frag)
+                last_stream = frag_out
+            else:
+                from engine.pipeline.plugins.inpaint.ffmpeg_blur import Plugin as FFmpegBlurPlugin
+                inp_cfg = inpaint_plan.get("config") or {}
+                inp_plugin = FFmpegBlurPlugin(inp_cfg)
+                region = inpaint_plan.get("region") or [0.80, 0.05, 0.95, 0.95]
+                segments = inpaint_plan.get("segments")
+                frag, new_stream = inp_plugin.build_inpaint_filter(
+                    width=int(video_width or 1920),
+                    height=int(video_height or 1080),
+                    region=region,
+                    segments=segments,
+                    input_stream=last_stream,
+                )
+                if frag:
+                    filters.append(frag)
+                    last_stream = new_stream
+
+        # 2. Subtitle burn-in (ASS/SRT)
+        if sub_file and sub_file.exists() and sub_file.stat().st_size > 0:
+            sub_path_str = str(sub_file.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "'\\''")
+            fonts_param = FFmpegUtils._resolve_fonts_param()
+            filters.append(f"{last_stream}subtitles=filename='{sub_path_str}'{fonts_param}[v_sub_out]")
+            last_stream = "[v_sub_out]"
+
+        # 3. Watermark overlay (logo / text + optional blur bg)
+        if watermark_config and watermark_config.get("enabled"):
+            last_stream, wm_filters = FFmpegUtils.build_watermark_filters(
+                last_stream=last_stream,
+                width=int(video_width or 1920),
+                height=int(video_height or 1080),
+                watermark_config=watermark_config,
+                inputs=inputs,
+            )
+            filters.extend(wm_filters)
+
+        # Fast path when no visual filters are active
+        if not filters:
+            FFmpegUtils.encode_final(clean_video, audio_file, output_file, bitrate=bitrate)
             return
 
-        # CPU Fallback
-        cmd_cpu = ["ffmpeg", "-y", "-i", str(clean_video)]
-        if has_audio:
-            cmd_cpu.extend(["-i", str(audio_file)])
-        if sub_file and sub_file.exists():
-            ass_path_escaped = str(sub_file.absolute()).replace("\\", "/").replace(":", "\\:")
-            cmd_cpu.extend(["-vf", f"ass='{ass_path_escaped}'"])
-        cmd_cpu.extend(["-c:v", "libx264", "-preset", "ultrafast", "-b:v", str(bitrate), "-pix_fmt", "yuv420p"])
-        if has_audio:
-            cmd_cpu.extend(["-c:a", "aac", "-b:a", "192k", "-map", "0:v:0", "-map", "1:a:0", "-shortest"])
-        else:
-            cmd_cpu.extend(["-an"])
-        cmd_cpu.append(str(output_file))
-        subprocess.run(cmd_cpu, capture_output=True, check=True)
+        target_codec = FFmpegUtils.resolve_video_codec(probe_target, video_codec)
+        eff_bitrate = FFmpegUtils.resolve_smart_video_bitrate(probe_target, bitrate, codec=target_codec)
+        hw_encoder = FFmpegUtils.get_hardware_video_encoder(target_codec)
+        sw_encoder = "libx265" if target_codec == "hevc" else "libx264"
+        is_vt = hw_encoder in ("h264_videotoolbox", "hevc_videotoolbox")
+
+        audio_args = (
+            ["-map", f"{audio_input_idx}:a:0", "-c:a", "aac", "-b:a", FFmpegUtils.DEFAULT_AUDIO_BITRATE, "-shortest"]
+            if has_audio and audio_input_idx is not None
+            else ["-an"]
+        )
+
+        if hw_encoder != sw_encoder:
+            pix_fmt_filter = "nv12" if is_vt else "yuv420p"
+            filters_hw = list(filters) + [f"{last_stream}format={pix_fmt_filter}[v_final_out]"]
+            hw_args = FFmpegUtils.get_video_encode_args(
+                hw_encoder,
+                bitrate=str(eff_bitrate),
+                pix_fmt=None if is_vt else "yuv420p",
+            )
+            cmd_hw = [
+                "ffmpeg", "-y", *inputs,
+                "-filter_complex", ";".join(filters_hw),
+                "-map", "[v_final_out]",
+                *audio_args,
+                *hw_args,
+                "-movflags", "+faststart",
+                str(output_file),
+            ]
+            res_hw = FFmpegUtils._run_ffmpeg(cmd_hw, capture_output=True, text=True, cleanup_paths=[output_file])
+            if res_hw.returncode == 0 and output_file.exists() and output_file.stat().st_size > 0:
+                return
+
+        # CPU Fallback (or direct libx264/libx265 path)
+        filters_sw = list(filters) + [f"{last_stream}format=yuv420p[v_final_out]"]
+        sw_args = FFmpegUtils.get_video_encode_args(
+            sw_encoder,
+            bitrate=str(eff_bitrate),
+            preset="fast" if sw_encoder == "libx265" else "ultrafast",
+            pix_fmt="yuv420p",
+        )
+        cmd_cpu = [
+            "ffmpeg", "-y", *inputs,
+            "-filter_complex", ";".join(filters_sw),
+            "-map", "[v_final_out]",
+            *audio_args,
+            *sw_args,
+            "-movflags", "+faststart",
+            str(output_file),
+        ]
+        res_cpu = FFmpegUtils._run_ffmpeg(cmd_cpu, capture_output=True, text=True, cleanup_paths=[output_file])
+        if res_cpu.returncode != 0 or not output_file.exists() or output_file.stat().st_size == 0:
+            err_tail = (res_cpu.stderr or "").strip()[-500:]
+            raise RuntimeError(f"FFmpeg fused_render_and_encode failed (exit {res_cpu.returncode}): {err_tail}")
 
     @staticmethod
     def extract_frames(
@@ -679,7 +1047,8 @@ class FFmpegUtils:
         output_video: Path,
         config: Dict[str, Any],
         width: Optional[int] = None,
-        height: Optional[int] = None
+        height: Optional[int] = None,
+        reference_video: Optional[Path] = None,
     ) -> bool:
         """
         Applies watermark (image logo or text branding + optional glassmorphism blur background)
@@ -714,37 +1083,56 @@ class FFmpegUtils:
         if not filters:
             return False
 
-        filters.append(f"{last_stream}format=nv12[v_final_out]")
-        last_stream = "[v_final_out]"
+        probe_target = reference_video if (reference_video and Path(reference_video).exists()) else input_video
+        raw_bitrate = str(config.get("video_bitrate") or "auto").strip()
+        raw_codec = str(config.get("video_codec") or "auto").strip()
+        target_codec = FFmpegUtils.resolve_video_codec(probe_target, raw_codec)
+        eff_bitrate = FFmpegUtils.resolve_smart_video_bitrate(probe_target, raw_bitrate, codec=target_codec)
+        hw_encoder = FFmpegUtils.get_hardware_video_encoder(target_codec)
+        sw_encoder = "libx265" if target_codec == "hevc" else "libx264"
+        is_vt = hw_encoder in ("h264_videotoolbox", "hevc_videotoolbox")
 
-        filter_complex = ";".join(filters)
-        bitrate = str(config.get("video_bitrate", "4.0M")).strip()
-
-        cmd_hw = [
-            "ffmpeg", "-y"
-        ] + inputs + [
-            "-filter_complex", filter_complex,
-            "-map", last_stream,
-            "-c:v", "h264_videotoolbox",
-            "-b:v", bitrate,
-            "-c:a", "copy",
-            str(output_video)
-        ]
-
-        res = subprocess.run(cmd_hw, capture_output=True, text=True)
-        if res.returncode != 0 or not output_video.exists() or output_video.stat().st_size == 0:
-            cmd_sw = [
+        if hw_encoder != sw_encoder:
+            pix_fmt_filter = "nv12" if is_vt else "yuv420p"
+            filters_hw = list(filters) + [f"{last_stream}format={pix_fmt_filter}[v_final_out]"]
+            hw_args = FFmpegUtils.get_video_encode_args(
+                hw_encoder,
+                bitrate=eff_bitrate,
+                pix_fmt=None if is_vt else "yuv420p",
+            )
+            cmd_hw = [
                 "ffmpeg", "-y"
             ] + inputs + [
-                "-filter_complex", filter_complex,
-                "-map", last_stream,
-                "-c:v", "libx264", "-preset", "ultrafast", "-b:v", bitrate,
+                "-filter_complex", ";".join(filters_hw),
+                "-map", "[v_final_out]",
+                *hw_args,
                 "-c:a", "copy",
                 str(output_video)
             ]
-            res2 = subprocess.run(cmd_sw, capture_output=True, text=True)
-            if res2.returncode != 0 or not output_video.exists() or output_video.stat().st_size == 0:
-                raise RuntimeError(f"FFmpeg watermark application failed: {res2.stderr}")
+
+            res = FFmpegUtils._run_ffmpeg(cmd_hw, capture_output=True, text=True, cleanup_paths=[output_video])
+            if res.returncode == 0 and output_video.exists() and output_video.stat().st_size > 0:
+                return True
+
+        filters_sw = list(filters) + [f"{last_stream}format=yuv420p[v_final_out]"]
+        sw_args = FFmpegUtils.get_video_encode_args(
+            sw_encoder,
+            bitrate=eff_bitrate,
+            preset="fast" if sw_encoder == "libx265" else "ultrafast",
+            pix_fmt="yuv420p",
+        )
+        cmd_sw = [
+            "ffmpeg", "-y"
+        ] + inputs + [
+            "-filter_complex", ";".join(filters_sw),
+            "-map", "[v_final_out]",
+            *sw_args,
+            "-c:a", "copy",
+            str(output_video)
+        ]
+        res2 = FFmpegUtils._run_ffmpeg(cmd_sw, capture_output=True, text=True, cleanup_paths=[output_video])
+        if res2.returncode != 0 or not output_video.exists() or output_video.stat().st_size == 0:
+            raise RuntimeError(f"FFmpeg watermark application failed: {res2.stderr}")
 
         return True
 

@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../core/app_colors.dart';
 import '../../../models/cloud_item.dart';
+import '../../../theme/app_theme.dart';
+import '../../../widgets/app_kit.dart';
 
 /// Status badge for cloud items (Synced, Local Only, Modified, Cloud Only).
 class CloudStorageStatusBadge extends StatelessWidget {
@@ -16,97 +17,58 @@ class CloudStorageStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
     if (mini) {
+      final color = item.isSynced ? c.success : (item.isLocalOnly ? c.accentText : c.info);
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
         decoration: BoxDecoration(
-          color: item.isSynced
-              ? AppColors.statusCompletedBg
-              : (item.isLocalOnly
-                  ? AppColors.primary.withOpacity(0.2)
-                  : const Color(0xFF38BDF8).withOpacity(0.2)),
-          borderRadius: BorderRadius.circular(2),
+          color: color.tint(),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
         ),
         child: Text(
           item.isSynced ? 'SYNC' : (item.isLocalOnly ? 'LOCAL' : 'CLOUD'),
-          style: TextStyle(
-            fontSize: 7.5,
-            fontWeight: FontWeight.bold,
-            color: item.isSynced
-                ? AppColors.statusCompleted
-                : (item.isLocalOnly
-                    ? AppColors.primary
-                    : const Color(0xFF38BDF8)),
+          style: t.caption.copyWith(
+            fontWeight: FontWeight.w600,
+            color: color,
           ),
         ),
       );
     }
 
+    final Color color;
+    final String label;
     if (item.isSynced) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-        decoration: BoxDecoration(
-          color: AppColors.statusCompletedBg,
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: const Text(
-          '🔄 Đã Đồng Bộ',
-          style: TextStyle(
-            color: AppColors.statusCompleted,
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
+      color = c.success;
+      label = '🔄 Đã Đồng Bộ';
     } else if (item.isLocalOnly) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withOpacity(0.15),
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: const Text(
-          '💻 Chỉ Local',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
+      color = c.accentText;
+      label = '💻 Chỉ Local';
     } else if (item.isModified) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF97316).withOpacity(0.15),
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: const Text(
-          '⚠️ Khác Biệt',
-          style: TextStyle(
-            color: Color(0xFFF97316),
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
+      color = c.warning;
+      label = '⚠️ Khác Biệt';
     } else {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-        decoration: BoxDecoration(
-          color: const Color(0xFF38BDF8).withOpacity(0.15),
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: const Text(
-          '☁️ Chỉ Cloud',
-          style: TextStyle(
-            color: Color(0xFF38BDF8),
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      );
+      color = c.info;
+      label = '☁️ Chỉ Cloud';
     }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+      decoration: BoxDecoration(
+        color: color.tint(),
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        border: Border.all(color: color.tint(0.28), width: 1),
+      ),
+      child: Text(
+        label,
+        style: t.caption.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 }
 
@@ -125,30 +87,34 @@ class CloudStorageDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 9.5)),
-          const SizedBox(height: 1),
+          Text(label, style: t.caption.copyWith(color: c.textMuted)),
+          const SizedBox(height: AppSpace.xxs),
           Row(
             children: [
               Expanded(
                 child: SelectableText(
                   value,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
+                  style: t.label.copyWith(
+                    color: c.text,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
               if (canCopy)
-                IconButton(
-                  icon: const Icon(Icons.copy, size: 11, color: AppColors.primary),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                AppIconButton(
+                  icon: Icons.copy_outlined,
+                  size: 12,
+                  buttonSize: AppSize.compact,
+                  color: c.accentText,
+                  tooltip: 'Sao chép',
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: value));
                     ScaffoldMessenger.of(context).showSnackBar(

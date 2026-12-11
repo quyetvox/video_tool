@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-import '../../core/app_colors.dart';
 import '../../core/file_service.dart';
 import '../../core/library_filter_state.dart';
 import '../../core/providers.dart';
 import '../../models/video_file.dart';
+import '../../theme/app_palette.dart';
 import '../../utils/app_path_utils.dart';
 import '../../widgets/asset_table_widget.dart';
 import '../../widgets/confirm_dialog.dart';
@@ -105,10 +105,15 @@ class _TtsStudioScreenState extends ConsumerState<TtsStudioScreen> {
       }
 
       if (mounted) {
+        final c = context.colors;
+        final t = context.text;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('💾 Đã lưu file âm thanh & phụ đề tại: $finalAudioPath'),
-            backgroundColor: AppColors.statusCompleted,
+            content: Text(
+              '💾 Đã lưu file âm thanh & phụ đề tại: $finalAudioPath',
+              style: t.bodyStrong.copyWith(color: c.onAccent),
+            ),
+            backgroundColor: c.success,
           ),
         );
       }
@@ -155,14 +160,17 @@ class _TtsStudioScreenState extends ConsumerState<TtsStudioScreen> {
     }
 
     if (!mounted) return;
+    final c = context.colors;
+    final t = context.text;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           hasMaster
               ? '🎬 Đã gửi Master Audio & Phụ đề sang tab HTML to MP4 Studio!'
               : '🎬 Đã gửi Kịch bản & Giọng đọc sang tab HTML to MP4 Studio!',
+          style: t.bodyStrong.copyWith(color: c.onAccent),
         ),
-        backgroundColor: AppColors.statusCompleted,
+        backgroundColor: c.success,
         duration: const Duration(seconds: 3),
       ),
     );
@@ -173,10 +181,15 @@ class _TtsStudioScreenState extends ConsumerState<TtsStudioScreen> {
     final ctrl = ref.read(ttsStudioProvider.notifier);
     final destPath = await ctrl.exportToProjectWorkspace();
     if (destPath != null && mounted) {
+      final c = context.colors;
+      final t = context.text;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✅ Đã lưu vào dự án: ${p.basename(destPath)}'),
-          backgroundColor: AppColors.statusCompleted,
+          content: Text(
+            '✅ Đã lưu vào dự án: ${p.basename(destPath)}',
+            style: t.bodyStrong.copyWith(color: c.onAccent),
+          ),
+          backgroundColor: c.success,
         ),
       );
       widget.onNavigateTab?.call(1);
@@ -185,7 +198,7 @@ class _TtsStudioScreenState extends ConsumerState<TtsStudioScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
     final state = ref.watch(ttsStudioProvider);
     final ctrl = ref.read(ttsStudioProvider.notifier);
     final displayFiles = ref.watch(filteredProjectVideosProvider);
@@ -200,7 +213,7 @@ class _TtsStudioScreenState extends ConsumerState<TtsStudioScreen> {
     });
 
     return Scaffold(
-      backgroundColor: c.background,
+      backgroundColor: c.bg,
       body: Column(
         children: [
           TtsHeaderBar(
@@ -237,7 +250,7 @@ class _TtsStudioScreenState extends ConsumerState<TtsStudioScreen> {
                 expandTooltip: 'Mở rộng nhật ký',
                 panel: Container(
                   decoration: BoxDecoration(
-                    color: c.surfaceDark,
+                    color: c.inset,
                     border: Border(
                       top: BorderSide(color: c.border),
                       left: BorderSide(color: c.border),

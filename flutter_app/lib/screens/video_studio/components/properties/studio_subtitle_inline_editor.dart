@@ -49,7 +49,7 @@ class _StudioSubtitleInlineEditorState extends State<StudioSubtitleInlineEditor>
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return TextField( // ui-exempt: state-preserving inline subtitle editor with custom decoration
       controller: _controller,
       style: widget.style,
       decoration: widget.decoration,

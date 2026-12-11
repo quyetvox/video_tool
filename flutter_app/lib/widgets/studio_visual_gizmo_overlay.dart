@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/providers.dart';
 import '../core/studio_state_notifier.dart';
 import '../models/studio_state.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 
 enum _StudioHandleType {
   none,
@@ -44,18 +46,18 @@ class _StudioVisualGizmoOverlayState
   List<double> _dragStartRegion = [0, 0, 0, 0];
   final GlobalKey _canvasKey = GlobalKey();
 
-  Color _layerColor(StudioGizmoLayer layer) {
+  Color _layerColor(StudioGizmoLayer layer, AppThemeColors c) {
     switch (layer) {
       case StudioGizmoLayer.inpaint:
-        return const Color(0xFFEF4444); // Red
+        return c.info;
       case StudioGizmoLayer.primarySub:
-        return const Color(0xFFFACC15); // Amber / Yellow
+        return c.accent;
       case StudioGizmoLayer.secondarySub:
-        return const Color(0xFF38BDF8); // Cyan / Sky
+        return c.ai;
       case StudioGizmoLayer.watermark:
-        return const Color(0xFF22C55E); // Green
+        return c.success;
       case StudioGizmoLayer.none:
-        return Colors.white;
+        return Colors.white; // ui-exempt: video gizmo fallback
     }
   }
 
@@ -191,7 +193,7 @@ class _StudioVisualGizmoOverlayState
     final leftPx = region[1] * canvasSize.width;
     final widthPx = ((region[3] - region[1]) * canvasSize.width).clamp(24.0, canvasSize.width);
     final heightPx = ((region[2] - region[0]) * canvasSize.height).clamp(16.0, canvasSize.height);
-    final color = _layerColor(activeLayer);
+    final color = _layerColor(activeLayer, context.colors);
 
     return SizedBox(
       key: _canvasKey,
@@ -226,10 +228,10 @@ class _StudioVisualGizmoOverlayState
                       child: Align(
                         alignment: Alignment.topLeft,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                           decoration: BoxDecoration(
                             color: color,
-                            borderRadius: const BorderRadius.only(bottomRight: Radius.circular(4)),
+                            borderRadius: const BorderRadius.only(bottomRight: Radius.circular(AppRadius.chip)),
                           ),
                           child: Text(
                             activeLayer == StudioGizmoLayer.inpaint
@@ -239,10 +241,9 @@ class _StudioVisualGizmoOverlayState
                                     : activeLayer == StudioGizmoLayer.secondarySub
                                         ? '🅱️ Sub Phụ'
                                         : '🏷️ Logo',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.bold,
+                            style: context.text.caption.copyWith(
+                              color: Colors.white, // ui-exempt: video canvas gizmo tag text
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -319,12 +320,12 @@ class _StudioVisualGizmoOverlayState
                 width: visualSize,
                 height: visualSize,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Colors.white, // ui-exempt: video gizmo drag handle
                   shape: BoxShape.circle,
                   border: Border.all(color: color, width: 2.2),
                   boxShadow: [
                     BoxShadow(color: color.withOpacity(0.5), blurRadius: 4),
-                    const BoxShadow(color: Colors.black54, blurRadius: 2),
+                    const BoxShadow(color: Colors.black54, blurRadius: 2), // ui-exempt: video gizmo drag handle shadow
                   ],
                 ),
               ),

@@ -1,10 +1,12 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/app_colors.dart';
 import '../core/custom_voice_service.dart';
 import '../core/providers.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/app_path_utils.dart';
+import 'app_kit.dart';
 
 class TrainVoiceDialog extends ConsumerStatefulWidget {
   final void Function(CustomVoiceInfo newVoice)? onVoiceTrained;
@@ -104,10 +106,11 @@ class _TrainVoiceDialogState extends ConsumerState<TrainVoiceDialog> {
       if (newVoice != null) {
         widget.onVoiceTrained?.call(newVoice);
         if (mounted) {
+          final c = context.colors;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('✨ Đã hoàn tất training giọng mới: "${newVoice.name}" và thêm vào danh sách chọn!'),
-              backgroundColor: AppColors.statusCompleted,
+              backgroundColor: c.success,
               duration: const Duration(seconds: 3),
             ),
           );
@@ -129,18 +132,19 @@ class _TrainVoiceDialogState extends ConsumerState<TrainVoiceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Dialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Padding(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(AppSpace.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -149,100 +153,100 @@ class _TrainVoiceDialogState extends ConsumerState<TrainVoiceDialog> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(AppSpace.sm),
                     decoration: BoxDecoration(
-                      color: c.primary.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(10),
+                      color: c.accent.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                     ),
-                    child: Icon(Icons.record_voice_over_rounded, color: c.primary, size: 22),
+                    child: Icon(Icons.record_voice_over_rounded, color: c.accentText, size: 20),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           '🎙️ Training Giọng Mới (VieNeu-TTS)',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: c.textPrimary,
-                          ),
+                          style: t.title.copyWith(color: c.text),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpace.xxs),
                         Text(
                           'Chuẩn Neural 48kHz — Chỉ cần 1 file mẫu từ 30-60 giây',
-                          style: TextStyle(fontSize: 11, color: c.textSecondary),
+                          style: t.label.copyWith(color: c.textSecondary),
                         ),
                       ],
                     ),
                   ),
                   if (!_isTraining)
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 18),
+                    AppIconButton(
+                      icon: Icons.close_rounded,
+                      tooltip: 'Đóng',
                       onPressed: () => Navigator.of(context).pop(),
-                      splashRadius: 18,
                     ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpace.lg),
 
               // Tên giọng đọc
-              TextField(
+              AppTextField(
                 controller: _nameController,
                 enabled: !_isTraining,
-                decoration: InputDecoration(
-                  labelText: 'Tên Giọng Nói',
-                  hintText: 'Ví dụ: Giọng Thuyết Minh Của Tôi',
-                  isDense: true,
-                  filled: true,
-                  fillColor: c.surfaceLight,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.border)),
-                ),
+                label: 'Tên Giọng Nói',
+                hint: 'Ví dụ: Giọng Thuyết Minh Của Tôi',
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.md),
 
               // File ghi âm mẫu
               InkWell(
                 onTap: _isTraining ? null : _pickAudioFile,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.md,
+                    vertical: AppSpace.md,
+                  ),
                   decoration: BoxDecoration(
-                    color: c.surfaceLight,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: _selectedAudioPath != null ? c.primary : c.border),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    border: Border.all(
+                      color: _selectedAudioPath != null ? c.accent : c.border,
+                      width: 1,
+                    ),
                   ),
                   child: Row(
                     children: [
                       Icon(
-                        _selectedAudioPath != null ? Icons.audio_file_rounded : Icons.upload_file_rounded,
-                        color: _selectedAudioPath != null ? c.primary : c.textSecondary,
+                        _selectedAudioPath != null ? Icons.audio_file_outlined : Icons.upload_file_outlined,
+                        color: _selectedAudioPath != null ? c.accentText : c.textSecondary,
                         size: 20,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpace.md),
                       Expanded(
                         child: Text(
                           _selectedAudioName ?? 'Chọn file ghi âm (.m4a, .mp3, .wav)...',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: _selectedAudioPath != null ? c.textPrimary : c.textSecondary,
-                            fontWeight: _selectedAudioPath != null ? FontWeight.w500 : FontWeight.normal,
+                          style: t.body.copyWith(
+                            color: _selectedAudioPath != null ? c.text : c.textSecondary,
+                            fontWeight: _selectedAudioPath != null ? FontWeight.w500 : FontWeight.w400,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.sm,
+                          vertical: AppSpace.xs,
+                        ),
                         decoration: BoxDecoration(
-                          color: c.primary.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(4),
+                          color: c.accent.tint(),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
                         ),
                         child: Text(
                           'Duyệt file',
-                          style: TextStyle(fontSize: 11, color: c.primary, fontWeight: FontWeight.w600),
+                          style: t.label.copyWith(
+                            color: c.accentText,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -252,60 +256,52 @@ class _TrainVoiceDialogState extends ConsumerState<TrainVoiceDialog> {
 
               // Thông báo lỗi nếu có
               if (_errorMsg != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpace.md),
                 Text(
                   _errorMsg!,
-                  style: const TextStyle(fontSize: 11.5, color: Colors.redAccent),
+                  style: t.label.copyWith(color: c.danger),
                 ),
               ],
 
               // Tiến trình huấn luyện
               if (_isTraining) ...[
-                const SizedBox(height: 16),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: _progress > 0 ? _progress : null,
-                    minHeight: 6,
-                    backgroundColor: c.border,
-                    valueColor: AlwaysStoppedAnimation<Color>(c.primary),
-                  ),
+                const SizedBox(height: AppSpace.lg),
+                LinearProgressIndicator(
+                  value: _progress > 0 ? _progress : null,
+                  minHeight: 2,
+                  backgroundColor: c.border,
+                  valueColor: AlwaysStoppedAnimation<Color>(c.accent),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 Text(
                   _statusMsg.isNotEmpty ? _statusMsg : 'Đang xử lý...',
-                  style: TextStyle(fontSize: 11.5, color: c.textSecondary, fontStyle: FontStyle.italic),
+                  style: t.label.copyWith(
+                    color: c.textSecondary,
+                    fontStyle: FontStyle.italic,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
 
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpace.lg),
 
               // Buttons Action
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   if (!_isTraining)
-                    TextButton(
+                    AppButton.ghost(
+                      label: 'Hủy',
+                      height: AppSize.form,
                       onPressed: () => Navigator.of(context).pop(),
-                      child: Text('Hủy', style: TextStyle(color: c.textSecondary)),
                     ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
+                  const SizedBox(width: AppSpace.sm),
+                  AppButton.primary(
+                    icon: Icons.auto_awesome_outlined,
+                    label: _isTraining ? 'Đang training...' : '🚀 Bắt đầu Training',
+                    height: AppSize.form,
+                    isLoading: _isTraining,
                     onPressed: _isTraining ? null : _startTraining,
-                    icon: _isTraining
-                        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.auto_awesome, size: 15),
-                    label: Text(
-                      _isTraining ? 'Đang training...' : '🚀 Bắt đầu Training',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: c.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    ),
                   ),
                 ],
               ),

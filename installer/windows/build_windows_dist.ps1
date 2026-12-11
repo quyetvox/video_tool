@@ -67,8 +67,8 @@ $COMPILED_ENGINE = "$ROOT_DIR\dist\engine_patch\py_engine"
 if (Test-Path $COMPILED_ENGINE) {
     robocopy "$COMPILED_ENGINE" "$DEST_PY_ENGINE" /E | Out-Null
 } else {
-    $EXCLUDE_DIRS = @("__pycache__", ".pytest_cache", "tests", ".git")
-    robocopy "$ROOT_DIR\py_engine" "$DEST_PY_ENGINE" /E /XD $EXCLUDE_DIRS /XF "*.DS_Store" | Out-Null
+    $EXCLUDE_DIRS = @("__pycache__", ".pytest_cache", "tests", ".git", "poc_tauri", "rust_core", "target")
+    robocopy "$ROOT_DIR\py_engine" "$DEST_PY_ENGINE" /E /XD $EXCLUDE_DIRS /XF "*.DS_Store" "*.so" "*.dylib" | Out-Null
 }
 
 # 3. Prepare Standalone Python Runtime
@@ -81,6 +81,69 @@ if (Test-Path $PY_EXE) {
     Write-Host "Compiling Python bytecode .pyc and concealing .py source..." -ForegroundColor Yellow
     & $PY_EXE -m compileall -b -q "$DEST_PY_ENGINE"
     Get-ChildItem -Path "$DEST_PY_ENGINE" -Recurse -Filter "*.py" | Remove-Item -Force -ErrorAction SilentlyContinue
+}
+
+# 3.5. Build or bundle Rust PyO3 native extension (sub_video_rust.pyd)
+Write-Host "`n[3.5/5] Bundling Rust PyO3 Native Extension (sub_video_rust.pyd)..." -ForegroundColor Yellow
+$DEST_RUST_PYD = "$DEST_PY_ENGINE\sub_video_rust.pyd"
+$PREBUILT_STAGED_PYD = "$ROOT_DIR\dist\rust_native\sub_video_rust.pyd"
+$PREBUILT_FALLBACKS = @(
+    "$ROOT_DIR\rust_core\target\x86_64-pc-windows-msvc\release\sub_video_rust.dll",
+    "$ROOT_DIR\rust_core\target\release\sub_video_rust.dll",
+    "$ROOT_DIR\py_engine\sub_video_rust.pyd"
+)
+
+$STAGED_RUST = $false
+if (Test-Path $PREBUILT_STAGED_PYD) {
+    Copy-Item -Path $PREBUILT_STAGED_PYD -Destination $DEST_RUST_PYD -Force
+    Write-Host " [OK] Copied pre-built Rust extension from $PREBUILT_STAGED_PYD" -ForegroundColor Green
+    $STAGED_RUST = $true
+} elseif ((Test-Path "$ROOT_DIR\rust_core\Cargo.toml") -and (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    if (-not $env:PYO3_PYTHON) {
+        $SYS_PY = Get-Command python -ErrorAction SilentlyContinue
+        if ($SYS_PY) {
+            $env:PYO3_PYTHON = $SYS_PY.Source
+        } elseif (Test-Path $PY_EXE) {
+            $env:PYO3_PYTHON = $PY_EXE
+        }
+    }
+    Write-Host "Building rust_core for x86_64-pc-windows-msvc (PYO3_PYTHON=$env:PYO3_PYTHON)..." -ForegroundColor Yellow
+    cargo build --manifest-path "$ROOT_DIR\rust_core\Cargo.toml" --release --target x86_64-pc-windows-msvc --features python-ext
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "[ERROR] cargo build for sub_video_rust failed with exit code $LASTEXITCODE."
+        exit $LASTEXITCODE
+    }
+    $BUILT_DLL = "$ROOT_DIR\rust_core\target\x86_64-pc-windows-msvc\release\sub_video_rust.dll"
+    if (-not (Test-Path $BUILT_DLL)) {
+        $BUILT_DLL = "$ROOT_DIR\rust_core\target\release\sub_video_rust.dll"
+    }
+    if (Test-Path $BUILT_DLL) {
+        Copy-Item -Path $BUILT_DLL -Destination $DEST_RUST_PYD -Force
+        Write-Host " [OK] Built and staged $DEST_RUST_PYD" -ForegroundColor Green
+        $STAGED_RUST = $true
+    }
+}
+
+if (-not $STAGED_RUST) {
+    foreach ($cand in $PREBUILT_FALLBACKS) {
+        if (Test-Path $cand) {
+            Copy-Item -Path $cand -Destination $DEST_RUST_PYD -Force
+            Write-Host " [OK] Copied pre-built Rust extension from $cand" -ForegroundColor Green
+            $STAGED_RUST = $true
+            break
+        }
+    }
+}
+
+if (-not $STAGED_RUST) {
+    Write-Warning "[WARN] sub_video_rust.pyd not found and cargo unavailable; pure-Python fallback will be used."
+}
+
+# Ensure rust_core/target and poc_tauri are excluded from the distribution bundle
+foreach ($excl in @("$DEST_PY_ENGINE\poc_tauri", "$DEST_PY_ENGINE\rust_core", "$DEST_PY_ENGINE\target", "$RELEASE_DIR\poc_tauri", "$RELEASE_DIR\rust_core")) {
+    if (Test-Path $excl) {
+        Remove-Item -Recurse -Force $excl -ErrorAction SilentlyContinue
+    }
 }
 
 # 4. Download and embed FFmpeg for Windows
@@ -114,8 +177,8 @@ if (-not (Test-Path $FFMPEG_EXE) -or -not (Test-Path $FFPROBE_EXE)) {
     }
 }
 
-# 5. Compile Inno Setup Installer (.exe)
-Write-Host "`n[5/5] Packaging Installer with Inno Setup (.exe)..." -ForegroundColor Yellow
+# 5. Compile Inno Setup Installer (.exe) & WiX Installer (.msi)
+Write-Host "`n[5/5] Packaging Installers (.exe & .msi)..." -ForegroundColor Yellow
 if (-not (Test-Path $RELEASES_WIN_DIR)) {
     New-Item -ItemType Directory -Path $RELEASES_WIN_DIR -Force | Out-Null
 }
@@ -138,15 +201,39 @@ foreach ($p in $ISCC_PATHS) {
 }
 
 if ($ISCC_FOUND) {
-    Write-Host "Compiling installer with $ISCC_FOUND (v$APP_VERSION)..." -ForegroundColor Yellow
+    Write-Host "Compiling .exe installer with $ISCC_FOUND (v$APP_VERSION)..." -ForegroundColor Yellow
     & "$ISCC_FOUND" "/DMyAppVersion=$APP_VERSION" "$PSScriptRoot\setup.iss"
     if ($LASTEXITCODE -ne 0) {
         Write-Error "[ERROR] Inno Setup Compiler failed with exit code $LASTEXITCODE."
         exit $LASTEXITCODE
     }
-    Write-Host "[SUCCESS] Installer executable created in releases/win/ folder." -ForegroundColor Green
+    Write-Host "[SUCCESS] .exe installer created in releases/win/ folder." -ForegroundColor Green
 } else {
     Write-Error "[ERROR] Inno Setup Compiler (ISCC.exe) not found. Required to build Windows .exe installer."
+}
+
+$WIX_CMD = Get-Command wix -ErrorAction SilentlyContinue
+if (-not $WIX_CMD -and (Test-Path "$env:USERPROFILE\.dotnet\tools\wix.exe")) {
+    $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+    $WIX_CMD = Get-Command wix -ErrorAction SilentlyContinue
+}
+
+if ($WIX_CMD) {
+    $MSI_OUTPUT = "$RELEASES_WIN_DIR\SubVideo_AI_Windows_x64_v$APP_VERSION.msi"
+    Write-Host "Compiling .msi installer with WiX ($($WIX_CMD.Source)) (v$APP_VERSION)..." -ForegroundColor Yellow
+    & $WIX_CMD.Source build "$PSScriptRoot\setup.wxs" `
+        -arch x64 `
+        -d "AppVersion=$APP_VERSION" `
+        -d "SourceReleaseDir=$RELEASE_DIR" `
+        -d "IconPath=$FLUTTER_APP_DIR\windows\runner\resources\app_icon.ico" `
+        -o "$MSI_OUTPUT"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "[ERROR] WiX MSI build failed with exit code $LASTEXITCODE."
+        exit $LASTEXITCODE
+    }
+    Write-Host "[SUCCESS] .msi installer created: $MSI_OUTPUT" -ForegroundColor Green
+} else {
+    Write-Error "[ERROR] WiX CLI (wix) not found. Install via: dotnet tool install --global wix --version 5.0.2"
 }
 
 Write-Host "`n================================================================" -ForegroundColor Green

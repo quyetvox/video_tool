@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/providers.dart';
 import '../../../../widgets/video_player_widget.dart';
 import '../../../../widgets/video_gizmo_toolbar.dart';
@@ -56,13 +56,14 @@ class _ReviewVideoCanvasViewState extends ConsumerState<ReviewVideoCanvasView> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final state = widget.state;
     final videoPath = state.videoPath;
     final hasVideo = videoPath != null && videoPath.isNotEmpty;
 
     return Container(
-      color: c.surfaceDark,
+      color: c.inset,
       child: Column(
         children: [
           // ── 1. TOP CANVAS ACTION & 4-LAYER SWITCHER BAR ──
@@ -71,22 +72,22 @@ class _ReviewVideoCanvasViewState extends ConsumerState<ReviewVideoCanvasView> {
             leading: widget.onBackToStoryboard != null
                 ? InkWell(
                     onTap: widget.onBackToStoryboard,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(AppRadius.control),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                       decoration: BoxDecoration(
-                        color: c.surfaceLight,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: c.border),
+                        color: c.surfaceRaised,
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        border: Border.all(color: c.border, width: 1),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.arrow_back, size: 14, color: Colors.white70),
-                          const SizedBox(width: 6),
+                          Icon(Icons.arrow_back_rounded, size: 14, color: c.textSecondary),
+                          const SizedBox(width: AppSpace.xs),
                           Text(
                             'Xem Kịch Bản',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textPrimary),
+                            style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.text),
                           ),
                         ],
                       ),
@@ -99,8 +100,10 @@ class _ReviewVideoCanvasViewState extends ConsumerState<ReviewVideoCanvasView> {
           Expanded(
             child: hasVideo
                 ? VideoPlayerWidget(
-                    key: ValueKey(videoPath),
-                    videoPath: videoPath,
+                    key: ValueKey(state.streamUrl ?? videoPath),
+                    videoPath: state.streamUrl ?? videoPath,
+                    audioUrl: state.audioUrl,
+                    httpHeaders: state.httpHeaders,
                     isFullscreen: false,
                     forcedAspectRatio: state.aspectRatio == '9:16' ? 9 / 16 : 16 / 9,
                   )
@@ -108,16 +111,16 @@ class _ReviewVideoCanvasViewState extends ConsumerState<ReviewVideoCanvasView> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.movie_filter_outlined, size: 48, color: c.textMuted),
-                        const SizedBox(height: 12),
+                        Icon(Icons.movie_filter_outlined, size: 20, color: c.textMuted),
+                        const SizedBox(height: AppSpace.md),
                         Text(
-                          'Chọn phim từ danh sách bên trái để bắt đầu',
-                          style: TextStyle(fontSize: 13, color: c.textSecondary),
+                          'Dán link phim hoặc chọn phim từ danh sách bên trái để bắt đầu',
+                          style: t.subtitle.copyWith(color: c.textSecondary, fontWeight: FontWeight.w400),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
-                          'Dùng tab Tải Video nếu bạn muốn tải phim từ liên kết Internet',
-                          style: TextStyle(fontSize: 11, color: c.textMuted),
+                          'Hỗ trợ xem & review trực tiếp từ link Stream mà không cần tải full video về máy',
+                          style: t.label.copyWith(color: c.textMuted),
                         ),
                       ],
                     ),

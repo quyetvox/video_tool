@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// Reusable Section Card used across Config Editor, Setup Screen, and Settings modals.
-/// Adheres to Apple / Dark Cinematic aesthetic with subtle borders and primary accent icons.
+/// Adheres to Hairline Design System v2 with 1px borders and neutral hierarchy.
 class SettingsSectionCard extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -18,18 +18,19 @@ class SettingsSectionCard extends StatelessWidget {
     this.subtitle,
     this.trailing,
     required this.children,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.all(AppSpace.md),
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.border, width: 0.8),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.border, width: 1),
       ),
       child: Padding(
         padding: padding,
@@ -39,35 +40,21 @@ class SettingsSectionCard extends StatelessWidget {
             // Header Row
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: c.primary.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Icon(icon, color: c.primary, size: 15),
-                ),
-                const SizedBox(width: 9),
+                Icon(icon, color: c.textSecondary, size: 14),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         title,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                          color: c.textPrimary,
-                        ),
+                        style: t.subtitle,
                       ),
                       if (subtitle != null) ...[
-                        const SizedBox(height: 1),
+                        const SizedBox(height: AppSpace.xxs),
                         Text(
                           subtitle!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: c.textMuted,
-                          ),
+                          style: t.label.copyWith(color: c.textMuted),
                         ),
                       ],
                     ],
@@ -76,7 +63,7 @@ class SettingsSectionCard extends StatelessWidget {
                 if (trailing != null) trailing!,
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             ...children,
           ],
         ),

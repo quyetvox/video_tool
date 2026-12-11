@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../utils/app_path_utils.dart';
 import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/video_player_widget.dart';
@@ -29,7 +29,8 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final state = widget.state;
     final controller = widget.controller;
     final hasOutput = state.outputVideoPath != null && File(state.outputVideoPath!).existsSync();
@@ -40,9 +41,9 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
         children: [
           // ── HEADER WITH 2-TAB SWITCHER ──
           Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.sm),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: c.border)),
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: Row(
               children: [
@@ -51,13 +52,15 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                   label: '🎬 Xuất Bản & Logs',
                   isActive: _activeTab == 0,
                   c: c,
+                  t: t,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 _buildHeaderTab(
                   index: 1,
                   label: '📋 Tiến Trình 7 Bước',
                   isActive: _activeTab == 1,
                   c: c,
+                  t: t,
                 ),
               ],
             ),
@@ -67,7 +70,7 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
           Expanded(
             child: _activeTab == 1
                 ? ListView(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     children: [
                       ReviewStepProgressWidget(
                         state: state,
@@ -76,13 +79,13 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                         onRerunStep: (stepId) => controller.rerunFromStep(stepId),
                         onDeleteStepCache: (stepId) => controller.deleteStepCache(stepId),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpace.md),
                       Container(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(AppSpace.sm),
                         decoration: BoxDecoration(
-                          color: c.surfaceLight,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: c.border),
+                          color: c.surfaceRaised,
+                          borderRadius: BorderRadius.circular(AppRadius.control),
+                          border: Border.all(color: c.border, width: 1),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,17 +93,17 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                             Row(
                               children: [
                                 Icon(Icons.folder_outlined, size: 14, color: c.textMuted),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: AppSpace.xs),
                                 Text(
                                   'Thư mục lưu trữ workspace:',
-                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textSecondary),
+                                  style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textSecondary),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppSpace.xs),
                             SelectableText(
                               controller.workspacePath,
-                              style: TextStyle(fontSize: 9.5, color: c.textMuted, fontFamily: 'monospace'),
+                              style: t.mono(size: 10, color: c.textMuted),
                             ),
                           ],
                         ),
@@ -108,32 +111,34 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                     ],
                   )
                 : ListView(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     children: [
                       // 1. KẾT QUẢ VIDEO HOẶC PREVIEW CARD
                       if (hasOutput)
                         Container(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(AppSpace.md),
                           decoration: BoxDecoration(
-                            color: c.surfaceLight,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppColors.statusCompleted.withOpacity(0.5)),
+                            color: c.surfaceRaised,
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: c.success.tint(0.45), width: 1),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.check_circle, color: AppColors.statusCompleted, size: 18),
-                                  const SizedBox(width: 8),
-                                  const Expanded(
+                                  Icon(Icons.check_circle_outline, color: c.success, size: 16),
+                                  const SizedBox(width: AppSpace.sm),
+                                  Expanded(
                                     child: Text(
                                       'Video Review Hoàn Tất!',
-                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.statusCompleted),
+                                      style: t.subtitle.copyWith(color: c.success),
                                     ),
                                   ),
-                                  IconButton(
-                                    icon: const Icon(Icons.folder_open, size: 16, color: AppColors.primary),
+                                  AppIconButton(
+                                    icon: Icons.folder_open_outlined,
+                                    size: 16,
+                                    color: c.accentText,
                                     tooltip: 'Mở thư mục chứa video',
                                     onPressed: () {
                                       AppPathUtils.openLocalFolder(state.outputVideoPath);
@@ -141,9 +146,9 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: AppSpace.sm),
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(AppRadius.control),
                                 child: AspectRatio(
                                   aspectRatio: state.aspectRatio == '9:16' ? 9 / 16 : 16 / 9,
                                   child: VideoPlayerWidget(
@@ -153,15 +158,15 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: AppSpace.sm),
                               Text(
                                 p.basename(state.outputVideoPath!),
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                                style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.text),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: AppSpace.xxs),
                               Text(
                                 state.outputVideoPath!,
-                                style: TextStyle(fontSize: 10, color: c.textMuted),
+                                style: t.caption.copyWith(color: c.textMuted),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
@@ -169,58 +174,55 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                         )
                       else
                         Container(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AppSpace.lg),
                           decoration: BoxDecoration(
-                            color: c.surfaceLight,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: c.border),
+                            color: c.surfaceRaised,
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: c.border, width: 1),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Row(
+                              Row(
                                 children: [
-                                  Icon(Icons.movie_filter_outlined, size: 18, color: AppColors.primary),
-                                  SizedBox(width: 8),
+                                  Icon(Icons.movie_filter_outlined, size: 16, color: c.accentText),
+                                  const SizedBox(width: AppSpace.sm),
                                   Text(
                                     'Thông Số Video Review Dự Kiến',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                                    style: t.bodyStrong,
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 12),
-                              _buildInfoRow(c, 'Tổng câu thoại:', '${state.segments.length} phân đoạn'),
-                              _buildInfoRow(c, 'Kho cảnh minh họa:', '${state.availableScenes.length} scenes'),
-                              _buildInfoRow(c, 'Thời lượng ước tính:', '~${(state.estimatedDurationSec / 60).toStringAsFixed(1)} phút'),
-                              _buildInfoRow(c, 'Tỷ lệ khung hình:', state.aspectRatio == '9:16' ? '9:16 Dọc (TikTok)' : '16:9 Ngang (YouTube)'),
-                              _buildInfoRow(c, 'Ngôn ngữ review:', state.targetLang.toUpperCase()),
-                              _buildInfoRow(c, 'Giọng đọc:', state.ttsVoice == 'hoai_my' ? 'Hoài My (Nữ)' : 'Nam Minh (Nam)'),
-                              _buildInfoRow(c, 'Phụ đề ASS:', state.burnSubtitles ? 'Ghép nổi (Đồng bộ TTS)' : 'Tắt'),
-                              _buildInfoRow(c, 'Inpaint xóa sub:', state.enableInpaint ? 'Bật làm mờ' : 'Tắt'),
+                              const SizedBox(height: AppSpace.md),
+                              _buildInfoRow(c, t, 'Tổng câu thoại:', '${state.segments.length} phân đoạn'),
+                              _buildInfoRow(c, t, 'Kho cảnh minh họa:', '${state.availableScenes.length} scenes'),
+                              _buildInfoRow(c, t, 'Thời lượng ước tính:', '~${(state.estimatedDurationSec / 60).toStringAsFixed(1)} phút'),
+                              _buildInfoRow(c, t, 'Tỷ lệ khung hình:', state.aspectRatio == '9:16' ? '9:16 Dọc (TikTok)' : '16:9 Ngang (YouTube)'),
+                              _buildInfoRow(c, t, 'Ngôn ngữ review:', state.targetLang.toUpperCase()),
+                              _buildInfoRow(c, t, 'Giọng đọc:', state.ttsVoice == 'hoai_my' ? 'Hoài My (Nữ)' : 'Nam Minh (Nam)'),
+                              _buildInfoRow(c, t, 'Phụ đề ASS:', state.burnSubtitles ? 'Ghép nổi (Đồng bộ TTS)' : 'Tắt'),
+                              _buildInfoRow(c, t, 'Inpaint xóa sub:', state.enableInpaint ? 'Bật làm mờ' : 'Tắt'),
                             ],
                           ),
                         ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpace.lg),
 
                       // 2. NÚT DỰNG & XUẤT VIDEO HOẶC THẺ TIẾN ĐỘ ĐANG XỬ LÝ
                       if (state.isRendering)
-                        _buildRenderingProgressCard(c, state, controller)
+                        _buildRenderingProgressCard(c, t, state, controller)
                       else
-                        SizedBox(
+                        AppButton.primary(
                           width: double.infinity,
-                          height: 42,
-                          child: AppButton.success(
-                            icon: Icons.movie_creation,
-                            label: '🎬 DỰNG & XUẤT VIDEO REVIEW',
-                            isLoading: false,
-                            onPressed: state.segments.isEmpty
-                                ? null
-                                : () => controller.startRender(),
-                          ),
+                          height: AppSize.form,
+                          icon: Icons.movie_creation_outlined,
+                          label: '🎬 DỰNG & XUẤT VIDEO REVIEW',
+                          onPressed: state.segments.isEmpty
+                              ? null
+                              : () => controller.startRender(),
                         ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpace.lg),
 
                       // 3. CONSOLE LOGS TRỰC TIẾP
                       Row(
@@ -228,16 +230,16 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                         children: [
                           Row(
                             children: [
-                              Text('Console Logs', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textSecondary)),
-                              const SizedBox(width: 8),
-                              Text('(${state.consoleLogs.length} dòng)', style: TextStyle(fontSize: 10, color: c.textMuted)),
+                              Text('Console Logs', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textSecondary)),
+                              const SizedBox(width: AppSpace.sm),
+                              Text('(${state.consoleLogs.length} dòng)', style: t.caption.copyWith(color: c.textMuted)),
                             ],
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.copy_rounded, size: 15, color: AppColors.primary),
+                          AppIconButton(
+                            icon: Icons.copy_rounded,
+                            size: 14,
+                            color: c.accentText,
                             tooltip: 'Sao chép toàn bộ logs',
-                            visualDensity: VisualDensity.compact,
-                            splashRadius: 16,
                             onPressed: state.consoleLogs.isEmpty
                                 ? null
                                 : () {
@@ -252,17 +254,17 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpace.xs),
                       Container(
                         height: 180,
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(AppSpace.sm),
                         decoration: BoxDecoration(
-                          color: Colors.black45,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: c.border),
+                          color: c.inset,
+                          borderRadius: BorderRadius.circular(AppRadius.control),
+                          border: Border.all(color: c.border, width: 1),
                         ),
                         child: state.consoleLogs.isEmpty
-                            ? Center(child: Text('Chưa có log tiến trình.', style: TextStyle(fontSize: 10, color: c.textMuted)))
+                            ? Center(child: Text('Chưa có log tiến trình.', style: t.caption.copyWith(color: c.textMuted)))
                             : ListView.builder(
                                 reverse: true,
                                 itemCount: state.consoleLogs.length,
@@ -272,11 +274,7 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
                                     padding: const EdgeInsets.symmetric(vertical: 1.5),
                                     child: SelectableText(
                                       log,
-                                      style: const TextStyle(
-                                        fontFamily: 'monospace',
-                                        fontSize: 9.5,
-                                        color: Colors.white70,
-                                      ),
+                                      style: t.mono(size: 10, color: c.textSecondary),
                                     ),
                                   );
                                 },
@@ -294,27 +292,27 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
     required int index,
     required String label,
     required bool isActive,
-    required AppFallbackPalette c,
+    required AppThemeColors c,
+    required AppText t,
   }) {
     return InkWell(
       onTap: () => setState(() => _activeTab = index),
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.primary.withOpacity(0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+          color: isActive ? c.accent.tint() : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.control),
           border: Border.all(
-            color: isActive ? AppColors.primary : Colors.transparent,
+            color: isActive ? c.accent : Colors.transparent,
             width: 1,
           ),
         ),
         child: Text(
           label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-            color: isActive ? AppColors.primary : c.textSecondary,
+          style: t.label.copyWith(
+            fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+            color: isActive ? c.accentText : c.textSecondary,
           ),
         ),
       ),
@@ -322,24 +320,18 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
   }
 
   Widget _buildRenderingProgressCard(
-    AppFallbackPalette c,
+    AppThemeColors c,
+    AppText t,
     MovieReviewState state,
     MovieReviewController controller,
   ) {
     final pctInt = (state.progress * 100).clamp(0, 100).toInt();
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
-        color: c.surfaceLight,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withOpacity(0.35)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.accent.tint(0.35), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -347,89 +339,75 @@ class _ReviewPreviewPanelState extends State<ReviewPreviewPanel> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
                   SizedBox(
                     width: 14,
                     height: 14,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                      valueColor: AlwaysStoppedAnimation<Color>(c.accent),
                     ),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   Text(
                     'Đang Dựng Video Review...',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                    style: t.bodyStrong,
                   ),
                 ],
               ),
               Text(
                 '$pctInt%',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
+                style: t.mono(
+                  size: 14,
+                  weight: FontWeight.w600,
+                  color: c.accentText,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.sm),
           ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(AppRadius.chip),
             child: LinearProgressIndicator(
               value: state.progress.clamp(0.0, 1.0),
-              minHeight: 7,
+              minHeight: 2,
               backgroundColor: c.border,
-              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+              valueColor: AlwaysStoppedAnimation<Color>(c.accent),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           Text(
             state.statusMessage.isEmpty ? 'Đang xử lý...' : state.statusMessage,
-            style: TextStyle(
-              fontSize: 11,
+            style: t.label.copyWith(
               color: c.textSecondary,
               fontStyle: FontStyle.italic,
             ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 12),
-          SizedBox(
+          const SizedBox(height: AppSpace.md),
+          AppButton(
             width: double.infinity,
-            height: 32,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.stop_circle_outlined, size: 14, color: AppColors.statusFailed),
-              label: const Text(
-                'Hủy Bỏ Tiến Trình',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.statusFailed),
-              ),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: AppColors.statusFailed.withOpacity(0.4)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                padding: EdgeInsets.zero,
-              ),
-              onPressed: controller.cancelProcess,
-            ),
+            height: AppSize.form,
+            icon: Icons.stop_circle_outlined,
+            label: 'Hủy Bỏ Tiến Trình',
+            variant: AppButtonVariant.danger,
+            onPressed: controller.cancelProcess,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(AppFallbackPalette c, String label, String value) {
+  Widget _buildInfoRow(AppThemeColors c, AppText t, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.5),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(fontSize: 11, color: c.textSecondary)),
-          Text(value, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+          Text(label, style: t.label.copyWith(color: c.textSecondary)),
+          Text(value, style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.text)),
         ],
       ),
     );

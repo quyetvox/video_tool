@@ -245,6 +245,125 @@ void main() {
       expect(copy.originalAudioVolume, 0.0);
       expect(copy.bgmVolume, 0.15);
     });
+
+    test('MovieReviewState remote stream fields and plot-aware segment metadata roundtrip', () {
+      const streamState = MovieReviewState(
+        videoUrl: 'https://www.youtube.com/watch?v=abc123',
+        streamUrl: 'https://cdn.example.com/video.mp4',
+        audioUrl: 'https://cdn.example.com/audio.m4a',
+        thumbnailUrl: 'https://cdn.example.com/thumb.jpg',
+        httpHeaders: {'Referer': 'https://www.youtube.com/'},
+      );
+      expect(streamState.isRemoteStream, isTrue);
+
+      final localReset = streamState.copyWith(
+        videoPath: '/local/movie.mp4',
+        clearStreamInfo: true,
+      );
+      expect(localReset.isRemoteStream, isFalse);
+      expect(localReset.videoUrl, isNull);
+      expect(localReset.streamUrl, isNull);
+      expect(localReset.audioUrl, isNull);
+      expect(localReset.httpHeaders, isNull);
+
+      const scene = SceneMeta(
+        sceneId: 7,
+        startSec: 120.0,
+        endSec: 126.0,
+        duration: 6.0,
+        imagePath: 'scene_0007.jpg',
+        act: 'storytelling',
+        plotRole: 'main_plot',
+        importanceScore: 10,
+      );
+      const seg = ScriptSegment(
+        id: 2,
+        section: 'storytelling',
+        voiceoverText: 'Nhân vật chính phát hiện sự thật.',
+        scenesToUse: [scene],
+        sourceTimeRange: '100-200',
+        anchoredSceneIds: [7, 8],
+      );
+      final json = seg.toJson();
+      final restored = ScriptSegment.fromJson(json, [scene]);
+      expect(restored.sourceTimeRange, '100-200');
+      expect(restored.anchoredSceneIds, [7, 8]);
+      expect(restored.scenesToUse.first.plotRole, 'main_plot');
+      expect(restored.scenesToUse.first.importanceScore, 10);
+    });
+
+    test('Multi-Episode Series Mode state, episode scene matching, and keyframe path resolution', () {
+      const ep1Scene = SceneMeta(
+        sceneId: 1,
+        startSec: 10.0,
+        endSec: 15.0,
+        duration: 5.0,
+        imagePath: 'scene_0001.jpg',
+        act: 'hook',
+        episode: 1,
+      );
+      const ep2Scene = SceneMeta(
+        sceneId: 1,
+        startSec: 20.0,
+        endSec: 26.0,
+        duration: 6.0,
+        imagePath: 'scene_0001.jpg',
+        act: 'storytelling',
+        episode: 2,
+      );
+
+      expect(
+        ep1Scene.resolveKeyframeFile('/ws/series_root').path,
+        endsWith('ep01/keyframes/scene_0001.jpg'),
+      );
+      expect(
+        ep2Scene.resolveKeyframeFile('/ws/series_root').path,
+        endsWith('ep02/keyframes/scene_0001.jpg'),
+      );
+
+      final segEp2 = ScriptSegment.fromJson({
+        'id': 5,
+        'section': 'story',
+        'episode': 2,
+        'voiceover_text': 'Sang tập 2, nhân vật đối mặt thử thách mới.',
+        'scenes_to_use': [
+          {'scene_id': 1, 'episode': 2, 'start_sec': 20.0, 'end_sec': 25.0}
+        ],
+      }, [ep1Scene, ep2Scene]);
+
+      expect(segEp2.section, 'storytelling');
+      expect(segEp2.episode, 2);
+      expect(segEp2.scenesToUse.length, 1);
+      expect(segEp2.scenesToUse.first.episode, 2);
+      expect(segEp2.scenesToUse.first.imagePath, 'scene_0001.jpg');
+
+      final serialized = segEp2.toJson();
+      expect(serialized['episode'], 2);
+      expect((serialized['scenes_to_use'] as List).first['episode'], 2);
+
+      const seriesState = MovieReviewState(
+        isSeriesMode: true,
+        seriesName: 'Harry Potter Series',
+        episodes: [
+          '/tmp/ep1.mp4',
+          'https://example.com/ep2',
+        ],
+      );
+      expect(seriesState.hasValidSource, isTrue);
+      expect(seriesState.seriesName, 'Harry Potter Series');
+      expect(seriesState.episodes.length, 2);
+      expect(seriesState.numWorkers, 6);
+      expect(seriesState.translatorType, 'ollama');
+
+      final updatedPerf = seriesState.copyWith(
+        numWorkers: 8,
+        translatorType: 'gemini',
+        aiModel: 'gemini-3.5-flash-lite',
+      );
+      expect(updatedPerf.numWorkers, 8);
+      expect(updatedPerf.translatorType, 'gemini');
+      expect(updatedPerf.aiModel, 'gemini-3.5-flash-lite');
+    });
   });
 }
 

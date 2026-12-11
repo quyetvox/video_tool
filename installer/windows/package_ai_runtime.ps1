@@ -33,6 +33,10 @@ if (-not (Test-Path $PYTHON_EXE)) {
 }
 
 Write-Host "Using Python engine: $PYTHON_EXE" -ForegroundColor Cyan
+$PY_VER = (& "$PYTHON_EXE" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')").Trim()
+if ($PY_VER -ne "3.11") {
+    Write-Error "[ERROR] Target embedded runtime is Python 3.11, found $PY_VER at $PYTHON_EXE."
+}
 
 $STAGING_DIR = "$ROOT_DIR\dist\ai_runtime_win_staging"
 $SITE_PACKAGES = "$STAGING_DIR\site-packages"
@@ -43,18 +47,49 @@ if (Test-Path $STAGING_DIR) {
 New-Item -ItemType Directory -Path $SITE_PACKAGES -Force | Out-Null
 
 $REQ_AI = "$ROOT_DIR\py_engine\requirements-ai-windows.txt"
+if (-not (Test-Path $REQ_AI)) {
+    Write-Error "[ERROR] Missing Windows AI requirements file: $REQ_AI"
+}
 Write-Host "Installing AI runtime packages into staging ($SITE_PACKAGES)..." -ForegroundColor Yellow
-& "$PYTHON_EXE" -m pip install --no-cache-dir --target "$SITE_PACKAGES" -r "$REQ_AI"
+& "$PYTHON_EXE" -m pip install --no-cache-dir --upgrade --target "$SITE_PACKAGES" -r "$REQ_AI"
+Get-ChildItem -Path $SITE_PACKAGES -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-# Write metadata
+# Write metadata (UTF-8 without BOM)
 $MANIFEST = @{
     "version" = "1.0.0"
     "platform" = "windows-x64"
     "type" = "ai_runtime"
-    "packages" = @("torch", "torchaudio", "demucs", "openai-whisper", "scipy", "opencv-python", "soundfile", "rapidocr-onnxruntime")
+    "python_version" = "3.11"
+    "packages" = @(
+        "torch",
+        "torchaudio",
+        "demucs",
+        "openai-whisper",
+        "numpy",
+        "soundfile",
+        "scipy",
+        "opencv-python-headless",
+        "rapidocr-onnxruntime",
+        "pillow",
+        "playwright"
+    )
+    "required_imports" = @(
+        "torch",
+        "torchaudio",
+        "demucs",
+        "whisper",
+        "numpy",
+        "soundfile",
+        "scipy",
+        "cv2",
+        "rapidocr_onnxruntime",
+        "PIL",
+        "playwright"
+    )
 } | ConvertTo-Json -Depth 3
 
-Set-Content -Path "$STAGING_DIR\runtime_info.json" -Value $MANIFEST -Encoding UTF8
+$UTF8_NO_BOM = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText("$STAGING_DIR\runtime_info.json", $MANIFEST, $UTF8_NO_BOM)
 
 # Compress to Zip
 $ZIP_OUTPUT = "$OutputDir\SubVideo-AI-Runtime-Win64.zip"

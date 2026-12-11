@@ -1,6 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../core/app_constants.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
+import 'app_kit.dart';
 
 class PaywallDialog extends StatelessWidget {
   final String featureName;
@@ -41,41 +44,35 @@ class PaywallDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
     return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: Container(
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
+      ),
+      insetPadding: const EdgeInsets.all(AppSpace.lg),
+      child: SizedBox(
         width: 480,
-        decoration: BoxDecoration(
-          color: const Color(0xFF131722),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFD97706).withOpacity(0.4), width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFD97706).withOpacity(0.12),
-              blurRadius: 28,
-              spreadRadius: 2,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 1. Header Banner
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF2A1C0E), Color(0xFF1E1914)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.lg,
+              ),
+              decoration: BoxDecoration(
+                color: c.surfaceRaised,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(AppRadius.card),
                 ),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
                 border: Border(
-                  bottom: BorderSide(color: Color(0xFF3B2A15), width: 1),
+                  bottom: BorderSide(color: c.border, width: 1),
                 ),
               ),
               child: Row(
@@ -84,65 +81,46 @@ class PaywallDialog extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFF59E0B).withOpacity(0.3),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      color: c.accent.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: c.accent.tint(.28), width: 1),
                     ),
-                    child: const Icon(Icons.workspace_premium, color: Colors.white, size: 22),
+                    child: Icon(
+                      Icons.workspace_premium_outlined,
+                      color: c.accentText,
+                      size: 20,
+                    ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            const Text(
+                            Text(
                               'Tính Năng Pro Studio',
-                              style: TextStyle(
-                                color: Color(0xFFFBBF24),
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.3,
-                              ),
+                              style: t.title.copyWith(color: c.accentText),
                             ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFD97706).withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: const Color(0xFFD97706).withOpacity(0.4), width: 0.8),
-                              ),
-                              child: const Text(
-                                '299.000đ/năm',
-                                style: TextStyle(color: Color(0xFFFCD34D), fontSize: 10, fontWeight: FontWeight.w600),
-                              ),
+                            const SizedBox(width: AppSpace.sm),
+                            const AppStatusBadge(
+                              label: '299.000đ/năm',
+                              type: AppStatusType.pending,
                             ),
                           ],
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
                           featureDescription ?? 'Nâng cấp để mở khóa toàn bộ sức mạnh xử lý video AI',
-                          style: const TextStyle(color: Color(0xFF9CA3AF), fontSize: 11.5),
+                          style: t.label.copyWith(color: c.textSecondary),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Color(0xFF9CA3AF), size: 18),
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    tooltip: 'Đóng',
                     onPressed: () => Navigator.of(context).pop(),
-                    splashRadius: 16,
                   ),
                 ],
               ),
@@ -150,37 +128,37 @@ class PaywallDialog extends StatelessWidget {
 
             // 2. Feature Box
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpace.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1E2230),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF374151)),
+                      color: c.inset,
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: c.border, width: 1),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.lock_outline, color: Color(0xFFF59E0B), size: 18),
-                        const SizedBox(width: 10),
+                        Icon(Icons.lock_outline, color: c.accentText, size: 18),
+                        const SizedBox(width: AppSpace.md),
                         Expanded(
                           child: RichText(
                             text: TextSpan(
-                              style: const TextStyle(fontSize: 12.5, color: Color(0xFFE5E7EB), height: 1.4),
+                              style: t.body.copyWith(color: c.textSecondary),
                               children: [
                                 const TextSpan(text: 'Tính năng '),
                                 TextSpan(
                                   text: featureName,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFBBF24)),
+                                  style: t.bodyStrong.copyWith(color: c.accentText),
                                 ),
                                 const TextSpan(
                                   text: ' chỉ áp dụng cho tài khoản ',
                                 ),
-                                const TextSpan(
+                                TextSpan(
                                   text: 'Gói Pro Studio',
-                                  style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                                  style: t.bodyStrong.copyWith(color: c.text),
                                 ),
                                 const TextSpan(text: ' trở lên.'),
                               ],
@@ -191,56 +169,42 @@ class PaywallDialog extends StatelessWidget {
                     ),
                   ),
 
-                  const SizedBox(height: 16),
-                  const Text(
+                  const SizedBox(height: AppSpace.lg),
+                  Text(
                     'ĐẶC QUYỀN GÓI PRO STUDIO:',
-                    style: TextStyle(
-                      color: Color(0xFF9CA3AF),
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
+                    style: t.caption.copyWith(
+                      color: c.textMuted,
+                      letterSpacing: 0.6,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpace.md),
 
-                  _buildBenefitRow(Icons.auto_awesome, 'Xử lý chuyên sâu video siêu dài 2 - 3 giờ (tự động phân đoạn)'),
-                  const SizedBox(height: 8),
-                  _buildBenefitRow(Icons.replay_circle_filled_outlined, 'Cơ chế Resume thông minh khôi phục tiến trình khi gián đoạn'),
-                  const SizedBox(height: 8),
-                  _buildBenefitRow(Icons.playlist_play, 'Tải & xử lý hàng loạt video tuần tự theo danh sách'),
-                  const SizedBox(height: 8),
-                  _buildBenefitRow(Icons.devices, 'Kích hoạt đồng thời 2 thiết bị độc lập (1 Mac + 1 PC)'),
-                  const SizedBox(height: 8),
-                  _buildBenefitRow(Icons.support_agent, 'Hỗ trợ kỹ thuật cấu hình trực tiếp qua Ultraview / AnyDesk'),
+                  _buildBenefitRow(context, Icons.auto_awesome_outlined, 'Xử lý chuyên sâu video siêu dài 2 - 3 giờ (tự động phân đoạn)'),
+                  const SizedBox(height: AppSpace.sm),
+                  _buildBenefitRow(context, Icons.replay_circle_filled_outlined, 'Cơ chế Resume thông minh khôi phục tiến trình khi gián đoạn'),
+                  const SizedBox(height: AppSpace.sm),
+                  _buildBenefitRow(context, Icons.playlist_play_outlined, 'Tải & xử lý hàng loạt video tuần tự theo danh sách'),
+                  const SizedBox(height: AppSpace.sm),
+                  _buildBenefitRow(context, Icons.devices_outlined, 'Kích hoạt đồng thời 2 thiết bị độc lập (1 Mac + 1 PC)'),
+                  const SizedBox(height: AppSpace.sm),
+                  _buildBenefitRow(context, Icons.support_agent_outlined, 'Hỗ trợ kỹ thuật cấu hình trực tiếp qua Ultraview / AnyDesk'),
 
-                  const SizedBox(height: 22),
+                  const SizedBox(height: AppSpace.xl),
 
                   // 3. Action Buttons
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      TextButton(
+                      AppButton.ghost(
+                        label: 'Để sau',
+                        height: AppSize.form,
                         onPressed: () => Navigator.of(context).pop(),
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFF9CA3AF),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        ),
-                        child: const Text('Để sau', style: TextStyle(fontSize: 12.5)),
                       ),
-                      const SizedBox(width: 10),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFD97706),
-                          foregroundColor: Colors.white,
-                          elevation: 2,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        icon: const Icon(Icons.rocket_launch, size: 15, color: Colors.white),
-                        label: const Text(
-                          'Nâng Cấp Pro Studio Ngay',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white),
-                        ),
+                      const SizedBox(width: AppSpace.sm),
+                      AppButton.primary(
+                        icon: Icons.rocket_launch_outlined,
+                        label: 'Nâng Cấp Pro Studio Ngay',
+                        height: AppSize.form,
                         onPressed: () {
                           Navigator.of(context).pop();
                           _openBrowser(AppConstants.pricingUrl);
@@ -257,16 +221,18 @@ class PaywallDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildBenefitRow(IconData icon, String text) {
+  Widget _buildBenefitRow(BuildContext context, IconData icon, String text) {
+    final c = context.colors;
+    final t = context.text;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: const Color(0xFFF59E0B), size: 14),
-        const SizedBox(width: 8),
+        Icon(icon, color: c.accentText, size: 14),
+        const SizedBox(width: AppSpace.sm),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: Color(0xFFD1D5DB), fontSize: 11.5, height: 1.3),
+            style: t.body.copyWith(color: c.textSecondary),
           ),
         ),
       ],

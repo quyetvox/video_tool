@@ -95,6 +95,53 @@ class TtsStudioController extends StateNotifier<TtsStudioState> {
     return null;
   }
 
+  /// Calls Python TTS Studio backend via persistent JSON-RPC daemon with automatic Process.run fallback.
+  Future<Map<String, dynamic>?> _invokeTtsTool(
+    String action,
+    Map<String, dynamic> rpcParams,
+    Future<List<String>> Function() buildFallbackArgs,
+  ) async {
+    if (PythonBridge.isDaemonEnabled) {
+      try {
+        return await PythonBridge.callRpc('tts_preview', {
+          'action': action,
+          ...rpcParams,
+        });
+      } on DaemonRpcException catch (e) {
+        if (!e.isTransportError && !e.isMethodNotFound) {
+          return {'success': false, 'error': e.message};
+        }
+        // Fallback to Process.run below on transport failure or missing method
+      } catch (_) {
+        // Fallback to Process.run below
+      }
+    }
+
+    final rootDir = PythonBridge.resolveRootDir();
+    final pythonBin = PythonBridge.resolvePythonBin();
+    final toolScript = _resolveToolScript();
+    final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
+    final extraArgs = await buildFallbackArgs();
+
+    final res = await Process.run(
+      pythonBin,
+      [toolScript, '--action', action, ...extraArgs],
+      environment: env,
+      workingDirectory: rootDir,
+    );
+
+    final parsed = _parseJsonOutput(res.stdout.toString());
+    if (res.exitCode == 0 && parsed != null) {
+      return parsed;
+    }
+    final err = parsed?['error']?.toString() ??
+        (res.stderr.toString().trim().isNotEmpty ? res.stderr.toString().trim() : null);
+    if (err != null) {
+      return {'success': false, 'error': err};
+    }
+    return parsed;
+  }
+
   @override
   void dispose() {
     _playerSub?.cancel();
@@ -105,30 +152,32 @@ class TtsStudioController extends StateNotifier<TtsStudioState> {
   /// Tự động nạp toàn bộ danh mục giọng (chuẩn + cá nhân hóa VieNeu-TTS) từ python backend
   Future<void> loadAvailableVoices() async {
     try {
-      final rootDir = PythonBridge.resolveRootDir();
-      final pythonBin = PythonBridge.resolvePythonBin();
-      final scriptPath = _resolveToolScript();
-      final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
-
-      final res = await Process.run(
-        pythonBin,
-        [scriptPath, '--action', 'get_voices'],
-        environment: env,
-        workingDirectory: rootDir,
-      );
-
-      if (res.exitCode == 0) {
-        final parsed = _parseJsonOutput(res.stdout);
-        if (parsed != null && parsed['voices'] is List) {
-          final list = (parsed['voices'] as List)
-              .map((e) => TtsVoice.fromJson(e as Map<String, dynamic>))
-              .toList();
-          if (list.isNotEmpty) {
-            state = state.copyWith(availableVoices: list);
-          }
+      final parsed = await _invokeTtsTool('get_voices', const {}, () async => const []);
+      if (parsed != null && parsed['voices'] is List) {
+        final list = (parsed['voices'] as List)
+            .map((e) => TtsVoice.fromJson(e as Map<String, dynamic>))
+            .toList();
+        if (list.isNotEmpty) {
+          state = state.copyWith(availableVoices: list);
         }
       }
     } catch (_) {}
+  }
+
+  /// Xóa bộ nhớ đệm TTS Studio
+  Future<bool> clearCache() async {
+    try {
+      final data = await _invokeTtsTool('clear_cache', const {}, () async => const []);
+      if (data != null && data['success'] == true) {
+        final deleted = data['deleted_files'] ?? 0;
+        final freedMb = data['freed_mb'] ?? 0;
+        state = state.copyWith(
+          statusMessage: 'Đã dọn $deleted tệp cache TTS ($freedMb MB).',
+        );
+        return true;
+      }
+    } catch (_) {}
+    return false;
   }
 
   /// Huấn luyện / nhân bản giọng nói mới bằng VieNeu-TTS và tự động cập nhật danh mục giọng
@@ -279,17 +328,15 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
     );
 
     try {
-      final rootDir = PythonBridge.resolveRootDir();
-      final pythonBin = PythonBridge.resolvePythonBin();
-      final toolScript = _resolveToolScript();
-      final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
-
-      final res = await Process.run(
-        pythonBin,
-        [
-          toolScript,
-          '--action',
-          'import_narration',
+      final data = await _invokeTtsTool(
+        'import_narration',
+        {
+          'input_json': filePath,
+          'text': content,
+          'speed': state.defaultSpeed,
+          'pause': state.pauseSec,
+        },
+        () async => [
           '--input-json',
           filePath,
           '--speed',
@@ -297,12 +344,9 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
           '--pause',
           state.pauseSec.toString(),
         ],
-        environment: env,
-        workingDirectory: rootDir,
       );
 
-      final data = _parseJsonOutput(res.stdout as String);
-      if (res.exitCode == 0 && data != null && data['success'] == true) {
+      if (data != null && data['success'] == true) {
         final rawSegs = (data['segments'] as List?) ?? [];
         final segItems = rawSegs.map((s) => TtsSegmentItem.fromJson(s as Map<String, dynamic>)).toList();
         final totalWords = segItems.fold<int>(0, (sum, item) => sum + item.wordCount);
@@ -341,35 +385,30 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
 
     File? tempFile;
     try {
-      final rootDir = PythonBridge.resolveRootDir();
-      final pythonBin = PythonBridge.resolvePythonBin();
-      final toolScript = _resolveToolScript();
-      final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
-
-      // Ghi ra file tạm để tránh giới hạn kích thước tham số CLI đối với kịch bản lớn
-      final tempDir = Directory.systemTemp;
-      tempFile = File(p.join(tempDir.path, 'tts_script_${DateTime.now().millisecondsSinceEpoch}.txt'));
-      await tempFile.writeAsString(script, encoding: utf8);
-
-      final res = await Process.run(
-        pythonBin,
-        [
-          toolScript,
-          '--action',
-          'split_script',
-          '--input-json',
-          tempFile.path,
-          '--speed',
-          state.defaultSpeed.toString(),
-          '--pause',
-          state.pauseSec.toString(),
-        ],
-        environment: env,
-        workingDirectory: rootDir,
+      final data = await _invokeTtsTool(
+        'split_script',
+        {
+          'text': script,
+          'speed': state.defaultSpeed,
+          'pause': state.pauseSec,
+        },
+        () async {
+          // Ghi ra file tạm để tránh giới hạn kích thước tham số CLI đối với kịch bản lớn
+          final tempDir = Directory.systemTemp;
+          tempFile = File(p.join(tempDir.path, 'tts_script_${DateTime.now().millisecondsSinceEpoch}.txt'));
+          await tempFile!.writeAsString(script, encoding: utf8);
+          return [
+            '--input-json',
+            tempFile!.path,
+            '--speed',
+            state.defaultSpeed.toString(),
+            '--pause',
+            state.pauseSec.toString(),
+          ];
+        },
       );
 
-      final data = _parseJsonOutput(res.stdout as String);
-      if (res.exitCode == 0 && data != null && data['success'] == true) {
+      if (data != null && data['success'] == true) {
         final rawSegs = (data['segments'] as List?) ?? [];
         final segItems = rawSegs.map((s) => TtsSegmentItem.fromJson(s as Map<String, dynamic>)).toList();
         final hasExplicit = segItems.any((s) => s.startSec > 0 || s.endSec > 0);
@@ -383,8 +422,7 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
         return;
       }
 
-      final errorMsg = data?['error']?.toString() ??
-          (res.stderr.toString().trim().isNotEmpty ? res.stderr.toString().trim() : 'Lỗi phân tách không xác định');
+      final errorMsg = data?['error']?.toString() ?? 'Lỗi phân tách không xác định';
 
       state = state.copyWith(
         isSplitting: false,
@@ -396,9 +434,10 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
         statusMessage: 'Lỗi ngoại lệ khi phân tách: $e',
       );
     } finally {
-      if (tempFile != null && tempFile.existsSync()) {
+      final f = tempFile;
+      if (f != null && f.existsSync()) {
         try {
-          tempFile.deleteSync();
+          f.deleteSync();
         } catch (_) {}
       }
     }
@@ -484,11 +523,6 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
     );
 
     try {
-      final rootDir = PythonBridge.resolveRootDir();
-      final pythonBin = PythonBridge.resolvePythonBin();
-      final toolScript = _resolveToolScript();
-      final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
-
       final voice = seg.voice ?? state.defaultVoice;
       final baseSpeed = seg.speed ?? state.defaultSpeed;
       final pitch = seg.pitch ?? state.defaultPitch;
@@ -504,12 +538,15 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
         }
       }
 
-      final res = await Process.run(
-        pythonBin,
-        [
-          toolScript,
-          '--action',
-          'preview_segment',
+      final data = await _invokeTtsTool(
+        'preview_segment',
+        {
+          'text': seg.text,
+          'voice': voice,
+          'speed': double.parse(appliedSpeed.toStringAsFixed(2)),
+          'pitch': pitch,
+        },
+        () async => [
           '--text',
           seg.text,
           '--voice',
@@ -519,12 +556,9 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
           '--pitch',
           pitch.toString(),
         ],
-        environment: env,
-        workingDirectory: rootDir,
       );
 
-      final data = _parseJsonOutput(res.stdout as String);
-      if (res.exitCode == 0 && data != null && data['success'] == true) {
+      if (data != null && data['success'] == true) {
         final audioPath = data['audio_path'] as String;
         final duration = (data['duration'] as num?)?.toDouble() ?? 0.0;
 
@@ -548,8 +582,7 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
         return;
       }
 
-      final errorMsg = data?['error']?.toString() ??
-          (res.stderr.toString().trim().isNotEmpty ? res.stderr.toString().trim() : 'Không thể tạo âm thanh');
+      final errorMsg = data?['error']?.toString() ?? 'Không thể tạo âm thanh';
 
       final updatedFail = List<TtsSegmentItem>.from(state.segments);
       updatedFail[segIdx] = seg.copyWith(isSynthesizing: false);
@@ -579,11 +612,6 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
     );
 
     try {
-      final rootDir = PythonBridge.resolveRootDir();
-      final pythonBin = PythonBridge.resolvePythonBin();
-      final toolScript = _resolveToolScript();
-      final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
-
       final lower = voiceId.toLowerCase();
       final isVi = lower.startsWith('vi-') ||
           lower.contains('banmai') ||
@@ -595,12 +623,15 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
           ? 'Xin chào, đây là giọng đọc thử nghiệm của Sub-Video.'
           : 'Hello, this is a sample of this voice on Sub-Video.';
 
-      final res = await Process.run(
-        pythonBin,
-        [
-          toolScript,
-          '--action',
-          'preview_segment',
+      final data = await _invokeTtsTool(
+        'preview_segment',
+        {
+          'text': sampleText,
+          'voice': voiceId,
+          'speed': state.defaultSpeed,
+          'pitch': state.defaultPitch,
+        },
+        () async => [
           '--text',
           sampleText,
           '--voice',
@@ -610,12 +641,9 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
           '--pitch',
           state.defaultPitch.toString(),
         ],
-        environment: env,
-        workingDirectory: rootDir,
       );
 
-      final data = _parseJsonOutput(res.stdout as String);
-      if (res.exitCode == 0 && data != null && data['success'] == true) {
+      if (data != null && data['success'] == true) {
         final audioPath = data['audio_path'] as String;
         state = state.copyWith(statusMessage: 'Đang phát mẫu giọng: $voiceId');
         if (File(audioPath).existsSync()) {
@@ -661,11 +689,6 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
     );
 
     try {
-      final rootDir = PythonBridge.resolveRootDir();
-      final pythonBin = PythonBridge.resolvePythonBin();
-      final toolScript = _resolveToolScript();
-      final env = PythonBridge.buildEnvironment(rootDir: rootDir, pythonBin: pythonBin);
-
       final tempDir = Directory(p.join(Directory.systemTemp.path, 'subvideo_tts_render_${DateTime.now().millisecondsSinceEpoch}'));
       if (!tempDir.existsSync()) tempDir.createSync(recursive: true);
 
@@ -688,12 +711,16 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
       final manifestFile = File(p.join(tempDir.path, 'render_manifest.json'));
       manifestFile.writeAsStringSync(json.encode(manifestData));
 
-      final res = await Process.run(
-        pythonBin,
-        [
-          toolScript,
-          '--action',
-          'render_full',
+      final data = await _invokeTtsTool(
+        'render_full',
+        {
+          'input_json': manifestFile.path,
+          'manifest': manifestData,
+          'output_audio': outAudio,
+          'output_srt': outSrt,
+          'output_vtt': outVtt,
+        },
+        () async => [
           '--input-json',
           manifestFile.path,
           '--output-audio',
@@ -703,12 +730,9 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
           '--output-vtt',
           outVtt,
         ],
-        environment: env,
-        workingDirectory: rootDir,
       );
 
-      final data = _parseJsonOutput(res.stdout as String);
-      if (res.exitCode == 0 && data != null && data['success'] == true) {
+      if (data != null && data['success'] == true) {
         final totalDur = (data['total_duration'] as num?)?.toDouble() ?? 0.0;
         final rawSegs = (data['segments'] as List?) ?? [];
         final updatedSegs = rawSegs.isNotEmpty
@@ -726,8 +750,7 @@ Chúc bạn tạo ra những video tuyệt vời cùng Sub-Video!''';
         return true;
       }
 
-      final errorMsg = data?['error']?.toString() ??
-          (res.stderr.toString().trim().isNotEmpty ? res.stderr.toString().trim() : 'Lỗi xuất audio');
+      final errorMsg = data?['error']?.toString() ?? 'Lỗi xuất audio';
 
       state = state.copyWith(
         isRenderingFull: false,

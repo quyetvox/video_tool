@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../core/file_service.dart';
 import '../../../core/python_bridge.dart';
 import '../../../models/app_config.dart';
@@ -16,41 +16,45 @@ class VideoEditorDialogs {
     final controller = TextEditingController(text: file.basename);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: AppColors.border),
-        ),
-        title: const Text(
-          'Đổi Tên File',
-          style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-        ),
-        content: AppTextField(
-          controller: controller,
-          autofocus: true,
-          height: 34,
-          hint: 'Nhập tên video mới...',
-        ),
-        actions: [
-          AppButton.ghost(
-            label: 'Hủy',
-            onPressed: () => Navigator.pop(ctx),
+      builder: (ctx) {
+        final c = ctx.colors;
+        final t = ctx.text;
+        return AlertDialog(
+          backgroundColor: c.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            side: BorderSide(color: c.border),
           ),
-          const SizedBox(width: 6),
-          AppButton.primary(
-            label: 'Đổi Tên',
-            onPressed: () {
-              final newName = controller.text.trim();
-              if (newName.isNotEmpty && newName != file.basename) {
-                FileService.renameVideoFile(file.fullPath, newName);
-                onRenamed();
-              }
-              Navigator.pop(ctx);
-            },
+          title: Text(
+            'Đổi Tên File',
+            style: t.subtitle.copyWith(color: c.text),
           ),
-        ],
-      ),
+          content: AppTextField(
+            controller: controller,
+            autofocus: true,
+            height: AppSize.form,
+            hint: 'Nhập tên video mới...',
+          ),
+          actions: [
+            AppButton.ghost(
+              label: 'Hủy',
+              onPressed: () => Navigator.pop(ctx),
+            ),
+            const SizedBox(width: AppSpace.xs),
+            AppButton.primary(
+              label: 'Đổi Tên',
+              onPressed: () {
+                final newName = controller.text.trim();
+                if (newName.isNotEmpty && newName != file.basename) {
+                  FileService.renameVideoFile(file.fullPath, newName);
+                  onRenamed();
+                }
+                Navigator.pop(ctx);
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 

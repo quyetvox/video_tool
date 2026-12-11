@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
 import '../models/video_file.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/time_format_utils.dart';
 import 'app_kit.dart';
 import 'video_thumbnail_widget.dart';
@@ -35,60 +36,53 @@ class VideoCardWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final c = context.colors;
+    final t = context.text;
 
     Color badgeColor;
     String badgeText;
     switch (video.category) {
       case VideoCategory.src:
-        badgeColor = Colors.blue;
+        badgeColor = c.info;
         badgeText = 'GỐC (SRC)';
         break;
       case VideoCategory.cut:
-        badgeColor = Colors.orange;
+        badgeColor = c.warning;
         badgeText = 'ĐÃ CẮT (CUT)';
         break;
       case VideoCategory.merge:
-        badgeColor = Colors.purple;
+        badgeColor = c.ai;
         badgeText = 'ĐÃ GHÉP';
         break;
       case VideoCategory.output:
-        badgeColor = Colors.green;
+        badgeColor = c.success;
         badgeText = 'XUẤT (OUTPUT)';
         break;
       case VideoCategory.workspace:
-        badgeColor = Colors.grey;
+        badgeColor = c.textMuted;
         badgeText = 'WORKSPACE';
         break;
       case VideoCategory.cloudOnly:
-        badgeColor = Colors.indigo;
+        badgeColor = c.info;
         badgeText = 'CLOUD ONLY';
         break;
     }
 
     return Card(
-      elevation: isSelected ? 4 : 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         side: BorderSide(
-          color: isSelected
-              ? AppColors.primary
-              : isRunning
-                  ? AppColors.primary
-                  : isDark
-                      ? AppColors.border
-                      : const Color(0xFFE2E8F0),
-          width: isSelected || isRunning ? 1.5 : 0.8,
+          color: (isSelected || isRunning) ? c.accent : c.border,
+          width: 1,
         ),
       ),
-      color: isSelected
-          ? (isDark ? AppColors.surfaceLight : const Color(0xFFE0F2FE))
-          : (isDark ? AppColors.surfaceDark : Colors.white),
+      color: isSelected ? c.surfaceRaised : c.surface,
       child: InkWell(
         onTap: onSelect,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpace.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -96,41 +90,39 @@ class VideoCardWidget extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
-                      color: badgeColor.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: badgeColor.withOpacity(0.4)),
+                      color: badgeColor.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: badgeColor.tint(0.28)),
                     ),
                     child: Text(
                       badgeText,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                      style: t.caption.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: badgeColor,
                       ),
                     ),
                   ),
                   if (video.sizeBytes >= 1024 * 1024 * 1024) ...[
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.xs),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                       decoration: BoxDecoration(
-                        color: Colors.purpleAccent.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: Colors.purpleAccent.withOpacity(0.4)),
+                        color: c.ai.tint(),
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: c.ai.tint(0.28)),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.auto_awesome_motion, size: 10, color: Colors.purpleAccent),
-                          SizedBox(width: 3),
+                          Icon(Icons.auto_awesome_motion_outlined, size: 12, color: c.ai),
+                          const SizedBox(width: AppSpace.xxs),
                           Text(
                             'VIDEO LỚN (CHUNKER)',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.purpleAccent,
+                            style: t.caption.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: c.ai,
                             ),
                           ),
                         ],
@@ -139,16 +131,17 @@ class VideoCardWidget extends StatelessWidget {
                   ],
                   const Spacer(),
                   if (isRunning) ...[
-                    const SizedBox(
+                    SizedBox(
                       width: 14,
                       height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: c.accent),
                     ),
-                    const SizedBox(width: 6),
-                    const Text('Đang chạy...', style: TextStyle(fontSize: 10, color: Colors.blueAccent)),
+                    const SizedBox(width: AppSpace.xs),
+                    Text('Đang chạy...', style: t.caption.copyWith(color: c.info)),
                   ] else ...[
                     PopupMenuButton<String>(
-                      icon: const Icon(Icons.more_vert, size: 18),
+                      icon: Icon(Icons.more_vert_outlined, size: 16, color: c.textSecondary),
+                      tooltip: 'Tùy chọn video',
                       padding: EdgeInsets.zero,
                       onSelected: (val) {
                         switch (val) {
@@ -176,74 +169,74 @@ class VideoCardWidget extends StatelessWidget {
                         }
                       },
                       itemBuilder: (context) => [
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'voice',
                           child: Row(
                             children: [
-                              Icon(Icons.mic, size: 16, color: AppColors.primary),
-                              SizedBox(width: 8),
-                              Text('Dịch Voice (Whisper + Demucs + TTS)'),
+                              Icon(Icons.mic_outlined, size: 16, color: c.accentText),
+                              const SizedBox(width: AppSpace.sm),
+                              Text('Dịch Voice (Whisper + Demucs + TTS)', style: t.body),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'ocr',
                           child: Row(
                             children: [
-                              Icon(Icons.subtitles, size: 16, color: AppColors.primary),
-                              SizedBox(width: 8),
-                              Text('Dịch Sub Hardsub (OCR Only ~0s)'),
+                              Icon(Icons.subtitles_outlined, size: 16, color: c.accentText),
+                              const SizedBox(width: AppSpace.sm),
+                              Text('Dịch Sub Hardsub (OCR Only ~0s)', style: t.body),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'resume',
                           child: Row(
                             children: [
-                              Icon(Icons.replay, size: 16, color: Colors.greenAccent),
-                              SizedBox(width: 8),
-                              Text('Resume Pipeline'),
+                              Icon(Icons.replay_outlined, size: 16, color: c.success),
+                              const SizedBox(width: AppSpace.sm),
+                              Text('Resume Pipeline', style: t.body),
                             ],
                           ),
                         ),
                         const PopupMenuDivider(),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'sub',
                           child: Row(
                             children: [
-                              Icon(Icons.edit_note, size: 16),
-                              SizedBox(width: 8),
-                              Text('Chỉnh sửa phụ đề s08'),
+                              Icon(Icons.edit_note_outlined, size: 16, color: c.textSecondary),
+                              const SizedBox(width: AppSpace.sm),
+                              Text('Chỉnh sửa phụ đề s08', style: t.body),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'studio',
                           child: Row(
                             children: [
-                              Icon(Icons.content_cut, size: 16),
-                              SizedBox(width: 8),
-                              Text('Mở Video Studio / Cắt video'),
+                              Icon(Icons.content_cut_outlined, size: 16, color: c.textSecondary),
+                              const SizedBox(width: AppSpace.sm),
+                              Text('Mở Video Studio / Cắt video', style: t.body),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'rename',
                           child: Row(
                             children: [
-                              Icon(Icons.drive_file_rename_outline, size: 16),
-                              SizedBox(width: 8),
-                              Text('Đổi tên file'),
+                              Icon(Icons.drive_file_rename_outline, size: 16, color: c.textSecondary),
+                              const SizedBox(width: AppSpace.sm),
+                              Text('Đổi tên file', style: t.body),
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'delete',
                           child: Row(
                             children: [
-                              Icon(Icons.delete, size: 16, color: Colors.redAccent),
-                              SizedBox(width: 8),
-                              Text('Xóa file', style: TextStyle(color: Colors.redAccent)),
+                              Icon(Icons.delete_outline, size: 16, color: c.danger),
+                              const SizedBox(width: AppSpace.sm),
+                              Text('Xóa file', style: t.body.copyWith(color: c.danger)),
                             ],
                           ),
                         ),
@@ -252,7 +245,7 @@ class VideoCardWidget extends StatelessWidget {
                   ],
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
 
               // Thumbnail Image + Video Name
               Row(
@@ -263,29 +256,27 @@ class VideoCardWidget extends StatelessWidget {
                     width: 58,
                     height: 58,
                     showDuration: true,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.control),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           video.basename,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            color: isSelected ? AppColors.primary : null,
+                          style: t.subtitle.copyWith(
+                            color: isSelected ? c.accentText : c.text,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpace.xs),
                         Row(
                           children: [
                             Text(
                               TimeFormatUtils.formatFileSize(video.sizeBytes),
-                              style: const TextStyle(fontSize: 11, color: Colors.grey),
+                              style: t.label.copyWith(color: c.textMuted),
                             ),
                           ],
                         ),
@@ -294,25 +285,25 @@ class VideoCardWidget extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.sm),
 
               // Quick Action Buttons using AppButton
               Row(
                 children: [
                   Expanded(
                     child: AppButton.secondary(
-                      icon: Icons.mic,
+                      icon: Icons.mic_outlined,
                       label: 'Voice',
-                      fontSize: 10.5,
+                      fontSize: 11,
                       onPressed: onTranslateVoice,
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
                   Expanded(
-                    child: AppButton.outlined(
-                      icon: Icons.subtitles,
+                    child: AppButton.ghost(
+                      icon: Icons.subtitles_outlined,
                       label: 'OCR Only',
-                      fontSize: 10.5,
+                      fontSize: 11,
                       onPressed: onTranslateOcr,
                     ),
                   ),

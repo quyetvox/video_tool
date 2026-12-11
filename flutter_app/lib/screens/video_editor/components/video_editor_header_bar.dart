@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../models/video_file.dart';
 import '../../../../widgets/app_kit.dart';
+import '../../../../widgets/config_save_button.dart';
 import '../../../../widgets/tool_header_toolbar.dart';
 
 /// Thanh công cụ Sub-Header chuẩn mực dành riêng cho Tab Video Editor (Biên Tập & Dịch Video).
@@ -26,27 +27,28 @@ class VideoEditorHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final hasVideo = selectedVideo != null;
     final isOutput = selectedVideo?.category == VideoCategory.output;
 
     return ToolHeaderToolbar(
       icon: Icon(
         Icons.movie_creation_outlined,
-        size: 15,
-        color: c.primary,
+        size: 16,
+        color: c.accentText,
       ),
       title: 'Biên Tập & Dịch Video',
       breadcrumb: selectedVideo?.basename ?? 'Chưa chọn video',
       badge: isProcessing
           ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.statusProcessingBg,
-                borderRadius: BorderRadius.circular(4),
+                color: c.warning.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
                 border: Border.all(
-                  color: c.statusProcessing.withOpacity(0.5),
-                  width: 0.8,
+                  color: c.warning.tint(0.28),
+                  width: 1,
                 ),
               ),
               child: Row(
@@ -57,16 +59,15 @@ class VideoEditorHeaderBar extends StatelessWidget {
                     height: 9,
                     child: CircularProgressIndicator(
                       strokeWidth: 1.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(c.statusProcessing),
+                      valueColor: AlwaysStoppedAnimation<Color>(c.warning),
                     ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpace.xs),
                   Text(
                     'Đang xử lý...',
-                    style: TextStyle(
-                      fontSize: 10.5,
+                    style: t.label.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: c.statusProcessing,
+                      color: c.warning,
                     ),
                   ),
                 ],
@@ -74,32 +75,32 @@ class VideoEditorHeaderBar extends StatelessWidget {
             )
           : (selectedVideo != null
               ? Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
                     color: isOutput
-                        ? c.statusCompletedBg
-                        : c.surfaceLight.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(4),
+                        ? c.success.tint()
+                        : c.surfaceRaised.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                     border: Border.all(
                       color: isOutput
-                          ? c.statusCompleted.withOpacity(0.4)
+                          ? c.success.tint(0.28)
                           : c.border.withOpacity(0.5),
-                      width: 0.8,
+                      width: 1,
                     ),
                   ),
                   child: Text(
                     isOutput ? '✓ Đã xuất video' : 'Gốc',
-                    style: TextStyle(
-                      fontSize: 10.5,
+                    style: t.label.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: isOutput
-                          ? c.statusCompleted
-                          : c.textSecondary,
+                      color: isOutput ? c.success : c.textSecondary,
                     ),
                   ),
                 )
               : null),
       actions: [
+        const ConfigSaveButton(),
+        const SizedBox(width: AppSpace.xs),
+
         // ⏹️ Nút Dừng khi đang xử lý
         if (isProcessing && onStop != null) ...[
           AppButton.danger(
@@ -119,8 +120,8 @@ class VideoEditorHeaderBar extends StatelessWidget {
 
         const SizedBox(width: 6),
 
-        // ⚡ Sub Button (Tím Accent mờ tinh tế - Dịch phụ đề AI)
-        AppButton.accent(
+        // ⚡ Sub Button (Tím AI - Dịch phụ đề AI)
+        AppButton.ai(
           icon: Icons.subtitles,
           label: 'Sub',
           onPressed: hasVideo && !isProcessing ? onTriggerSub : null,

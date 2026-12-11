@@ -9,6 +9,8 @@ class MediaLinkInfo {
   final Map<String, String>? httpHeaders;
   final String? error;
   final int? sizeBytes;
+  final bool isChannel;
+  final List<Map<String, dynamic>> channelVideos;
 
   const MediaLinkInfo({
     required this.success,
@@ -21,6 +23,8 @@ class MediaLinkInfo {
     this.httpHeaders,
     this.error,
     this.sizeBytes,
+    this.isChannel = false,
+    this.channelVideos = const [],
   });
 
   factory MediaLinkInfo.fromJson(Map<String, dynamic> json) {
@@ -30,6 +34,11 @@ class MediaLinkInfo {
         (k, v) => MapEntry(k.toString(), v.toString()),
       );
     }
+
+    final rawVideos = json['videos'];
+    final channelVideos = rawVideos is List
+        ? rawVideos.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const <Map<String, dynamic>>[];
 
     return MediaLinkInfo(
       success: json['success'] as bool? ?? false,
@@ -42,6 +51,8 @@ class MediaLinkInfo {
       httpHeaders: headers,
       error: json['error'] as String?,
       sizeBytes: json['size_bytes'] as int?,
+      isChannel: json['is_channel'] as bool? ?? false,
+      channelVideos: channelVideos,
     );
   }
 

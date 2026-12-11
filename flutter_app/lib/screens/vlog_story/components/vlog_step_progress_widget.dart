@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_palette.dart';
+import '../../../../theme/tokens.dart';
 import '../controllers/vlog_story_controller.dart';
 
 const List<Map<String, String>> vlogStorySteps = [
@@ -107,15 +108,16 @@ class VlogStepProgressWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final completedSteps = _resolveCompletedSteps();
     final runningStep = _resolveCurrentRunningStep(completedSteps);
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -123,76 +125,75 @@ class VlogStepProgressWidget extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.account_tree_outlined, size: 15, color: AppColors.primary),
-              const SizedBox(width: 8),
-              const Text(
+              Icon(Icons.account_tree_outlined, size: 16, color: c.accentText),
+              const SizedBox(width: AppSpace.sm),
+              Text(
                 'Tiến Trình 6 Bước Kể Chuyện Vlog',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
+                style: t.bodyStrong.copyWith(color: c.text),
               ),
               const Spacer(),
               Text(
                 '${completedSteps.length}/${vlogStorySteps.length} hoàn tất',
-                style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                style: t.label.copyWith(color: c.textMuted),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.sm),
           ...vlogStorySteps.map((step) {
             final stepId = step['id']!;
             final isCompleted = completedSteps.contains(stepId);
             final isRunning = runningStep == stepId;
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 5),
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              margin: const EdgeInsets.only(bottom: AppSpace.xs),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
               decoration: BoxDecoration(
-                color: c.surfaceLight,
-                borderRadius: BorderRadius.circular(6),
+                color: c.surfaceRaised,
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 border: Border.all(
                   color: isCompleted
-                      ? AppColors.statusCompleted.withOpacity(0.4)
-                      : (isRunning ? AppColors.primary.withOpacity(0.5) : c.border),
-                  width: isCompleted || isRunning ? 1.0 : 0.6,
+                      ? c.success.tint(0.28)
+                      : (isRunning ? c.accent.tint(0.4) : c.border),
+                  width: 1,
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
                     isCompleted
-                        ? Icons.check_circle_rounded
-                        : (isRunning ? Icons.hourglass_top_rounded : Icons.radio_button_unchecked),
+                        ? Icons.check_circle_outline
+                        : (isRunning ? Icons.hourglass_top_outlined : Icons.radio_button_unchecked),
                     size: 14,
                     color: isCompleted
-                        ? AppColors.statusCompleted
-                        : (isRunning ? AppColors.primary : c.textMuted),
+                        ? c.success
+                        : (isRunning ? c.accentText : c.textMuted),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           step['label']!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isRunning || isCompleted ? FontWeight.w600 : FontWeight.normal,
+                          style: t.label.copyWith(
+                            fontWeight: isRunning || isCompleted ? FontWeight.w600 : FontWeight.w400,
                             color: isCompleted
-                                ? Colors.white
-                                : (isRunning ? AppColors.primary : c.textSecondary),
+                                ? c.text
+                                : (isRunning ? c.accentText : c.textSecondary),
                           ),
                         ),
                         Text(
                           step['desc']!,
-                          style: TextStyle(fontSize: 9.5, color: c.textMuted),
+                          style: t.caption.copyWith(color: c.textMuted),
                         ),
                       ],
                     ),
                   ),
                   if (isRunning) ...[
-                    const SizedBox(
+                    SizedBox(
                       width: 12,
                       height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 1.5, color: AppColors.primary),
+                      child: CircularProgressIndicator(strokeWidth: 1.5, color: c.accent),
                     ),
                   ],
                 ],

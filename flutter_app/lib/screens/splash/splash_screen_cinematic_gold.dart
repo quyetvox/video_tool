@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 /// Concept 1: Cinematic Obsidian & Liquid Gold Splash Screen
 /// 360° glowing orbit ring, particle dust, spring logo reveal, expanding typography.
@@ -110,8 +111,10 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     return Scaffold(
-      backgroundColor: const Color(0xFF070709),
+      backgroundColor: c.bg,
       body: AnimatedBuilder(
         animation: Listenable.merge([_mainController, _orbitController, _particleController]),
         builder: (context, child) {
@@ -128,9 +131,9 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                         center: Alignment.center,
                         radius: 0.9,
                         colors: [
-                          const Color(0xFFE5A020).withOpacity(0.12),
-                          const Color(0xFF1B1408).withOpacity(0.4),
-                          const Color(0xFF070709),
+                          c.accent.tint(),
+                          c.surfaceRaised.withOpacity(0.4),
+                          c.bg,
                         ],
                         stops: const [0.0, 0.45, 1.0],
                       ),
@@ -141,7 +144,10 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                 // 2. Ambient Gold Bokeh Dust Particles
                 Positioned.fill(
                   child: CustomPaint(
-                    painter: _GoldDustPainter(progress: _particleController.value),
+                    painter: _GoldDustPainter(
+                      progress: _particleController.value,
+                      dustColor: c.accent,
+                    ),
                   ),
                 ),
 
@@ -161,7 +167,9 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                             size: const Size(200, 200),
                             painter: _OrbitRingPainter(
                               rotation: _orbitController.value * 2 * math.pi,
-                              glowColor: const Color(0xFFFFD466),
+                              glowColor: c.accent,
+                              ringColor: c.border,
+                              coreColor: c.text,
                             ),
                           ),
 
@@ -175,7 +183,7 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFFE5A020).withOpacity(0.35),
+                                      color: c.accent.withOpacity(0.35),
                                       blurRadius: 48,
                                       spreadRadius: 8,
                                     ),
@@ -194,7 +202,7 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                       ),
                     ),
 
-                    const SizedBox(height: 32),
+                    const SizedBox(height: AppSpace.xl),
 
                     // Cinematic Title with Animated Tracking
                     FadeTransition(
@@ -203,41 +211,31 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                         children: [
                           Text(
                             'SUB-VIDEO AI',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
+                            style: t.display.copyWith(
                               letterSpacing: _titleTracking.value,
-                              foreground: Paint()
-                                ..shader = const LinearGradient(
-                                  colors: [
-                                    Color(0xFFFFF4D0),
-                                    Color(0xFFFFD466),
-                                    Color(0xFFE5A020),
-                                  ],
-                                ).createShader(const Rect.fromLTWH(0, 0, 240, 30)),
+                              color: c.accentText,
                               shadows: [
                                 Shadow(
-                                  color: const Color(0xFFE5A020).withOpacity(0.4),
+                                  color: c.accent.withOpacity(0.4),
                                   blurRadius: 16,
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: AppSpace.sm),
                           Text(
                             'AI VIDEO TRANSLATION & DUBBING SUITE',
-                            style: TextStyle(
-                              fontSize: 11,
+                            style: t.label.copyWith(
                               fontWeight: FontWeight.w600,
                               letterSpacing: 2.0,
-                              color: Colors.white.withOpacity(0.45),
+                              color: c.textSecondary,
                             ),
                           ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 48),
+                    const SizedBox(height: AppSize.rail),
 
                     // Liquid Gold Progress Bar
                     FadeTransition(
@@ -249,8 +247,8 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                             Container(
                               height: 3,
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.08),
-                                borderRadius: BorderRadius.circular(2),
+                                color: c.border,
+                                borderRadius: BorderRadius.circular(AppRadius.chip),
                               ),
                               child: Align(
                                 alignment: Alignment.centerLeft,
@@ -258,17 +256,11 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                                   widthFactor: _progress.value.clamp(0.0, 1.0),
                                   child: Container(
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(2),
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Color(0xFFE5A020),
-                                          Color(0xFFFFF0B3),
-                                          Color(0xFFE5A020),
-                                        ],
-                                      ),
+                                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                                      color: c.accent,
                                       boxShadow: [
                                         BoxShadow(
-                                          color: const Color(0xFFFFD466).withOpacity(0.8),
+                                          color: c.accent.withOpacity(0.6),
                                           blurRadius: 10,
                                           spreadRadius: 1,
                                         ),
@@ -278,14 +270,13 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: AppSpace.md),
                             Text(
                               'INITIALIZING STUDIO CORE...',
-                              style: TextStyle(
-                                fontSize: 10,
+                              style: t.caption.copyWith(
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 1.5,
-                                color: const Color(0xFFFFD466).withOpacity(0.6),
+                                color: c.accentText.withOpacity(0.8),
                               ),
                             ),
                           ],
@@ -307,8 +298,15 @@ class _SplashScreenCinematicGoldState extends State<SplashScreenCinematicGold>
 class _OrbitRingPainter extends CustomPainter {
   final double rotation;
   final Color glowColor;
+  final Color ringColor;
+  final Color coreColor;
 
-  _OrbitRingPainter({required this.rotation, required this.glowColor});
+  _OrbitRingPainter({
+    required this.rotation,
+    required this.glowColor,
+    required this.ringColor,
+    required this.coreColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -317,7 +315,7 @@ class _OrbitRingPainter extends CustomPainter {
 
     // 1. Thin Base Ring
     final ringPaint = Paint()
-      ..color = Colors.white.withOpacity(0.08)
+      ..color = ringColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     canvas.drawCircle(center, radius, ringPaint);
@@ -357,7 +355,7 @@ class _OrbitRingPainter extends CustomPainter {
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
     canvas.drawCircle(particleOffset, 4.0, particleGlow);
 
-    final particleCore = Paint()..color = Colors.white;
+    final particleCore = Paint()..color = coreColor;
     canvas.drawCircle(particleOffset, 2.0, particleCore);
   }
 
@@ -369,8 +367,9 @@ class _OrbitRingPainter extends CustomPainter {
 /// Custom Painter for Floating Gold Dust Bokeh
 class _GoldDustPainter extends CustomPainter {
   final double progress;
+  final Color dustColor;
 
-  _GoldDustPainter({required this.progress});
+  _GoldDustPainter({required this.progress, required this.dustColor});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -386,7 +385,7 @@ class _GoldDustPainter extends CustomPainter {
       final currentY = (initY - (progress * speed * 80)) % size.height;
       final alpha = (0.15 + 0.35 * math.sin((progress + i) * math.pi * 2)).clamp(0.0, 1.0);
 
-      paint.color = const Color(0xFFFFD466).withOpacity(alpha * 0.4);
+      paint.color = dustColor.withOpacity(alpha * 0.4);
       canvas.drawCircle(Offset(initX, currentY), radius, paint);
     }
   }

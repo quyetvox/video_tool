@@ -61,6 +61,7 @@ class EngineResolver {
 
   static const Map<String, String> _engineModulePaths = {
     'main': 'engine/cli/main',
+    'worker_daemon': 'engine/cli/worker_daemon',
     'batch_translate': 'engine/cli/batch_translate',
     'ocr_translator': 'engine/cli/ocr_translator',
     'ocr_cli': 'engine/cli/ocr_cli',
@@ -309,6 +310,54 @@ class EngineResolver {
       source: 'fallback',
       isProcess: true,
       version: '1.0.0',
+    );
+  }
+
+  /// Resolves the authoritative main CLI target across hot_patch, bundled, and dev_source.
+  static EngineExecutionTarget resolveMainCli() => resolveEngine();
+
+  /// Resolves arguments for launching the persistent JSON-RPC worker daemon
+  /// consistently across hot_patch, bundled, and dev_source on macOS and Windows.
+  static List<String> resolveWorkerDaemonArgs({EngineExecutionTarget? target}) {
+    final resolved = target ?? resolveMainCli();
+    if (resolved.defaultPrefixArgs.isNotEmpty) {
+      final mainFile = File(resolved.defaultPrefixArgs.first);
+      final cliDir = mainFile.parent;
+      final pyFile = File(p.join(cliDir.path, 'worker_daemon.py'));
+      final pycFile = File(p.join(cliDir.path, 'worker_daemon.pyc'));
+
+      if (resolved.source == 'dev_source') {
+        if (pyFile.existsSync()) return [pyFile.path];
+        if (pycFile.existsSync() && isPycCompatible(pycFile, resolved.executable)) {
+          return [pycFile.path];
+        }
+      } else {
+        if (pycFile.existsSync() && isPycCompatible(pycFile, resolved.executable)) {
+          return [pycFile.path];
+        }
+        if (pyFile.existsSync()) return [pyFile.path];
+      }
+
+      return [...resolved.defaultPrefixArgs, 'daemon'];
+    }
+
+    final script = resolveScript('worker_daemon');
+    if (script != null && (!script.path.endsWith('.pyc') || isPycCompatible(script, resolved.executable))) {
+      return [script.path];
+    }
+
+    return [p.join('py_engine', 'engine', 'cli', 'worker_daemon.py')];
+  }
+
+  /// Resolves the full EngineExecutionTarget for the persistent worker daemon.
+  static EngineExecutionTarget resolveWorkerDaemon() {
+    final base = resolveMainCli();
+    return EngineExecutionTarget(
+      executable: base.executable,
+      defaultPrefixArgs: resolveWorkerDaemonArgs(target: base),
+      source: base.source,
+      isProcess: base.isProcess,
+      version: base.version,
     );
   }
 

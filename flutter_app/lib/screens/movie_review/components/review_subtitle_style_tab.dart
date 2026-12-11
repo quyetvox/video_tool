@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/app_colors.dart';
 import '../../../../core/providers.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../utils/color_parser_utils.dart';
+import '../../../../widgets/layer_region_edit_row.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../../../../widgets/smart_color_picker_row.dart';
-import '../../../../widgets/layer_region_edit_row.dart';
 import '../controllers/movie_review_controller.dart';
 import '../models/movie_review_model.dart';
 
@@ -21,7 +21,8 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final config = ref.watch(configProvider);
     final configNotifier = ref.read(configProvider.notifier);
     final availableFonts = ref.watch(availableFontsProvider);
@@ -29,7 +30,7 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
     final currentFontSize = double.tryParse(config.fontSize) ?? 34.0;
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         // ── 🅰️ PHỤ ĐỀ CHÍNH (PRIMARY SUBTITLE) ──
         SettingsSectionCard(
@@ -40,16 +41,16 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Bật Hiển Thị Sub Chính (show_primary)',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                style: t.bodyStrong,
               ),
               subtitle: Text(
                 'Tự động ghép phụ đề ASS theo nhịp đọc TTS',
-                style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                style: t.label.copyWith(color: c.textMuted),
               ),
               value: config.subtitleShowPrimary,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) {
                 final enabled = val ?? true;
                 final shouldBurn = enabled || config.subtitleSecondaryShow;
@@ -62,13 +63,13 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
             ),
 
             if (config.subtitleShowPrimary) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
 
               // Dropdown Font Chữ
               Row(
                 children: [
-                  Text('Phông chữ:', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                  const SizedBox(width: 8),
+                  Text('Phông chữ:', style: t.label.copyWith(color: c.textSecondary)),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       value: config.fontName.isNotEmpty ? config.fontName : 'Arial',
@@ -76,24 +77,24 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: c.surfaceLight,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                        fillColor: c.surfaceRaised,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                       ),
                       dropdownColor: c.surface,
                       items: availableFonts.isNotEmpty
                           ? availableFonts.map((f) {
                               return DropdownMenuItem(
                                 value: f.name,
-                                child: Text(f.name, style: const TextStyle(fontSize: 11, color: Colors.white), overflow: TextOverflow.ellipsis),
+                                child: Text(f.name, style: t.label.copyWith(color: c.text), overflow: TextOverflow.ellipsis),
                               );
                             }).toList()
-                          : const [
-                              DropdownMenuItem(value: 'Arial', child: Text('Arial (Mặc định)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                              DropdownMenuItem(value: 'Be Vietnam Pro', child: Text('Be Vietnam Pro', style: TextStyle(fontSize: 11, color: Colors.white))),
-                              DropdownMenuItem(value: 'Montserrat', child: Text('Montserrat', style: TextStyle(fontSize: 11, color: Colors.white))),
-                              DropdownMenuItem(value: 'Roboto', child: Text('Roboto', style: TextStyle(fontSize: 11, color: Colors.white))),
-                              DropdownMenuItem(value: 'Times New Roman', child: Text('Times New Roman', style: TextStyle(fontSize: 11, color: Colors.white))),
+                          : [
+                              DropdownMenuItem(value: 'Arial', child: Text('Arial (Mặc định)', style: t.label.copyWith(color: c.text))),
+                              DropdownMenuItem(value: 'Be Vietnam Pro', child: Text('Be Vietnam Pro', style: t.label.copyWith(color: c.text))),
+                              DropdownMenuItem(value: 'Montserrat', child: Text('Montserrat', style: t.label.copyWith(color: c.text))),
+                              DropdownMenuItem(value: 'Roboto', child: Text('Roboto', style: t.label.copyWith(color: c.text))),
+                              DropdownMenuItem(value: 'Times New Roman', child: Text('Times New Roman', style: t.label.copyWith(color: c.text))),
                             ],
                       onChanged: (f) {
                         if (f != null) configNotifier.setField((cur) => cur.copyWith(fontName: f));
@@ -102,16 +103,16 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.sm),
 
               // Cỡ chữ Sub Chính Slider
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Cỡ chữ Sub Chính (px):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                  Text('Cỡ chữ Sub Chính (px):', style: t.label.copyWith(color: c.textSecondary)),
                   Text(
                     '${currentFontSize.round()} px',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary),
+                    style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                   ),
                 ],
               ),
@@ -120,40 +121,40 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                 min: 12.0,
                 max: 56.0,
                 divisions: 22,
-                activeColor: AppColors.primary,
+                activeColor: c.accent,
                 onChanged: (val) {
                   configNotifier.setField((cur) => cur.copyWith(fontSize: val.round().toString()));
                 },
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
 
               // Màu chữ chính
               SmartColorPickerRow(
                 label: 'Màu chữ chính (font_color):',
                 currentColor: config.fontColor.isNotEmpty ? config.fontColor : 'white',
                 presets: const [
-                  ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white),
-                  ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)),
-                  ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)),
-                  ColorPreset(label: '🔴 Đỏ (#EF4444)', code: '#EF4444', previewColor: Color(0xFFEF4444)),
-                  ColorPreset(label: '⚫ Đen (#000000)', code: '#000000', previewColor: Colors.black),
+                  ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white), // ui-exempt: color picker preset
+                  ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)), // ui-exempt: color picker preset
+                  ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)), // ui-exempt: color picker preset
+                  ColorPreset(label: '🔴 Đỏ (#EF4444)', code: '#EF4444', previewColor: Color(0xFFEF4444)), // ui-exempt: color picker preset
+                  ColorPreset(label: '⚫ Đen (#000000)', code: '#000000', previewColor: Colors.black), // ui-exempt: color picker preset
                 ],
                 onChanged: (val) => configNotifier.setField((c) => c.copyWith(fontColor: val)),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
 
               // Màu viền chữ
               SmartColorPickerRow(
                 label: 'Màu viền chữ (outline_color):',
                 currentColor: config.outlineColor.isNotEmpty ? config.outlineColor : 'black',
                 presets: const [
-                  ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black),
-                  ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white),
-                  ColorPreset(label: '🔴 Đỏ Đậm (#991b1b)', code: '#991b1b', previewColor: Color(0xFF991B1B)),
+                  ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black), // ui-exempt: color picker preset
+                  ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white), // ui-exempt: color picker preset
+                  ColorPreset(label: '🔴 Đỏ Đậm (#991b1b)', code: '#991b1b', previewColor: Color(0xFF991B1B)), // ui-exempt: color picker preset
                 ],
                 onChanged: (val) => configNotifier.setField((c) => c.copyWith(outlineColor: val)),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
 
               // Vị Trí Sub Chính Đồng Bộ 2 Chiều
               LayerRegionEditRow(
@@ -171,7 +172,7 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // ── 🅱️ PHỤ ĐỀ PHỤ SONG NGỮ (SECONDARY SUBTITLE) ──
         SettingsSectionCard(
@@ -182,16 +183,16 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Bật Hiển Thị Sub Phụ (subtitle_secondary.show)',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                style: t.bodyStrong,
               ),
               subtitle: Text(
                 'Hiển thị dòng phụ đề dịch / song ngữ thứ hai',
-                style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                style: t.label.copyWith(color: c.textMuted),
               ),
               value: config.subtitleSecondaryShow,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) {
                 final enabled = val ?? false;
                 final shouldBurn = enabled || config.subtitleShowPrimary;
@@ -204,13 +205,13 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
             ),
 
             if (config.subtitleSecondaryShow) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
 
               // Ngôn ngữ phụ (secondary_lang)
               Row(
                 children: [
-                  Text('Ngôn ngữ phụ:', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                  const SizedBox(width: 8),
+                  Text('Ngôn ngữ phụ:', style: t.label.copyWith(color: c.textSecondary)),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       value: const ['', 'vi', 'en', 'zh', 'ja', 'ko', 'fr', 'es'].contains(config.secondaryLang) ? config.secondaryLang : '',
@@ -218,20 +219,20 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: c.surfaceLight,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                        fillColor: c.surfaceRaised,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                       ),
                       dropdownColor: c.surface,
-                      items: const [
-                        DropdownMenuItem(value: '', child: Text('(Không - Chỉ Đơn Ngữ)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'vi', child: Text('🇻🇳 vi (Tiếng Việt)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'en', child: Text('🇬🇧 en (Tiếng Anh)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'zh', child: Text('🇨🇳 zh (Tiếng Trung)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'ja', child: Text('🇯🇵 ja (Tiếng Nhật)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'ko', child: Text('🇰🇷 ko (Tiếng Hàn)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'fr', child: Text('🇫🇷 fr (Tiếng Pháp)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'es', child: Text('🇪🇸 es (Tiếng Tây Ban Nha)', style: TextStyle(fontSize: 11, color: Colors.white))),
+                      items: [
+                        DropdownMenuItem(value: '', child: Text('(Không - Chỉ Đơn Ngữ)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'vi', child: Text('🇻🇳 vi (Tiếng Việt)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'en', child: Text('🇬🇧 en (Tiếng Anh)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'zh', child: Text('🇨🇳 zh (Tiếng Trung)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'ja', child: Text('🇯🇵 ja (Tiếng Nhật)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'ko', child: Text('🇰🇷 ko (Tiếng Hàn)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'fr', child: Text('🇫🇷 fr (Tiếng Pháp)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'es', child: Text('🇪🇸 es (Tiếng Tây Ban Nha)', style: t.label.copyWith(color: c.text))),
                       ],
                       onChanged: (v) {
                         if (v != null) configNotifier.setField((cur) => cur.copyWith(secondaryLang: v));
@@ -240,13 +241,13 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.sm),
 
               // Thứ tự hiển thị Sub
               Row(
                 children: [
-                  Text('Thứ tự dòng sub:', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                  const SizedBox(width: 8),
+                  Text('Thứ tự dòng sub:', style: t.label.copyWith(color: c.textSecondary)),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       value: config.subtitleOrder,
@@ -254,14 +255,14 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: c.surfaceLight,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                        fillColor: c.surfaceRaised,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                       ),
                       dropdownColor: c.surface,
-                      items: const [
-                        DropdownMenuItem(value: 'primary_top', child: Text('Sub Chính ở Trên (Primary Top)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'secondary_top', child: Text('Sub Phụ ở Trên (Secondary Top)', style: TextStyle(fontSize: 11, color: Colors.white))),
+                      items: [
+                        DropdownMenuItem(value: 'primary_top', child: Text('Sub Chính ở Trên (Primary Top)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'secondary_top', child: Text('Sub Phụ ở Trên (Secondary Top)', style: t.label.copyWith(color: c.text))),
                       ],
                       onChanged: (v) {
                         if (v != null) configNotifier.setField((cur) => cur.copyWith(subtitleOrder: v));
@@ -270,13 +271,13 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.sm),
 
               // Font Chữ Sub Phụ
               Row(
                 children: [
-                  Text('Phông chữ phụ:', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                  const SizedBox(width: 8),
+                  Text('Phông chữ phụ:', style: t.label.copyWith(color: c.textSecondary)),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       value: config.subtitleSecondaryFontName.isNotEmpty ? config.subtitleSecondaryFontName : 'Arial',
@@ -284,17 +285,17 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: c.surfaceLight,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                        fillColor: c.surfaceRaised,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                       ),
                       dropdownColor: c.surface,
-                      items: const [
-                        DropdownMenuItem(value: 'Arial', child: Text('Arial', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'Be Vietnam Pro', child: Text('Be Vietnam Pro', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'Montserrat', child: Text('Montserrat', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'Roboto', child: Text('Roboto', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'Times New Roman', child: Text('Times New Roman', style: TextStyle(fontSize: 11, color: Colors.white))),
+                      items: [
+                        DropdownMenuItem(value: 'Arial', child: Text('Arial', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'Be Vietnam Pro', child: Text('Be Vietnam Pro', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'Montserrat', child: Text('Montserrat', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'Roboto', child: Text('Roboto', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'Times New Roman', child: Text('Times New Roman', style: t.label.copyWith(color: c.text))),
                       ],
                       onChanged: (f) {
                         if (f != null) configNotifier.setField((cur) => cur.copyWith(subtitleSecondaryFontName: f));
@@ -303,14 +304,14 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.sm),
 
               // Tỷ lệ cỡ chữ Sub Phụ
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Tỷ lệ cỡ chữ phụ (% so với chính):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                  Text('${(config.subtitleSecondaryFontScale * 100).round()}%', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  Text('Tỷ lệ cỡ chữ phụ (% so với chính):', style: t.label.copyWith(color: c.textSecondary)),
+                  Text('${(config.subtitleSecondaryFontScale * 100).round()}%', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
                 ],
               ),
               Slider(
@@ -318,26 +319,26 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
                 min: 0.5,
                 max: 1.2,
                 divisions: 14,
-                activeColor: AppColors.primary,
+                activeColor: c.accent,
                 onChanged: (val) {
                   configNotifier.setField((cur) => cur.copyWith(subtitleSecondaryFontScale: double.parse(val.toStringAsFixed(2))));
                 },
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
 
               // Màu chữ phụ
               SmartColorPickerRow(
                 label: 'Màu chữ phụ (secondary.color):',
                 currentColor: config.subtitleSecondaryFontColor.isNotEmpty ? config.subtitleSecondaryFontColor : '#D0D0D0',
                 presets: const [
-                  ColorPreset(label: '⚪ Trắng Xám (#D0D0D0)', code: '#D0D0D0', previewColor: Color(0xFFD0D0D0)),
-                  ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white),
-                  ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)),
-                  ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)),
+                  ColorPreset(label: '⚪ Trắng Xám (#D0D0D0)', code: '#D0D0D0', previewColor: Color(0xFFD0D0D0)), // ui-exempt: color picker preset
+                  ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white), // ui-exempt: color picker preset
+                  ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)), // ui-exempt: color picker preset
+                  ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)), // ui-exempt: color picker preset
                 ],
                 onChanged: (val) => configNotifier.setField((c) => c.copyWith(subtitleSecondaryFontColor: val)),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
 
               // Vị Trí Sub Phụ Đồng Bộ 2 Chiều
               LayerRegionEditRow(
@@ -355,7 +356,7 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // ── 🔀 BỐ CỤC SONG NGỮ & KÍCH THƯỚC (SUBBOX) ──
         SettingsSectionCard(
@@ -366,25 +367,25 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Tách 2 hộp nền riêng biệt (box_split)',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
+                style: t.bodyStrong,
               ),
               subtitle: Text(
                 'Mỗi dòng sub nằm trong một hộp riêng thay vì gộp chung',
-                style: TextStyle(fontSize: 10, color: c.textMuted),
+                style: t.caption.copyWith(color: c.textMuted),
               ),
               value: config.boxSplit,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) => configNotifier.setField((c) => c.copyWith(boxSplit: val ?? false)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Khoảng cách 2 hộp (box_gap):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                Text('${config.boxGap} px', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                Text('Khoảng cách 2 hộp (box_gap):', style: t.label.copyWith(color: c.textSecondary)),
+                Text('${config.boxGap} px', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
               ],
             ),
             Slider(
@@ -392,7 +393,7 @@ class ReviewSubtitleStyleTab extends ConsumerWidget {
               min: 0.0,
               max: 40.0,
               divisions: 20,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) {
                 configNotifier.setField((cur) => cur.copyWith(boxGap: val.round()));
               },

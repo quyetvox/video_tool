@@ -19,12 +19,34 @@ from typing import List, Optional, Tuple
 try:
     from engine.shared.ffmpeg_utils import FFmpegUtils
 except ImportError:
-    try:
-        from engine.shared.ffmpeg_utils import FFmpegUtils
-    except ImportError:
-        FFmpegUtils = None
+    FFmpegUtils = None
+
+try:
+    import engine.shared.process_guardian as _process_guardian
+except ImportError:
+    _process_guardian = None
+
+_ORIG_SUBPROCESS_RUN = subprocess.run
 
 logger = logging.getLogger("sub_video.smart_splitter")
+
+
+def _get_rust_core():
+    if os.environ.get("SUBVIDEO_DISABLE_RUST") == "1":
+        return None
+    try:
+        import sub_video_rust as _mod
+        return _mod
+    except ImportError:
+        return None
+
+
+def _run_subprocess(cmd: list[str], *, capture_output: bool = True, check: bool = False, text: bool = False) -> subprocess.CompletedProcess:
+    if subprocess.run is _ORIG_SUBPROCESS_RUN and _process_guardian is not None:
+        run_cancellable = getattr(_process_guardian, "run_cancellable", None)
+        if callable(run_cancellable):
+            return run_cancellable(cmd, check=check, capture_output=capture_output, text=text)
+    return subprocess.run(cmd, capture_output=capture_output, check=check, text=text)
 
 
 @dataclass
@@ -120,11 +142,6 @@ class SmartSplitter:
         Stage 2 Voice Energy VAD Fallback: Extracts 16kHz mono PCM and analyzes RMS energy envelope
         to pinpoint the speech pause (valley) between sentences when continuous BGM masks absolute silence.
         """
-        try:
-            import numpy as np
-        except ImportError:
-            return None
-
         duration = max(0.5, end_sec - start_sec)
         cmd = [
             "ffmpeg", "-v", "error",
@@ -134,9 +151,23 @@ class SmartSplitter:
             "-f", "s16le", "-"
         ]
         try:
-            res = subprocess.run(cmd, capture_output=True, check=True)
+            res = _run_subprocess(cmd, capture_output=True, check=True)
             raw_bytes = res.stdout
             if not raw_bytes or len(raw_bytes) < 3200:  # < 100ms
+                return None
+
+            rust_core = _get_rust_core()
+            if rust_core is not None and hasattr(rust_core, "detect_voice_vad_pause_pcm"):
+                try:
+                    return rust_core.detect_voice_vad_pause_pcm(
+                        raw_bytes, 16000, float(start_sec), float(target_sec)
+                    )
+                except Exception:
+                    pass
+
+            try:
+                import numpy as np
+            except ImportError:
                 return None
 
             samples = np.frombuffer(raw_bytes, dtype=np.int16).astype(np.float32) / 32768.0
@@ -196,6 +227,10 @@ class SmartSplitter:
 
             return None
         except Exception as e:
+            if _process_guardian is not None:
+                job_cancelled_cls = getattr(_process_guardian, "JobCancelledError", None)
+                if job_cancelled_cls is not None and isinstance(e, job_cancelled_cls):
+                    raise
             logger.warning(f"Voice VAD pause detection failed: {e}")
             return None
 

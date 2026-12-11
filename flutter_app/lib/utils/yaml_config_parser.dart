@@ -182,10 +182,12 @@ class YamlConfigParser {
       // App
       device: app['device']?.toString() ?? 'auto',
       numWorkers: app['num_workers']?.toString() ?? ocr['num_workers']?.toString() ?? tts['num_workers']?.toString() ?? 'auto',
+      aspectRatio: (app['aspect_ratio']?.toString() == '9:16') ? '9:16' : '16:9',
       targetLang: app['target_lang']?.toString() ?? 'vi',
       secondaryLang: app['secondary_lang']?.toString() ?? '',
       ocrOnly: app['ocr_only'] is bool ? app['ocr_only'] as bool : false,
-      videoBitrate: app['video_bitrate']?.toString() ?? '4.0M',
+      videoBitrate: app['video_bitrate']?.toString() ?? 'auto',
+      videoCodec: app['video_codec']?.toString() ?? 'auto',
       outputSuffix: app['output_suffix']?.toString() ?? '_vi',
       batchCooldownSec: app['batch_cooldown_sec']?.toString() ?? 'auto',
 

@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_palette.dart';
+import '../../../../theme/tokens.dart';
 import '../../../../widgets/video_gizmo_toolbar.dart';
 import '../../../../widgets/video_player_widget.dart';
 import '../controllers/vlog_story_controller.dart';
@@ -31,7 +32,8 @@ class _VlogHeroPlayerState extends ConsumerState<VlogHeroPlayer> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final state = widget.state;
     final hasVideo = state.videoPath.isNotEmpty && File(state.videoPath).existsSync();
     final hasOutput = state.outputVideoPath != null && File(state.outputVideoPath!).existsSync();
@@ -41,7 +43,7 @@ class _VlogHeroPlayerState extends ConsumerState<VlogHeroPlayer> {
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: c.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -50,52 +52,52 @@ class _VlogHeroPlayerState extends ConsumerState<VlogHeroPlayer> {
         children: [
           // 1. Header Bar: Video Info & Switcher
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceLight.withOpacity(0.4),
+              color: c.surfaceRaised,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
                 Icon(
-                  _showOutputVideo ? Icons.auto_awesome_rounded : Icons.videocam_rounded,
-                  size: 18,
-                  color: _showOutputVideo ? AppColors.primaryHover : AppColors.primary,
+                  _showOutputVideo ? Icons.auto_awesome_outlined : Icons.videocam_outlined,
+                  size: 16,
+                  color: c.accentText,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Text(
                     state.videoName.isNotEmpty ? state.videoName : 'Chưa chọn video',
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: t.subtitle.copyWith(color: c.text),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (state.duration > 0) ...[
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
                       color: c.surface,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                       border: Border.all(color: c.border),
                     ),
                     child: Text(
                       '⏱️ ${_formatDuration(state.duration)}',
-                      style: TextStyle(fontSize: 11, color: c.textMuted),
+                      style: t.mono(size: 11, color: c.textMuted),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                 ],
                 if (hasOutput) ...[
                   ChoiceChip(
-                    label: const Text('Gốc', style: TextStyle(fontSize: 11)),
+                    label: Text('Gốc', style: t.label),
                     selected: !_showOutputVideo,
                     onSelected: (val) => setState(() => _showOutputVideo = !val),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpace.xs),
                   ChoiceChip(
-                    label: const Text('Thành Phẩm ✨', style: TextStyle(fontSize: 11)),
+                    label: Text('Thành Phẩm ✨', style: t.label),
                     selected: _showOutputVideo,
-                    selectedColor: AppColors.primaryHover.withOpacity(0.3),
+                    selectedColor: c.accent.tint(0.2),
                     onSelected: (val) => setState(() => _showOutputVideo = val),
                   ),
                 ],
@@ -119,11 +121,11 @@ class _VlogHeroPlayerState extends ConsumerState<VlogHeroPlayer> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.video_collection_outlined, size: 48, color: c.textMuted.withOpacity(0.5)),
-                        const SizedBox(height: 12),
+                        Icon(Icons.video_collection_outlined, size: 20, color: c.textMuted),
+                        const SizedBox(height: AppSpace.md),
                         Text(
                           'Chọn một video vlog từ Sidebar để bắt đầu kể chuyện',
-                          style: TextStyle(color: c.textMuted, fontSize: 13),
+                          style: t.subtitle.copyWith(fontWeight: FontWeight.w400, color: c.textMuted),
                         ),
                       ],
                     ),

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/providers.dart';
 import '../core/studio_state_notifier.dart';
 import '../models/studio_state.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import 'studio_visual_gizmo_overlay.dart';
 
 class StudioCanvasOverlay extends ConsumerStatefulWidget {
@@ -30,6 +32,8 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     final toolMode = ref.watch(studioToolModeProvider);
     // Only render multi-track overlay graphics and subtitles in composite mode
     if (toolMode != StudioToolMode.composite) {
@@ -78,7 +82,7 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
             ...activeClips.map((clip) {
               final isSelected = studioState.selectedClipId == clip.id;
               final isInpaint = clip.isInpaint;
-              final accentColor = isInpaint ? const Color(0xFFEF4444) : const Color(0xFF38BDF8);
+              final accentColor = isInpaint ? c.info : c.ai;
               final leftPx = (clip.x / 100.0) * canvasW;
               final topPx = (clip.y / 100.0) * canvasH;
               final widthPx = ((clip.width / 100.0) * canvasW).clamp(24.0, canvasW);
@@ -114,7 +118,7 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                           : Opacity(
                               opacity: clip.opacity,
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(clip.borderRadius),
+                                borderRadius: BorderRadius.circular(clip.borderRadius), // ui-exempt: user clip borderRadius
                                 child: File(clip.imagePath).existsSync()
                                     ? Image.file(
                                         File(clip.imagePath),
@@ -131,8 +135,8 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                       IgnorePointer(
                         child: Container(
                           decoration: BoxDecoration(
-                            border: Border.all(color: accentColor, width: 1.8),
-                            borderRadius: BorderRadius.circular(clip.borderRadius),
+                            border: Border.all(color: accentColor, width: 1.5),
+                            borderRadius: BorderRadius.circular(clip.borderRadius), // ui-exempt: user clip borderRadius
                           ),
                         ),
                       ),
@@ -141,13 +145,10 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                         top: -20,
                         left: 0,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                           decoration: BoxDecoration(
                             color: accentColor,
-                            borderRadius: BorderRadius.circular(3),
-                            boxShadow: const [
-                              BoxShadow(color: Colors.black54, blurRadius: 2),
-                            ],
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
                           ),
                           child: Text(
                             isInpaint
@@ -157,10 +158,9 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                                         ? '🔲 Hộp Che'
                                         : '🧹 Che Mờ'))
                                 : (clip.name.isNotEmpty ? clip.name : 'Lớp phủ'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.0,
-                              fontWeight: FontWeight.bold,
+                            style: t.caption.copyWith(
+                              color: Colors.white, // ui-exempt: video canvas gizmo tag text
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -171,10 +171,10 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                         child: Container(
                           decoration: BoxDecoration(
                             border: Border.all(
-                              color: accentColor.withOpacity(0.25),
-                              width: 0.8,
+                              color: accentColor.tint(0.28),
+                              width: 1,
                             ),
-                            borderRadius: BorderRadius.circular(clip.borderRadius),
+                            borderRadius: BorderRadius.circular(clip.borderRadius), // ui-exempt: user clip borderRadius
                           ),
                         ),
                       ),
@@ -283,8 +283,8 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
   }
 
   Widget _buildInpaintClipVisual(OverlayClip clip) {
-    final effectiveRadius = clip.borderRadius > 0 ? clip.borderRadius : 6.0;
-    final borderRadius = BorderRadius.circular(effectiveRadius);
+    final effectiveRadius = clip.borderRadius > 0 ? clip.borderRadius : AppRadius.control;
+    final borderRadius = BorderRadius.circular(effectiveRadius); // ui-exempt: user clip borderRadius
 
     if (clip.inpaintEngine == 'box_color') {
       final effectiveOpacity = (clip.boxOpacity * clip.opacity).clamp(0.0, 1.0);
@@ -322,7 +322,7 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
     );
   }
 
-  Color _parseColor(String hex, {Color fallback = Colors.white}) {
+  Color _parseColor(String hex, {Color fallback = Colors.white}) { // ui-exempt: user subtitle/box hex color parser fallback
     try {
       var str = hex.replaceAll('#', '').replaceAll('rgba(', '').replaceAll(')', '').trim();
       if (str.startsWith('0x')) str = str.substring(2);
@@ -353,11 +353,13 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
     final widthPx = (xmax - xmin) * canvasW;
     final heightPx = (ymax - ymin) * canvasH;
 
+    final c = context.colors;
+    final t = context.text;
     final isBoxColor = inpaint.engine == 'box_color';
     final boxColor = _parseColor(inpaint.color).withOpacity(inpaint.opacity.clamp(0.0, 1.0));
     final borderColor = isBoxColor && inpaint.borderWidth > 0
         ? _parseColor(inpaint.borderColor)
-        : (widget.isPlaying ? Colors.transparent : const Color(0xFFEF4444).withOpacity(0.5));
+        : (widget.isPlaying ? Colors.transparent : c.info.tint(0.5));
     final borderWidth = isBoxColor && inpaint.borderWidth > 0
         ? inpaint.borderWidth.toDouble()
         : (widget.isPlaying ? 0.0 : 1.0);
@@ -389,14 +391,14 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
             children: [
               Positioned.fill(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(borderRadius),
+                  borderRadius: BorderRadius.circular(borderRadius), // ui-exempt: user inpaint borderRadius
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
                     child: Container(
                       decoration: BoxDecoration(
                         color: Colors.transparent,
                         border: borderWidth > 0 ? Border.all(color: borderColor, width: borderWidth) : null,
-                        borderRadius: BorderRadius.circular(borderRadius),
+                        borderRadius: BorderRadius.circular(borderRadius), // ui-exempt: user inpaint borderRadius
                       ),
                     ),
                   ),
@@ -407,12 +409,18 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                   top: -18,
                   left: 0,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444),
-                      borderRadius: BorderRadius.circular(2),
+                      color: c.info,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                     ),
-                    child: const Text('🧹 Inpaint Box', style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      '🧹 Inpaint Box',
+                      style: t.caption.copyWith(
+                        color: Colors.white, // ui-exempt: video canvas gizmo tag text
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -441,7 +449,7 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                 decoration: BoxDecoration(
                   color: boxColor,
                   border: borderWidth > 0 ? Border.all(color: borderColor, width: borderWidth) : null,
-                  borderRadius: BorderRadius.circular(borderRadius),
+                  borderRadius: BorderRadius.circular(borderRadius), // ui-exempt: user inpaint borderRadius
                 ),
               ),
             ),
@@ -450,12 +458,18 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                 top: -18,
                 left: 0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444),
-                    borderRadius: BorderRadius.circular(2),
+                    color: c.info,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
-                  child: const Text('🧹 Inpaint Box', style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold)),
+                  child: Text(
+                    '🧹 Inpaint Box',
+                    style: t.caption.copyWith(
+                      color: Colors.white, // ui-exempt: video canvas gizmo tag text
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -501,13 +515,13 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
           opacity: inpaint.watermarkOpacity.clamp(0.1, 1.0),
           child: Container(
             decoration: BoxDecoration(
-              border: widget.isPlaying ? null : Border.all(color: const Color(0xFF22C55E).withOpacity(0.7), width: 1.0),
-              borderRadius: BorderRadius.circular(4),
-              color: widget.isPlaying ? Colors.transparent : Colors.black.withOpacity(0.2),
+              border: widget.isPlaying ? null : Border.all(color: context.colors.success.tint(0.7), width: 1.0),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              color: widget.isPlaying ? Colors.transparent : context.colors.canvasBg.tint(0.25),
             ),
             child: hasImage
                 ? ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                     child: Image.file(
                       File(inpaint.watermarkImagePath),
                       fit: BoxFit.contain,
@@ -517,9 +531,9 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                     child: Text(
                       '🏷️ LOGO',
                       style: TextStyle(
-                        fontSize: (heightPx * 0.45).clamp(8.0, 14.0),
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white70,
+                        fontSize: (heightPx * 0.45).clamp(8.0, 14.0), // ui-exempt: WYSIWYG watermark preview
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white70, // ui-exempt: video canvas watermark placeholder
                       ),
                     ),
                   ),
@@ -553,8 +567,8 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
       leftPx = (centerXPx - subW / 2).clamp(0.0, canvasW - subW);
     }
 
-    final mainTextColor = _parseColor(subStyle.fontColor, fallback: const Color(0xFFFACC15));
-    final subTextColor = _parseColor(subStyle.origColor, fallback: Colors.white);
+    final mainTextColor = _parseColor(subStyle.fontColor, fallback: const Color(0xFFFACC15)); // ui-exempt: user subtitle fallback color
+    final subTextColor = _parseColor(subStyle.origColor, fallback: Colors.white); // ui-exempt: user subtitle fallback color
     final boxColor = subStyle.showSubBox
         ? _parseColor(subStyle.boxBgColor).withOpacity(subStyle.boxOpacity.clamp(0.0, 1.0))
         : Colors.transparent;
@@ -562,7 +576,7 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
         ? Border.all(color: _parseColor(subStyle.boxBorderColor), width: subStyle.boxBorderWidth)
         : null;
     final boxPadding = EdgeInsets.symmetric(horizontal: subStyle.boxPaddingX, vertical: subStyle.boxPaddingY);
-    final boxRadius = BorderRadius.circular(subStyle.boxBorderRadius);
+    final boxRadius = BorderRadius.circular(subStyle.boxBorderRadius); // ui-exempt: user subtitle box borderRadius
 
     final showMain = subStyle.showMainSub && activeSub.textTrans.isNotEmpty;
     final showSec = (!subStyle.separateSecPos) && subStyle.showSubSub && activeSub.textOrig.isNotEmpty;
@@ -623,13 +637,13 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: subStyle.fontFamily,
-                            fontSize: subStyle.fontSize.toDouble(),
+                            fontSize: subStyle.fontSize.toDouble(), // ui-exempt: WYSIWYG subtitle preview
                             height: 1.25,
-                            fontWeight: subStyle.isBold ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: subStyle.isBold ? FontWeight.bold : FontWeight.normal, // ui-exempt: user subtitle bold toggle
                             fontStyle: subStyle.isItalic ? FontStyle.italic : FontStyle.normal,
                             color: mainTextColor,
                             shadows: subStyle.hasDropShadow
-                                ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))]
+                                ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))] // ui-exempt: video subtitle drop shadow
                                 : null,
                           ),
                         ),
@@ -649,12 +663,12 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: subStyle.fontFamily,
-                            fontSize: (subStyle.fontSize - 4).clamp(10.0, 60.0).toDouble(),
+                            fontSize: (subStyle.fontSize - 4).clamp(10.0, 60.0).toDouble(), // ui-exempt: WYSIWYG subtitle preview
                             height: 1.25,
                             fontWeight: FontWeight.w500,
                             color: subTextColor.withOpacity(0.9),
                             shadows: subStyle.hasDropShadow
-                                ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))]
+                                ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))] // ui-exempt: video subtitle drop shadow
                                 : null,
                           ),
                         ),
@@ -677,13 +691,13 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: subStyle.fontFamily,
-                              fontSize: subStyle.fontSize.toDouble(),
+                              fontSize: subStyle.fontSize.toDouble(), // ui-exempt: WYSIWYG subtitle preview
                               height: 1.25,
-                              fontWeight: subStyle.isBold ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: subStyle.isBold ? FontWeight.bold : FontWeight.normal, // ui-exempt: user subtitle bold toggle
                               fontStyle: subStyle.isItalic ? FontStyle.italic : FontStyle.normal,
                               color: mainTextColor,
                               shadows: subStyle.hasDropShadow
-                                  ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))]
+                                  ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))] // ui-exempt: video subtitle drop shadow
                                   : null,
                             ),
                           ),
@@ -695,12 +709,12 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: subStyle.fontFamily,
-                              fontSize: (subStyle.fontSize - 4).clamp(10.0, 60.0).toDouble(),
+                              fontSize: (subStyle.fontSize - 4).clamp(10.0, 60.0).toDouble(), // ui-exempt: WYSIWYG subtitle preview
                               height: 1.25,
                               fontWeight: FontWeight.w500,
                               color: subTextColor.withOpacity(0.9),
                               shadows: subStyle.hasDropShadow
-                                  ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))]
+                                  ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))] // ui-exempt: video subtitle drop shadow
                                   : null,
                             ),
                           ),
@@ -737,12 +751,12 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
       leftPx = (centerXPx - subW / 2).clamp(0.0, canvasW - subW);
     }
 
-    final subTextColor = _parseColor(subStyle.origColor, fallback: Colors.white);
+    final subTextColor = _parseColor(subStyle.origColor, fallback: Colors.white); // ui-exempt: user subtitle fallback color
     final boxColor = subStyle.showSubBox
         ? _parseColor(subStyle.boxBgColor).withOpacity(subStyle.boxOpacity.clamp(0.0, 1.0))
         : Colors.transparent;
     final boxPadding = EdgeInsets.symmetric(horizontal: subStyle.boxPaddingX, vertical: subStyle.boxPaddingY);
-    final boxRadius = BorderRadius.circular(subStyle.boxBorderRadius);
+    final boxRadius = BorderRadius.circular(subStyle.boxBorderRadius); // ui-exempt: user subtitle box borderRadius
     final borderDecoration = subStyle.boxBorderWidth > 0
         ? Border.all(color: _parseColor(subStyle.boxBorderColor), width: subStyle.boxBorderWidth)
         : null;
@@ -791,12 +805,12 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: subStyle.fontFamily,
-              fontSize: (subStyle.fontSize - 4).clamp(10.0, 60.0).toDouble(),
+              fontSize: (subStyle.fontSize - 4).clamp(10.0, 60.0).toDouble(), // ui-exempt: WYSIWYG subtitle preview
               height: 1.25,
               fontWeight: FontWeight.w500,
               color: subTextColor.withOpacity(0.9),
               shadows: subStyle.hasDropShadow
-                  ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))]
+                  ? const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))] // ui-exempt: video subtitle drop shadow
                   : null,
             ),
           ),
@@ -812,7 +826,7 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
     double? bottom,
     required MouseCursor cursor,
     required ValueChanged<Offset> onDrag,
-    Color color = const Color(0xFF38BDF8),
+    required Color color,
   }) {
     return Positioned(
       left: left,
@@ -830,9 +844,9 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
             decoration: BoxDecoration(
               color: color,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 1.5),
+              border: Border.all(color: Colors.white, width: 1.5), // ui-exempt: video gizmo drag handle
               boxShadow: const [
-                BoxShadow(color: Colors.black45, blurRadius: 4),
+                BoxShadow(color: Colors.black45, blurRadius: 4), // ui-exempt: video gizmo drag handle shadow
               ],
             ),
           ),
@@ -843,8 +857,8 @@ class _StudioCanvasOverlayState extends ConsumerState<StudioCanvasOverlay> {
 
   Widget _buildPlaceholder() {
     return Container(
-      color: const Color(0xFF0284C7).withOpacity(0.5),
-      child: const Center(child: Icon(Icons.image, color: Colors.white, size: 18)),
+      color: context.colors.info.tint(0.35),
+      child: const Center(child: Icon(Icons.image_outlined, color: Colors.white, size: 18)), // ui-exempt: video canvas placeholder icon
     );
   }
 }

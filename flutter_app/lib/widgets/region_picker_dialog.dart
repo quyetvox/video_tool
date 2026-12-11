@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
+import 'app_kit.dart';
 
 class RegionPickerDialog extends StatefulWidget {
   final String title;
@@ -51,11 +53,17 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      backgroundColor: c.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
+      ),
       child: Container(
         width: 520,
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,20 +71,23 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
             // Header
             Row(
               children: [
-                const Icon(Icons.crop, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  widget.title,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                Icon(Icons.crop_outlined, color: c.accentText, size: 18),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    style: t.title.copyWith(color: c.text),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 16, color: AppColors.textMuted),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Đóng',
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
 
             // Visual Frame Box (9:16 representation)
             Center(
@@ -84,9 +95,9 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
                 width: 180,
                 height: 320,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.border, width: 1.5),
+                  color: c.canvasBg,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: c.borderStrong, width: 1),
                 ),
                 child: Stack(
                   children: [
@@ -99,7 +110,7 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
                             child: Container(
                               decoration: const BoxDecoration(
                                 border: Border(
-                                  bottom: BorderSide(color: Colors.white10, width: 1),
+                                  bottom: BorderSide(color: Colors.white10, width: 1), // ui-exempt: video frame grid
                                 ),
                               ),
                             ),
@@ -115,17 +126,16 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
                       height: ((_bottom - _top) * 320).clamp(10.0, 320.0),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.25),
-                          border: Border.all(color: AppColors.primary, width: 2),
-                          borderRadius: BorderRadius.circular(4),
+                          color: c.accent.tint(.25),
+                          border: Border.all(color: c.accent, width: 1.5),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
                             'Vùng chọn',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                            style: t.caption.copyWith(
+                              color: const Color(0xFFECEDEF), // ui-exempt: label over dark video canvas
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -135,55 +145,53 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
 
             // Sliders for Top, Left, Bottom, Right
-            _buildSlider('Top (Lề Trên):', _top, (val) {
+            _buildSlider(context, 'Top (Lề Trên):', _top, (val) {
               setState(() {
                 _top = val;
                 if (_bottom <= _top) _bottom = (_top + 0.05).clamp(0.0, 1.0);
               });
             }),
-            _buildSlider('Bottom (Lề Dưới):', _bottom, (val) {
+            _buildSlider(context, 'Bottom (Lề Dưới):', _bottom, (val) {
               setState(() {
                 _bottom = val;
                 if (_top >= _bottom) _top = (_bottom - 0.05).clamp(0.0, 1.0);
               });
             }),
-            _buildSlider('Left (Lề Trái):', _left, (val) {
+            _buildSlider(context, 'Left (Lề Trái):', _left, (val) {
               setState(() {
                 _left = val;
                 if (_right <= _left) _right = (_left + 0.05).clamp(0.0, 1.0);
               });
             }),
-            _buildSlider('Right (Lề Phải):', _right, (val) {
+            _buildSlider(context, 'Right (Lề Phải):', _right, (val) {
               setState(() {
                 _right = val;
                 if (_left >= _right) _left = (_right - 0.05).clamp(0.0, 1.0);
               });
             }),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
 
             // Actions
             Row(
               children: [
                 Text(
                   'Giá trị: [${_top.toStringAsFixed(2)}, ${_left.toStringAsFixed(2)}, ${_bottom.toStringAsFixed(2)}, ${_right.toStringAsFixed(2)}]',
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.textMuted),
+                  style: t.mono(size: 11, color: c.textMuted),
                 ),
                 const Spacer(),
-                TextButton(
+                AppButton.ghost(
+                  label: 'Hủy',
+                  height: AppSize.form,
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Hủy', style: TextStyle(color: AppColors.textSecondary)),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
+                const SizedBox(width: AppSpace.sm),
+                AppButton.primary(
+                  label: 'Áp dụng',
+                  height: AppSize.form,
                   onPressed: () {
                     final res = [
                       double.parse(_top.toStringAsFixed(2)),
@@ -193,7 +201,6 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
                     ];
                     Navigator.of(context).pop(res);
                   },
-                  child: const Text('Áp dụng'),
                 ),
               ],
             ),
@@ -203,12 +210,19 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
     );
   }
 
-  Widget _buildSlider(String label, double value, ValueChanged<double> onChanged) {
+  Widget _buildSlider(
+    BuildContext context,
+    String label,
+    double value,
+    ValueChanged<double> onChanged,
+  ) {
+    final c = context.colors;
+    final t = context.text;
     return Row(
       children: [
         SizedBox(
           width: 120,
-          child: Text(label, style: const TextStyle(fontSize: 12)),
+          child: Text(label, style: t.body.copyWith(color: c.textSecondary)),
         ),
         Expanded(
           child: Slider(
@@ -224,7 +238,7 @@ class _RegionPickerDialogState extends State<RegionPickerDialog> {
           width: 40,
           child: Text(
             value.toStringAsFixed(2),
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            style: t.mono(color: c.text),
           ),
         ),
       ],

@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../core/ai_environment_service.dart';
-import '../../../core/app_colors.dart';
 import '../../../models/models_status.dart';
+import '../../../theme/app_palette.dart';
+import '../../../theme/tokens.dart';
 import '../../../widgets/ai_setup_dialog.dart';
+import '../../../widgets/app_kit.dart';
+import '../../../widgets/settings_section_card.dart';
 
 class SetupChecklistCard extends StatelessWidget {
   final ModelsStatus status;
@@ -19,69 +22,47 @@ class SetupChecklistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: c.border, width: 0.8),
-      ),
-      color: c.surface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.fact_check_outlined, size: 17, color: c.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'Kiểm Tra Trạng Thái Models Offline & Môi Trường',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: c.textPrimary),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            _buildCheckItem(context, 'Whisper ASR Model Weights', status.whisperFound),
-            _buildCheckItem(context, 'Demucs Music / Voice Separator', status.demucsFound),
-            _buildCheckItem(
-              context,
-              Platform.isMacOS
-                  ? 'Apple Vision OCR (macOS Native)'
-                  : 'RapidOCR Engine (ONNX Runtime)',
-              status.paddleOcrFound,
-            ),
-            _buildCheckItem(context, 'Python Runtime (Base Engine)', status.pythonFound),
-            const SizedBox(height: 6),
-            const Divider(height: 1),
-            const SizedBox(height: 6),
-            _buildAiRuntimeCheckItem(context),
-          ],
+    return SettingsSectionCard(
+      icon: Icons.fact_check_outlined,
+      title: 'Kiểm Tra Trạng Thái Models Offline & Môi Trường',
+      padding: const EdgeInsets.all(AppSpace.lg),
+      children: [
+        _buildCheckItem(context, 'Whisper ASR Model Weights', status.whisperFound),
+        _buildCheckItem(context, 'Demucs Music / Voice Separator', status.demucsFound),
+        _buildCheckItem(
+          context,
+          Platform.isMacOS
+              ? 'Apple Vision OCR (macOS Native)'
+              : 'RapidOCR Engine (ONNX Runtime)',
+          status.paddleOcrFound,
         ),
-      ),
+        _buildCheckItem(context, 'Python Runtime (Base Engine)', status.pythonFound),
+        const SizedBox(height: AppSpace.xs),
+        const AppDivider(),
+        const SizedBox(height: AppSpace.xs),
+        _buildAiRuntimeCheckItem(context),
+      ],
     );
   }
 
   Widget _buildCheckItem(BuildContext context, String title, bool isAvailable) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(
         children: [
           Icon(
-            isAvailable ? Icons.check_circle : Icons.cancel,
-            color: isAvailable ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-            size: 18,
+            isAvailable ? Icons.check_circle_outline : Icons.cancel_outlined,
+            color: isAvailable ? c.success : c.danger,
+            size: 16,
           ),
-          const SizedBox(width: 10),
-          Expanded(child: Text(title, style: TextStyle(fontSize: 13, color: c.textPrimary))),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(child: Text(title, style: t.body.copyWith(color: c.text))),
           Text(
             isAvailable ? 'Sẵn sàng' : 'Chưa có',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: isAvailable ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+            style: t.bodyStrong.copyWith(
+              color: isAvailable ? c.success : c.danger,
             ),
           ),
         ],
@@ -90,43 +71,37 @@ class SetupChecklistCard extends StatelessWidget {
   }
 
   Widget _buildAiRuntimeCheckItem(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(
         children: [
           Icon(
-            isAiReady ? Icons.check_circle : Icons.warning_amber_rounded,
-            color: isAiReady ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
-            size: 18,
+            isAiReady ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+            color: isAiReady ? c.success : c.warning,
+            size: 16,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Gói AI Nâng Cao (Torch CPU, Demucs, Whisper)',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: c.textPrimary),
+                  style: t.body.copyWith(fontWeight: FontWeight.w500, color: c.text),
                 ),
                 Text(
                   'Tải theo yêu cầu để giảm kích thước cài đặt ban đầu',
-                  style: TextStyle(fontSize: 11, color: c.textMuted),
+                  style: t.label.copyWith(color: c.textMuted),
                 ),
               ],
             ),
           ),
           if (!isAiReady)
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF8B5CF6),
-                side: const BorderSide(color: Color(0xFF8B5CF6), width: 0.8),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                minimumSize: const Size(0, 28),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-              ),
-              icon: const Icon(Icons.cloud_download, size: 14),
-              label: const Text('Cài đặt ngay', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            AppButton.ai(
+              icon: Icons.cloud_download_outlined,
+              label: 'Cài đặt ngay',
               onPressed: () async {
                 final ok = await AiSetupDialog.show(context);
                 if (ok) {
@@ -136,13 +111,9 @@ class SetupChecklistCard extends StatelessWidget {
               },
             )
           else
-            const Text(
+            Text(
               'Sẵn sàng',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF10B981),
-              ),
+              style: t.bodyStrong.copyWith(color: c.success),
             ),
         ],
       ),

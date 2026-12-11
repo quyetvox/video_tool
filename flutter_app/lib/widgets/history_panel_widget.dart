@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/app_colors.dart';
 import '../core/studio_state_notifier.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 
 class HistoryPanelWidget extends ConsumerWidget {
   const HistoryPanelWidget({super.key});
@@ -11,7 +12,8 @@ class HistoryPanelWidget extends ConsumerWidget {
     final notifier = ref.watch(studioStateProvider.notifier);
     final history = notifier.history;
     final activeIndex = notifier.historyIndex;
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
       decoration: BoxDecoration(
@@ -23,23 +25,23 @@ class HistoryPanelWidget extends ConsumerWidget {
         children: [
           // Header
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
+              color: c.inset,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
-                Icon(Icons.history, size: 12, color: c.primary),
-                const SizedBox(width: 5),
+                Icon(Icons.history_outlined, size: 14, color: c.textSecondary),
+                const SizedBox(width: AppSpace.xs),
                 Text(
                   'Lịch sử thao tác',
-                  style: TextStyle(color: c.textPrimary, fontSize: 10.5, fontWeight: FontWeight.w600),
+                  style: t.label.copyWith(color: c.text, fontWeight: FontWeight.w600),
                 ),
                 const Spacer(),
                 Text(
                   '${history.length} bước',
-                  style: TextStyle(color: c.textMuted, fontSize: 9),
+                  style: t.caption.copyWith(color: c.textMuted),
                 ),
               ],
             ),
@@ -48,7 +50,7 @@ class HistoryPanelWidget extends ConsumerWidget {
           // Scrollable History List
           Expanded(
             child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
               itemCount: history.length,
               itemBuilder: (ctx, idx) {
                 final item = history[idx];
@@ -57,12 +59,12 @@ class HistoryPanelWidget extends ConsumerWidget {
                 return InkWell(
                   onTap: () => notifier.restoreAt(idx),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                     decoration: BoxDecoration(
-                      color: isActive ? c.primary.withOpacity(0.12) : Colors.transparent,
+                      color: isActive ? c.accent.tint() : Colors.transparent,
                       border: Border(
                         left: BorderSide(
-                          color: isActive ? c.primary : Colors.transparent,
+                          color: isActive ? c.accent : Colors.transparent,
                           width: 2,
                         ),
                       ),
@@ -74,10 +76,10 @@ class HistoryPanelWidget extends ConsumerWidget {
                           height: 5,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isActive ? c.primary : c.textMuted,
+                            color: isActive ? c.accent : c.textMuted,
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.xs),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,21 +88,20 @@ class HistoryPanelWidget extends ConsumerWidget {
                                 item.label,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: isActive ? c.textPrimary : c.textSecondary,
-                                  fontSize: 10,
+                                style: t.caption.copyWith(
+                                  color: isActive ? c.text : c.textSecondary,
                                   fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                                 ),
                               ),
                               Text(
                                 item.time,
-                                style: TextStyle(color: c.textMuted, fontSize: 8.5),
+                                style: t.caption.copyWith(color: c.textMuted),
                               ),
                             ],
                           ),
                         ),
                         if (isActive)
-                          Icon(Icons.check, size: 12, color: c.statusCompleted),
+                          Icon(Icons.check_outlined, size: 14, color: c.success),
                       ],
                     ),
                   ),

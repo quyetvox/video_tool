@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_palette.dart';
+import '../../../theme/tokens.dart';
 import '../../../widgets/app_kit.dart';
 import '../../../widgets/compact_switch.dart';
 
@@ -123,7 +124,8 @@ class ConfigWorkerDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final clamped = value.clamp(1, maxWorkers);
 
     return Column(
@@ -131,12 +133,12 @@ class ConfigWorkerDropdown extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
+            Text(label, style: t.label.copyWith(color: c.textSecondary)),
             const Spacer(),
-            Text(hardwareHint, style: TextStyle(color: c.textMuted, fontSize: 10)),
+            Text(hardwareHint, style: t.caption.copyWith(color: c.textMuted)),
           ],
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppSpace.xs),
         AppDropdown<int>(
           value: clamped,
           items: List.generate(maxWorkers, (i) => i + 1).map((w) {
@@ -144,9 +146,9 @@ class ConfigWorkerDropdown extends StatelessWidget {
               value: w,
               child: Text(
                 '$w worker${w > 1 ? 's' : ''} ${w == 1 ? '(Tuần tự - An toàn)' : w <= 3 ? '(Khuyến nghị)' : '(Tối đa)'}',
-                style: TextStyle(
-                  color: w <= 3 ? c.textPrimary : c.warning,
-                  fontWeight: w <= 3 ? FontWeight.normal : FontWeight.bold,
+                style: t.body.copyWith(
+                  color: w <= 3 ? c.text : c.warning,
+                  fontWeight: w <= 3 ? FontWeight.w400 : FontWeight.w600,
                 ),
               ),
             );
@@ -183,23 +185,24 @@ class ConfigSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
+            Text(label, style: t.label.copyWith(color: c.textSecondary)),
             const Spacer(),
-            Text(displayValue, style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.bold)),
+            Text(displayValue, style: t.label.copyWith(color: c.accentText, fontWeight: FontWeight.w600)),
           ],
         ),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: c.primary,
+            activeTrackColor: c.accent,
             inactiveTrackColor: c.border,
-            thumbColor: c.primary,
-            overlayColor: c.primary.withOpacity(0.2),
+            thumbColor: c.accent,
+            overlayColor: c.accent.tint(0.2),
             trackHeight: 3,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
           ),
@@ -233,19 +236,20 @@ class ConfigToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: TextStyle(color: c.textPrimary, fontSize: 11.5, fontWeight: FontWeight.w500)),
+                Text(label, style: t.body.copyWith(color: c.text, fontWeight: FontWeight.w500)),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 2),
-                  Text(subtitle!, style: TextStyle(color: c.textMuted, fontSize: 10)),
+                  const SizedBox(height: AppSpace.xxs),
+                  Text(subtitle!, style: t.caption.copyWith(color: c.textMuted)),
                 ],
               ],
             ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/time_format_utils.dart';
+import 'app_kit.dart';
 
 class InteractiveTimelineWidget extends StatefulWidget {
   final double duration;
@@ -92,16 +94,18 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
   Widget build(BuildContext context) {
     final effectiveDuration = widget.duration > 0 ? widget.duration : 100.0;
     final startRatio = (widget.startTime / effectiveDuration).clamp(0.0, 1.0);
+    final c = context.colors;
+    final t = context.text;
     final endRatio = (widget.endTime / effectiveDuration).clamp(0.0, 1.0);
     final playheadRatio = (widget.currentTime / effectiveDuration).clamp(0.0, 1.0);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.surface,
         border: Border(
-          top: BorderSide(color: AppColors.border),
-          bottom: BorderSide(color: AppColors.border),
+          top: BorderSide(color: c.border),
+          bottom: BorderSide(color: c.border),
         ),
       ),
       child: Column(
@@ -112,73 +116,70 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
             children: [
               // 1. Trimmer Tag Label
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryMuted,
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                  color: c.accent.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: c.accent.tint(0.28)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.content_cut, size: 12, color: AppColors.primary),
-                    SizedBox(width: 4),
+                    Icon(Icons.content_cut_outlined, size: 14, color: c.accentText),
+                    const SizedBox(width: AppSpace.xs),
                     Text(
                       'Trimmer',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
+                      style: t.label.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: c.accentText,
                       ),
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
 
               // 2. Speed Toggle: Siêu Tốc vs Chuẩn Frame
               Container(
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.border),
+                  color: c.inset,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: c.border),
                 ),
                 child: Row(
                   children: [
                     InkWell(
                       onTap: () => widget.onToggleAccurateCut(false),
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                         decoration: BoxDecoration(
-                          color: !widget.isAccurateCut ? AppColors.statusCompletedBg : Colors.transparent,
-                          borderRadius: BorderRadius.circular(5),
+                          color: !widget.isAccurateCut ? c.success.tint() : Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadius.control),
                         ),
                         child: Text(
                           '⚡ Siêu Tốc (~0.3s)',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: !widget.isAccurateCut ? AppColors.statusCompleted : AppColors.textSecondary,
+                          style: t.label.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: !widget.isAccurateCut ? c.success : c.textSecondary,
                           ),
                         ),
                       ),
                     ),
                     InkWell(
                       onTap: () => widget.onToggleAccurateCut(true),
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                         decoration: BoxDecoration(
-                          color: widget.isAccurateCut ? AppColors.primaryMuted : Colors.transparent,
-                          borderRadius: BorderRadius.circular(5),
+                          color: widget.isAccurateCut ? c.accent.tint() : Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadius.control),
                         ),
                         child: Text(
                           '🎯 Chuẩn Frame (~1s)',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: widget.isAccurateCut ? AppColors.primary : AppColors.textSecondary,
+                          style: t.label.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: widget.isAccurateCut ? c.accentText : c.textSecondary,
                           ),
                         ),
                       ),
@@ -187,45 +188,47 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                 ),
               ),
 
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
 
               // 3. Millisecond Precision Inputs
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.border),
+                  color: c.inset,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: c.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Từ: ', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5)),
+                    Text('Từ: ', style: t.label.copyWith(color: c.textMuted)),
                     SizedBox(
                       width: 80,
-                      height: 22,
-                      child: TextField(
+                      height: AppSize.compact,
+                      child: TextField( // ui-exempt: custom inline timecode input inside hairline bar
                         controller: _startCtrl,
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.white),
+                        style: t.mono(size: 11, color: c.text),
+                        strutStyle: const StrutStyle(fontSize: 11, forceStrutHeight: true),
                         decoration: const InputDecoration(
                           isDense: true,
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding: EdgeInsets.symmetric(vertical: AppSpace.xs),
                           border: InputBorder.none,
                         ),
                         onSubmitted: _handleStartSubmit,
                       ),
                     ),
-                    const Text('— ', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5)),
-                    const Text('Đến: ', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5)),
+                    Text('— ', style: t.label.copyWith(color: c.textMuted)),
+                    Text('Đến: ', style: t.label.copyWith(color: c.textMuted)),
                     SizedBox(
                       width: 80,
-                      height: 22,
-                      child: TextField(
+                      height: AppSize.compact,
+                      child: TextField( // ui-exempt: custom inline timecode input inside hairline bar
                         controller: _endCtrl,
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.white),
+                        style: t.mono(size: 11, color: c.text),
+                        strutStyle: const StrutStyle(fontSize: 11, forceStrutHeight: true),
                         decoration: const InputDecoration(
                           isDense: true,
-                          contentPadding: EdgeInsets.zero,
+                          contentPadding: EdgeInsets.symmetric(vertical: AppSpace.xs),
                           border: InputBorder.none,
                         ),
                         onSubmitted: _handleEndSubmit,
@@ -235,72 +238,65 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                 ),
               ),
 
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
 
               // 4. Quick 10s Shortcuts
               InkWell(
                 onTap: _select10sAtPlayhead,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceLight,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppColors.border),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.border),
                   ),
-                  child: const Text('⏱️ 10s tại Playhead', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+                  child: Text('⏱️ 10s tại Playhead', style: t.caption.copyWith(color: c.textSecondary)),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpace.xs),
               InkWell(
                 onTap: _selectFirst10s,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceLight,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppColors.border),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.border),
                   ),
-                  child: const Text('⚡ 10s Đầu', style: TextStyle(fontSize: 10, color: AppColors.primary)),
+                  child: Text('⚡ 10s Đầu', style: t.caption.copyWith(color: c.accentText)),
                 ),
               ),
 
               const Spacer(),
 
               // 5. Direct Action Cut Button (Màu vàng chủ đạo)
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.primaryText,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                ),
-                icon: widget.isProcessing
-                    ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primaryText))
-                    : const Icon(Icons.content_cut, size: 13, color: AppColors.primaryText),
-                label: const Text(
-                  '✂️ Cắt Video',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaryText),
-                ),
+              AppButton.primary(
+                icon: Icons.content_cut_outlined,
+                label: '✂️ Cắt Video',
+                isLoading: widget.isProcessing,
+                height: AppSize.control,
                 onPressed: widget.isProcessing ? null : widget.onCutTrim,
               ),
 
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
 
               // 6. Zoom Slider
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.zoom_out, size: 13, color: AppColors.textMuted),
+                  Icon(Icons.zoom_out_outlined, size: 14, color: c.textMuted),
                   SizedBox(
                     width: 70,
                     child: SliderTheme(
-                      data: const SliderThemeData(
+                      data: SliderThemeData(
                         trackHeight: 2,
-                        thumbShape: RoundSliderThumbShape(enabledThumbRadius: 4),
-                        overlayShape: RoundSliderOverlayShape(overlayRadius: 8),
-                        activeTrackColor: AppColors.primary,
-                        inactiveTrackColor: AppColors.border,
-                        thumbColor: AppColors.primary,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
+                        activeTrackColor: c.accent,
+                        inactiveTrackColor: c.border,
+                        thumbColor: c.accent,
                       ),
                       child: Slider(
                         value: _zoomLevel,
@@ -310,13 +306,13 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                       ),
                     ),
                   ),
-                  const Icon(Icons.zoom_in, size: 13, color: AppColors.textMuted),
+                  Icon(Icons.zoom_in_outlined, size: 14, color: c.textMuted),
                 ],
               ),
             ],
           ),
 
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
 
           // ── VISUAL FILMSTRIP TIMELINE CANVAS ──
           LayoutBuilder(
@@ -368,9 +364,9 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                 child: Container(
                   height: 48,
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.border),
+                    color: c.inset,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    border: Border.all(color: c.border),
                   ),
                   child: Stack(
                     children: [
@@ -380,6 +376,8 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                           painter: _TimelineRulerPainter(
                             duration: effectiveDuration,
                             stepSec: effectiveDuration > 300 ? 60 : (effectiveDuration > 60 ? 15 : 5),
+                            borderColor: c.border,
+                            textStyle: t.mono(size: 10, color: c.textMuted),
                           ),
                         ),
                       ),
@@ -392,20 +390,19 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                         bottom: 2,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(4),
+                            color: c.accent.tint(0.2),
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
                             border: Border.all(
-                              color: AppColors.primary,
+                              color: c.accent,
                               width: 1.5,
                             ),
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text(
                               '✂️ ĐOẠN ĐƯỢC CHỌN',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                              style: t.caption.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: c.accentText,
                               ),
                             ),
                           ),
@@ -420,11 +417,11 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                         width: 8,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(2),
+                            color: c.accent,
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
                           ),
-                          child: const Center(
-                            child: Icon(Icons.drag_handle, size: 8, color: AppColors.primaryText),
+                          child: Center(
+                            child: Icon(Icons.drag_handle, size: 8, color: c.onAccent),
                           ),
                         ),
                       ),
@@ -437,11 +434,11 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                         width: 8,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(2),
+                            color: c.accent,
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
                           ),
-                          child: const Center(
-                            child: Icon(Icons.drag_handle, size: 8, color: AppColors.primaryText),
+                          child: Center(
+                            child: Icon(Icons.drag_handle, size: 8, color: c.onAccent),
                           ),
                         ),
                       ),
@@ -453,15 +450,15 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
                         bottom: 0,
                         child: Container(
                           width: 2,
-                          color: Colors.white,
+                          color: c.text,
                           child: Align(
                             alignment: Alignment.topCenter,
                             child: Container(
                               width: 8,
                               height: 6,
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
+                              decoration: BoxDecoration(
+                                color: c.text,
+                                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.chip)),
                               ),
                             ),
                           ),
@@ -482,20 +479,21 @@ class _InteractiveTimelineWidgetState extends State<InteractiveTimelineWidget> {
 class _TimelineRulerPainter extends CustomPainter {
   final double duration;
   final double stepSec;
+  final Color borderColor;
+  final TextStyle textStyle;
 
-  _TimelineRulerPainter({required this.duration, required this.stepSec});
+  _TimelineRulerPainter({
+    required this.duration,
+    required this.stepSec,
+    required this.borderColor,
+    required this.textStyle,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final tickPaint = Paint()
-      ..color = AppColors.border
+      ..color = borderColor
       ..strokeWidth = 1;
-
-    const textStyle = TextStyle(
-      color: AppColors.textMuted,
-      fontSize: 8.5,
-      fontFamily: 'monospace',
-    );
 
     final totalTicks = (duration / stepSec).ceil();
     for (int i = 0; i <= totalTicks; i++) {

@@ -59,10 +59,12 @@ class YamlConfigSerializer {
 app:
   device: ${_cleanStr(cfg.device)}
   num_workers: ${cfg.numWorkers}
+  aspect_ratio: "${_cleanStr(cfg.aspectRatio.isEmpty ? '16:9' : cfg.aspectRatio)}"
   target_lang: ${_cleanStr(cfg.targetLang)}
   secondary_lang: "${_cleanStr(cfg.secondaryLang)}"
   ocr_only: ${cfg.ocrOnly ? 'true' : 'false'}
-  video_bitrate: "${_cleanStr(cfg.videoBitrate)}"
+  video_bitrate: "${_cleanStr(cfg.videoBitrate.isEmpty ? 'auto' : cfg.videoBitrate)}"
+  video_codec: "${_cleanStr(cfg.videoCodec.isEmpty ? 'auto' : cfg.videoCodec)}"
   output_suffix: "${_cleanStr(cfg.outputSuffix)}"
   batch_cooldown_sec: "${_cleanStr(cfg.batchCooldownSec.isEmpty ? 'auto' : cfg.batchCooldownSec)}"
 

@@ -186,16 +186,55 @@ class Plugin(TTSBase):
                     import random
                     await asyncio.sleep(0.3 * (attempt + 1) + random.uniform(0.05, 0.15))
 
-            # Resilient Fallback to gTTS if EdgeTTS failed
+            # Resilient Fallback to gTTS if EdgeTTS failed (must honor target rate)
             try:
                 from gtts import gTTS
                 lang = "en" if (resolved_voice.lower().startswith("en-") or "english" in resolved_voice.lower() or "jenny" in resolved_voice.lower() or "guy" in resolved_voice.lower()) else "vi"
                 loop = asyncio.get_event_loop()
 
+                def _rate_to_speed(r_str: str) -> float:
+                    try:
+                        return max(0.25, 1.0 + float((r_str or "+0%").strip().rstrip("%")) / 100.0)
+                    except Exception:
+                        return 1.0
+
+                def _atempo_chain(spd: float) -> str:
+                    rem = max(0.25, float(spd))
+                    parts = []
+                    while rem > 2.0:
+                        parts.append("atempo=2.0")
+                        rem /= 2.0
+                    while rem < 0.5:
+                        parts.append("atempo=0.5")
+                        rem /= 0.5
+                    parts.append(f"atempo={rem:.3f}")
+                    return ",".join(parts)
+
+                fb_speed = _rate_to_speed(rate)
+
                 def _run_gtts_fallback():
-                    tts = gTTS(text=norm_text, lang=lang)
-                    tts.save(str(output_path))
-                    return output_path.exists() and output_path.stat().st_size > 500
+                    raw_tmp = output_path.with_suffix(f".fb_raw_{os.getpid()}.mp3")
+                    try:
+                        tts = gTTS(text=norm_text, lang=lang)
+                        if abs(fb_speed - 1.0) > 0.01:
+                            tts.save(str(raw_tmp))
+                            if raw_tmp.exists() and raw_tmp.stat().st_size > 500:
+                                subprocess.run(
+                                    [
+                                        "ffmpeg", "-y", "-loglevel", "error",
+                                        "-i", str(raw_tmp),
+                                        "-filter:a", _atempo_chain(fb_speed),
+                                        "-acodec", "libmp3lame", "-q:a", "2",
+                                        str(output_path),
+                                    ],
+                                    capture_output=True,
+                                    check=False,
+                                )
+                        else:
+                            tts.save(str(output_path))
+                        return output_path.exists() and output_path.stat().st_size > 500
+                    finally:
+                        raw_tmp.unlink(missing_ok=True)
 
                 ok = await loop.run_in_executor(None, _run_gtts_fallback)
                 if ok and output_path.exists():
@@ -340,9 +379,25 @@ class Plugin(TTSBase):
 
         return [results[item["id"]] for item in items if item["id"] in results]
 
-    def synthesize_segment(self, text: str, output_path: Path, voice: Optional[str] = None) -> Path:
+    def synthesize_segment(
+        self,
+        text: str,
+        output_path: Path,
+        voice: Optional[str] = None,
+        speed_factor: Optional[float] = None,
+    ) -> Path:
         selected_voice = voice or self.config.get("tts_voice", "vi")
-        res = self.synthesize_batch([{"id": 0, "text": text, "output_path": output_path, "voice": selected_voice}])
+        cfg_tts = self.config.get("tts") if isinstance(self.config.get("tts"), dict) else {}
+        resolved_speed = (
+            float(speed_factor)
+            if speed_factor is not None
+            else float(self.config.get("tts_speed_factor") or cfg_tts.get("speed_factor") or 1.0)
+        )
+        res = self.synthesize_batch(
+            [{"id": 0, "text": text, "output_path": output_path, "voice": selected_voice, "speed_factor": resolved_speed}],
+            default_voice=selected_voice,
+            speed_factor=resolved_speed,
+        )
         if res and res[0][2]:
             return output_path
         raise RuntimeError(f"TTS synthesis failed for text: '{text[:30]}...'")

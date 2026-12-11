@@ -962,6 +962,7 @@ class StudioSnapshot {
   final StudioInpaintConfig inpaintConfig;
   final AudioMixState mixState;
   final double videoSpeed;
+  final String pronounMode;
   final String? selectedClipId;
   final String? selectedTrackId;
 
@@ -988,6 +989,7 @@ class StudioSnapshot {
     this.inpaintConfig = const StudioInpaintConfig(),
     this.mixState = const AudioMixState(),
     this.videoSpeed = 1.0,
+    this.pronounMode = 'dynamic',
     this.selectedClipId,
     this.selectedTrackId,
   });
@@ -1011,6 +1013,7 @@ class StudioSnapshot {
         'inpaint': inpaintConfig.toJson(),
         'mixState': mixState.toJson(),
         'videoSpeed': videoSpeed,
+        'pronounMode': pronounMode,
         'selectedClipId': selectedClipId,
         'selectedTrackId': selectedTrackId,
       };
@@ -1073,6 +1076,7 @@ class StudioSnapshot {
           ? AudioMixState.fromJson(json['mixState'] as Map<String, dynamic>)
           : const AudioMixState(),
       videoSpeed: (json['videoSpeed'] as num?)?.toDouble() ?? 1.0,
+      pronounMode: json['pronounMode'] as String? ?? 'dynamic',
       selectedClipId: json['selectedClipId'] as String?,
       selectedTrackId: json['selectedTrackId'] as String?,
     );
@@ -1097,6 +1101,7 @@ class StudioSnapshot {
     StudioInpaintConfig? inpaintConfig,
     AudioMixState? mixState,
     double? videoSpeed,
+    String? pronounMode,
     String? selectedClipId,
     bool clearSelectedClip = false,
     String? selectedTrackId,
@@ -1121,6 +1126,7 @@ class StudioSnapshot {
       inpaintConfig: inpaintConfig ?? this.inpaintConfig,
       mixState: mixState ?? this.mixState,
       videoSpeed: videoSpeed ?? this.videoSpeed,
+      pronounMode: pronounMode ?? this.pronounMode,
       selectedClipId: clearSelectedClip ? null : (selectedClipId ?? this.selectedClipId),
       selectedTrackId: clearSelectedTrack ? null : (selectedTrackId ?? this.selectedTrackId),
     );

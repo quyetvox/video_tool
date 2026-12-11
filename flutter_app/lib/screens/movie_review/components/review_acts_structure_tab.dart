@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
+import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../controllers/movie_review_controller.dart';
 import '../models/movie_review_model.dart';
@@ -14,19 +15,20 @@ class ReviewActsStructureTab extends StatelessWidget {
     required this.controller,
   });
 
-  static const Color hookColor = Color(0xFFF59E0B);
-  static const Color storyColor = Color(0xFF10B981);
-  static const Color reviewColor = Color(0xFF8B5CF6);
-  static const Color outroColor = Color(0xFFF97316);
-
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
+    final hookColor = c.warning;
+    final storyColor = c.success;
+    final reviewColor = c.ai;
+    final outroColor = c.info;
+
     final actConfig = state.actConfig;
     final budget = state.wordBudget;
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         // ── 1. THANH TỶ LỆ TỔNG QUAN ──
         SettingsSectionCard(
@@ -38,28 +40,21 @@ class ReviewActsStructureTab extends StatelessWidget {
               children: [
                 Text(
                   'Bố cục: ${state.reviewStyle.label}',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.textSecondary),
+                  style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textSecondary),
                 ),
-                TextButton.icon(
+                AppButton.ghost(
+                  height: AppSize.compact,
+                  icon: Icons.refresh_rounded,
+                  label: 'Khôi phục chuẩn',
                   onPressed: () => controller.resetActRatios(),
-                  icon: const Icon(Icons.refresh, size: 13, color: AppColors.primary),
-                  label: const Text(
-                    'Khôi phục chuẩn',
-                    style: TextStyle(fontSize: 11, color: AppColors.primary),
-                  ),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             // Visual Segmented Bar
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadius.control),
               child: SizedBox(
                 height: 18,
                 child: Row(
@@ -72,7 +67,7 @@ class ReviewActsStructureTab extends StatelessWidget {
                           alignment: Alignment.center,
                           child: Text(
                             '${(actConfig.hookPct * 100).round()}%',
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.black),
+                            style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.onAccent),
                           ),
                         ),
                       ),
@@ -84,7 +79,10 @@ class ReviewActsStructureTab extends StatelessWidget {
                           alignment: Alignment.center,
                           child: Text(
                             '${(actConfig.storyPct * 100).round()}%',
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                            style: t.caption.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white, // ui-exempt: text on semantic segment bar
+                            ),
                           ),
                         ),
                       ),
@@ -96,7 +94,10 @@ class ReviewActsStructureTab extends StatelessWidget {
                           alignment: Alignment.center,
                           child: Text(
                             '${(actConfig.reviewPct * 100).round()}%',
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                            style: t.caption.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white, // ui-exempt: text on semantic segment bar
+                            ),
                           ),
                         ),
                       ),
@@ -108,7 +109,10 @@ class ReviewActsStructureTab extends StatelessWidget {
                           alignment: Alignment.center,
                           child: Text(
                             '${(actConfig.outroPct * 100).round()}%',
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                            style: t.caption.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white, // ui-exempt: text on semantic segment bar
+                            ),
                           ),
                         ),
                       ),
@@ -116,27 +120,27 @@ class ReviewActsStructureTab extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             // Legend indicators
             Wrap(
-              spacing: 12,
-              runSpacing: 4,
+              spacing: AppSpace.md,
+              runSpacing: AppSpace.xs,
               children: [
-                _buildLegendItem('Hook', hookColor, actConfig.enableHook, actConfig.hookPct, budget.hookWords),
-                _buildLegendItem('Cốt truyện', storyColor, actConfig.enableStory, actConfig.storyPct, budget.storyWords),
-                _buildLegendItem('Bình luận', reviewColor, actConfig.enableReview, actConfig.reviewPct, budget.reviewWords),
-                _buildLegendItem('Outro', outroColor, actConfig.enableOutro, actConfig.outroPct, budget.outroWords),
+                _buildLegendItem(c, t, 'Hook', hookColor, actConfig.enableHook, actConfig.hookPct, budget.hookWords),
+                _buildLegendItem(c, t, 'Cốt truyện', storyColor, actConfig.enableStory, actConfig.storyPct, budget.storyWords),
+                _buildLegendItem(c, t, 'Bình luận', reviewColor, actConfig.enableReview, actConfig.reviewPct, budget.reviewWords),
+                _buildLegendItem(c, t, 'Outro', outroColor, actConfig.enableOutro, actConfig.outroPct, budget.outroWords),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
             Text(
               '💡 Cơ chế Story-Anchor: Kéo tỷ lệ Hook, Review, Outro sẽ tự động bù trừ vào Cốt truyện để luôn đạt tròn 100%.',
-              style: TextStyle(fontSize: 10, color: c.textMuted, height: 1.3),
+              style: t.caption.copyWith(color: c.textMuted, height: 1.3),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // ── 2. CẤU HÌNH TỪNG HỒI ──
         SettingsSectionCard(
@@ -157,7 +161,7 @@ class ReviewActsStructureTab extends StatelessWidget {
               minPct: 0.05,
               maxPct: 0.40,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             // 2.2 Story
             _buildActCard(
@@ -174,7 +178,7 @@ class ReviewActsStructureTab extends StatelessWidget {
               maxPct: 0.90,
               isStoryAnchor: true,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             // 2.3 Review
             _buildActCard(
@@ -190,7 +194,7 @@ class ReviewActsStructureTab extends StatelessWidget {
               minPct: 0.05,
               maxPct: 0.50,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             // 2.4 Outro
             _buildActCard(
@@ -208,7 +212,7 @@ class ReviewActsStructureTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // ── 3. CHỌN CHƯƠNG TỪ BLUEPRINT ──
         SettingsSectionCard(
@@ -217,20 +221,20 @@ class ReviewActsStructureTab extends StatelessWidget {
           children: [
             if (actConfig.availableChapters.isEmpty) ...[
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppSpace.md),
                 decoration: BoxDecoration(
-                  color: c.surfaceLight,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: c.border),
+                  color: c.surfaceRaised,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: c.border, width: 1),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.info_outline, size: 16, color: AppColors.primary),
-                    const SizedBox(width: 8),
+                    Icon(Icons.info_outline, size: 16, color: c.accentText),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Text(
                         'Chưa có danh sách chương. Sau khi chạy Phân tích Phim (Bước 1), AI sẽ tự động lập dàn ý các chương cốt truyện tại đây.',
-                        style: TextStyle(fontSize: 10.5, color: c.textSecondary, height: 1.3),
+                        style: t.label.copyWith(color: c.textSecondary, height: 1.3),
                       ),
                     ),
                   ],
@@ -242,34 +246,26 @@ class ReviewActsStructureTab extends StatelessWidget {
                 children: [
                   Text(
                     'Đã phát hiện ${actConfig.availableChapters.length} chương từ Blueprint:',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textPrimary),
+                    style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.text),
                   ),
                   Row(
                     children: [
-                      TextButton(
+                      AppButton.ghost(
+                        height: AppSize.compact,
+                        label: 'Chọn hết',
                         onPressed: () => controller.selectAllChapters(true),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text('Chọn hết', style: TextStyle(fontSize: 10.5, color: AppColors.primary)),
                       ),
-                      const SizedBox(width: 4),
-                      TextButton(
+                      const SizedBox(width: AppSpace.xs),
+                      AppButton.ghost(
+                        height: AppSize.compact,
+                        label: 'Bỏ chọn',
                         onPressed: () => controller.selectAllChapters(false),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text('Bỏ chọn', style: TextStyle(fontSize: 10.5, color: c.textMuted)),
                       ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
               ...actConfig.availableChapters.map((ch) {
                 final chId = ch['chapter_id'] as int? ?? 0;
                 final chTitle = ch['title'] as String? ?? 'Chương $chId';
@@ -281,14 +277,13 @@ class ReviewActsStructureTab extends StatelessWidget {
                   dense: true,
                   title: Text(
                     chTitle,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                      color: isSelected ? Colors.white : c.textMuted,
+                    style: t.label.copyWith(
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                      color: isSelected ? c.text : c.textMuted,
                     ),
                   ),
                   subtitle: timeRange.isNotEmpty
-                      ? Text(timeRange, style: TextStyle(fontSize: 9.5, color: c.textMuted))
+                      ? Text(timeRange, style: t.caption.copyWith(color: c.textMuted))
                       : null,
                   value: isSelected,
                   activeColor: storyColor,
@@ -302,7 +297,15 @@ class ReviewActsStructureTab extends StatelessWidget {
     );
   }
 
-  Widget _buildLegendItem(String name, Color color, bool enabled, double pct, int words) {
+  Widget _buildLegendItem(
+    AppThemeColors c,
+    AppText t,
+    String name,
+    Color color,
+    bool enabled,
+    double pct,
+    int words,
+  ) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -310,17 +313,16 @@ class ReviewActsStructureTab extends StatelessWidget {
           width: 8,
           height: 8,
           decoration: BoxDecoration(
-            color: enabled ? color : Colors.grey,
+            color: enabled ? color : c.textMuted,
             shape: BoxShape.circle,
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpace.xs),
         Text(
           '$name: ${enabled ? "${(pct * 100).round()}% (~$words từ)" : "Tắt"}',
-          style: TextStyle(
-            fontSize: 10,
-            color: enabled ? Colors.white : Colors.grey,
-            fontWeight: enabled ? FontWeight.w500 : FontWeight.normal,
+          style: t.caption.copyWith(
+            color: enabled ? c.text : c.textMuted,
+            fontWeight: enabled ? FontWeight.w500 : FontWeight.w400,
           ),
         ),
       ],
@@ -341,16 +343,17 @@ class ReviewActsStructureTab extends StatelessWidget {
     required double maxPct,
     bool isStoryAnchor = false,
   }) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
       decoration: BoxDecoration(
-        color: c.surfaceLight,
-        borderRadius: BorderRadius.circular(8),
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(
-          color: enabled ? color.withAlpha(80) : c.border,
-          width: enabled ? 1.2 : 1.0,
+          color: enabled ? color.tint(0.35) : c.border,
+          width: 1,
         ),
       ),
       child: Column(
@@ -358,44 +361,41 @@ class ReviewActsStructureTab extends StatelessWidget {
         children: [
           Row(
             children: [
-              Checkbox(
+              AppCheckbox(
                 value: enabled,
-                activeColor: color,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 onChanged: (v) => onToggle(v ?? false),
               ),
+              const SizedBox(width: AppSpace.xs),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: enabled ? Colors.white : c.textMuted,
+                      style: t.label.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: enabled ? c.text : c.textMuted,
                       ),
                     ),
                     Text(
                       subtitle,
-                      style: TextStyle(fontSize: 9.5, color: c.textMuted, height: 1.2),
+                      style: t.caption.copyWith(color: c.textMuted, height: 1.2),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpace.xs),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: enabled ? color.withAlpha(40) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: enabled ? color : c.border),
+                  color: enabled ? color.tint(0.15) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: enabled ? color : c.border, width: 1),
                 ),
                 child: Text(
                   enabled ? '${(pct * 100).round()}% (~$wordCount từ)' : 'Đã tắt (0%)',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                  style: t.caption.copyWith(
+                    fontWeight: FontWeight.w600,
                     color: enabled ? color : c.textMuted,
                   ),
                 ),
@@ -403,12 +403,12 @@ class ReviewActsStructureTab extends StatelessWidget {
             ],
           ),
           if (enabled) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
             Row(
               children: [
                 Text(
                   '${(minPct * 100).round()}%',
-                  style: TextStyle(fontSize: 9, color: c.textMuted),
+                  style: t.caption.copyWith(color: c.textMuted),
                 ),
                 Expanded(
                   child: Slider(
@@ -423,7 +423,7 @@ class ReviewActsStructureTab extends StatelessWidget {
                 ),
                 Text(
                   '${(maxPct * 100).round()}%',
-                  style: TextStyle(fontSize: 9, color: c.textMuted),
+                  style: t.caption.copyWith(color: c.textMuted),
                 ),
               ],
             ),

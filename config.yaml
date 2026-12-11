@@ -6,6 +6,7 @@
 app:
   device: auto
   num_workers: 6
+  aspect_ratio: "16:9"
   target_lang: vi
   secondary_lang: "en"
   ocr_only: false
@@ -21,8 +22,8 @@ asr:
 # 3. DỊCH THUẬT AI (TRANSLATOR)
 translator:
   type: "gemini"
-  model: "gemini-3.5-flash-lite"
-  api_key: "AIzaSyAeJAilFaJRqhij7fCv7R3hmuQdQ_YUQrY"
+  model: "gemini-3.1-flash-lite"
+  api_key: ""
   base_url: "https://generativelanguage.googleapis.com/v1beta/openai"
   batch_size: 20
   pronoun_mode: "dynamic"
@@ -45,7 +46,7 @@ inpaint:
   padding_y: 0.005
   color: "transparent"
   blur_radius: 15
-  region: [0.72, 0.00, 0.80, 0.98]
+  region: [0.82, 0.00, 0.86, 0.98]
   box:
     bg_color: "black"
     bg_opacity: 0.9
@@ -95,7 +96,7 @@ watermark:
 tts:
   engine: preset
   voice: "vi-VN-BanMai"
-  speed_factor: 1.5
+  speed_factor: 1.25
   delay_sec: 0.25
   enable_gender: false
   voice_male: "vi-VN-NamMinhNeural"

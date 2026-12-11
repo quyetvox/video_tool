@@ -5,6 +5,9 @@ import '../core/app_colors.dart';
 import '../core/providers.dart';
 import '../core/python_bridge.dart';
 import '../models/job_info.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
+import 'app_input_fields.dart';
 
 class LogConsoleWidget extends ConsumerStatefulWidget {
   final String? jobId;
@@ -29,7 +32,6 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
   final List<LogEntry> _logs = [];
   bool _autoScroll = true;
   String _searchFilter = '';
-  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -42,7 +44,6 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
   @override
   void dispose() {
     _scrollController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
@@ -59,12 +60,13 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
     });
   }
 
-  Color _getLogColor(LogEntry log) {
+  Color _getLogColor(LogEntry log, AppThemeColors c) {
     return AppColors.resolveLogColor(
       log.text,
       type: log.type,
       isError: log.isError,
       isSuccess: log.isSuccess,
+      palette: c,
     );
   }
 
@@ -90,12 +92,13 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
         ? _logs
         : _logs.where((l) => l.text.toLowerCase().contains(_searchFilter.toLowerCase())).toList();
 
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
       height: widget.height,
       decoration: BoxDecoration(
-        color: c.surfaceDark,
+        color: c.inset,
         border: Border(
           top: BorderSide(
             color: c.border,
@@ -107,69 +110,51 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
         children: [
           // Toolbar
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            height: AppSize.bar,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
             decoration: BoxDecoration(
               color: c.surface,
-              border: Border(bottom: BorderSide(color: c.border, width: 0.8)),
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: Row(
               children: [
-                Icon(Icons.terminal, size: 14, color: c.primary),
-                const SizedBox(width: 8),
+                Icon(Icons.terminal_outlined, size: 14, color: c.textSecondary),
+                const SizedBox(width: AppSpace.sm),
                 Text(
                   widget.jobId != null ? 'Log tiến trình [${widget.jobId}]' : 'System Console Logs',
-                  style: TextStyle(fontWeight: FontWeight.w500, fontSize: 11, color: c.textPrimary),
+                  style: t.label.copyWith(color: c.text),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
-                    color: c.surfaceDark,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: c.border, width: 0.6),
+                    color: c.inset,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: c.border, width: 1),
                   ),
                   child: Text(
                     '${filteredLogs.length} dòng',
-                    style: TextStyle(fontSize: 10, color: c.textMuted),
+                    style: t.caption.copyWith(color: c.textMuted),
                   ),
                 ),
                 const Spacer(),
 
                 // Search Filter
-                SizedBox(
+                AppSearchField(
                   width: 160,
-                  height: 26,
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (val) => setState(() => _searchFilter = val),
-                    style: TextStyle(fontSize: 11, color: c.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'Tìm kiếm log...',
-                      hintStyle: TextStyle(fontSize: 11, color: c.textMuted),
-                      prefixIcon: Icon(Icons.search, size: 14, color: c.textMuted),
-                      contentPadding: EdgeInsets.zero,
-                      filled: true,
-                      fillColor: c.surfaceDark,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(4),
-                        borderSide: BorderSide(color: c.border, width: 0.6),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(4),
-                        borderSide: BorderSide(color: c.border, width: 0.6),
-                      ),
-                    ),
-                  ),
+                  height: AppSize.control,
+                  hint: 'Tìm kiếm log...',
+                  onChanged: (val) => setState(() => _searchFilter = val),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.xs),
 
                 // Auto Scroll Toggle
                 IconButton(
                   tooltip: _autoScroll ? 'Tự cuộn: BẬT' : 'Tự cuộn: TẮT',
                   icon: Icon(
-                    _autoScroll ? Icons.arrow_downward : Icons.pause,
+                    _autoScroll ? Icons.arrow_downward_outlined : Icons.pause_outlined,
                     size: 16,
-                    color: _autoScroll ? c.primary : c.textMuted,
+                    color: _autoScroll ? c.accentText : c.textMuted,
                   ),
                   onPressed: () {
                     setState(() => _autoScroll = !_autoScroll);
@@ -180,7 +165,7 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
                 // Copy All
                 IconButton(
                   tooltip: 'Sao chép toàn bộ log',
-                  icon: Icon(Icons.copy, size: 16, color: c.textSecondary),
+                  icon: Icon(Icons.copy_outlined, size: 16, color: c.textSecondary),
                   onPressed: () {
                     final allText = filteredLogs.map((l) => '[${l.time}] ${l.text}').join('\n');
                     Clipboard.setData(ClipboardData(text: allText));
@@ -193,14 +178,14 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
                 // Clear
                 IconButton(
                   tooltip: 'Xóa màn hình log',
-                  icon: Icon(Icons.delete_sweep, size: 16, color: c.textSecondary),
+                  icon: Icon(Icons.delete_sweep_outlined, size: 16, color: c.textSecondary),
                   onPressed: () => setState(() => _logs.clear()),
                 ),
 
                 if (widget.onClose != null)
                   IconButton(
                     tooltip: 'Đóng',
-                    icon: Icon(Icons.close, size: 16, color: c.textSecondary),
+                    icon: Icon(Icons.close_outlined, size: 16, color: c.textSecondary),
                     onPressed: widget.onClose,
                   ),
               ],
@@ -213,17 +198,17 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
                 ? Center(
                     child: Text(
                       'Chưa có log đầu ra...',
-                      style: TextStyle(color: c.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
+                      style: t.label.copyWith(color: c.textMuted, fontStyle: FontStyle.italic),
                     ),
                   )
                 : SelectionArea(
                     child: ListView.builder(
                       controller: _scrollController,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
                       itemCount: filteredLogs.length,
                       itemBuilder: (context, index) {
                         final log = filteredLogs[index];
-                        final color = _getLogColor(log);
+                        final color = _getLogColor(log, c);
 
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 1),
@@ -232,21 +217,12 @@ class _LogConsoleWidgetState extends ConsumerState<LogConsoleWidget> {
                             children: [
                               Text(
                                 '[${log.time}] ',
-                                style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 11,
-                                  color: c.textMuted,
-                                ),
+                                style: t.mono(size: 11, color: c.logTimestamp),
                               ),
                               Expanded(
                                 child: Text(
                                   log.text,
-                                  style: TextStyle(
-                                    fontFamily: 'monospace',
-                                    fontSize: 11,
-                                    color: color,
-                                    height: 1.3,
-                                  ),
+                                  style: t.mono(size: 11, color: color, height: 1.35),
                                 ),
                               ),
                             ],

@@ -35,11 +35,29 @@ RELEASE_NOTES="${2:-Bản vá v$VERSION: Nâng cấp Multi-Track Timeline Overla
 
 echo "🚀 Chuẩn bị đóng gói bản vá Engine Version: v$VERSION (từ v$CURRENT_VER)..."
 
-echo "🐍 [1/3] Đồng bộ thư mục py_engine..."
+echo "🐍 [1/3] Đồng bộ thư mục py_engine (platform-agnostic .pyc patch)..."
 mkdir -p "$RELEASES_DIR"
 rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR/py_engine"
-rsync -av --exclude '__pycache__' --exclude '*.pyc' --exclude '.DS_Store' --exclude 'tests' --exclude '.pytest_cache' --exclude 'gen_script.py' "$ROOT_DIR/py_engine/" "$DIST_DIR/py_engine/"
+# Keep engine_patch.zip cleanly platform-agnostic (.pyc-only):
+# Exclude OS-specific native extensions (*.so, *.pyd, *.dylib, *.dll) and rust_core/poc_tauri
+# so ubuntu-latest package-core needs no cross-compilers; per-OS installers bundle
+# sub_video_rust separately (build_dmg.sh / build_windows_dist.ps1).
+rsync -av \
+  --exclude '__pycache__' \
+  --exclude '*.pyc' \
+  --exclude '*.so' \
+  --exclude '*.pyd' \
+  --exclude '*.dylib' \
+  --exclude '*.dll' \
+  --exclude '.DS_Store' \
+  --exclude 'tests' \
+  --exclude '.pytest_cache' \
+  --exclude 'gen_script.py' \
+  --exclude 'poc_tauri' \
+  --exclude 'rust_core' \
+  --exclude 'target' \
+  "$ROOT_DIR/py_engine/" "$DIST_DIR/py_engine/"
 
 # Determine python executable (strictly require/prefer Python 3.11 to align bytecode with Windows embedded 3.11)
 PY_EXEC=""

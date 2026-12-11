@@ -1,18 +1,14 @@
-rich>=13.0.0
-pyyaml>=6.0
-ffmpeg-python>=0.2.0
-opencv-python>=4.8.0
-requests>=2.31.0
-gTTS>=2.4.0
-srt>=3.5.3
-webvtt-py>=0.4.6
+# Sub-Video Full Developer Dependencies (Base + macOS/Unix AI Runtime)
+# For minimal Desktop App bundling, installer/macos/bundle_embedded_python_macos.sh uses requirements-base.txt.
+-r requirements-base.txt
+mlx-whisper>=0.2.0; sys_platform == "darwin" and platform_machine == "arm64"
+openai-whisper>=20231117; sys_platform != "darwin" or platform_machine != "arm64"
+torch>=2.0.0
+torchaudio>=2.0.0
+demucs>=4.0.0
 numpy>=1.24.0
 soundfile>=0.12.1
 scipy>=1.10.0
+opencv-python-headless>=4.8.0
 pillow>=10.0.0
-yt-dlp>=2024.0.0
-
-# Google Cloud AI (Movie Review Blueprint + Vlog Story AI generation)
-google-genai>=2.23.0
-google-cloud-storage>=2.0.0
-google-auth>=2.0.0
+playwright>=1.40.0

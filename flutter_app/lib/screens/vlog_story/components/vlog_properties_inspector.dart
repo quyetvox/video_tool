@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
 import '../../../../core/python_bridge.dart';
 import '../../../../models/video_file.dart';
+import '../../../../theme/app_palette.dart';
+import '../../../../theme/app_typography.dart';
+import '../../../../theme/tokens.dart';
 import '../../../../utils/time_format_utils.dart';
+import '../../../../widgets/app_kit.dart';
 import '../controllers/vlog_story_controller.dart';
 import '../models/vlog_segment_model.dart';
 import 'vlog_step_progress_widget.dart';
@@ -34,7 +37,8 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
       decoration: BoxDecoration(
@@ -44,140 +48,108 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
       child: Column(
         children: [
           // Header Subtabs
-          Container(
-            height: 38,
-            decoration: BoxDecoration(
-              color: c.surfaceDark,
-              border: Border(bottom: BorderSide(color: c.border)),
-            ),
-            child: Row(
-              children: [
-                _buildTabBtn(title: 'Properties', index: 0, c: c),
-                _buildTabBtn(title: 'Resume & Run', index: 1, c: c),
-                _buildTabBtn(title: 'Metadata', index: 2, c: c),
-              ],
-            ),
+          AppTabBar(
+            tabs: const ['Properties', 'Resume & Run', 'Metadata'],
+            selectedIndex: _activeTab,
+            onChanged: (idx) => setState(() => _activeTab = idx),
           ),
 
           // Content
           Expanded(
             child: _activeTab == 0
-                ? _buildPropertiesTab(c)
+                ? _buildPropertiesTab(c, t)
                 : _activeTab == 1
-                    ? _buildRunTab(c)
-                    : _buildMetadataTab(c),
+                    ? _buildRunTab(c, t)
+                    : _buildMetadataTab(c, t),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildTabBtn({required String title, required int index, required AppFallbackPalette c}) {
-    final isActive = _activeTab == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _activeTab = index),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: isActive ? c.primary : Colors.transparent,
-                width: 2,
-              ),
-            ),
-          ),
-          child: Center(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: isActive ? c.primary : c.textSecondary,
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   // ── SUBTAB 0: PROPERTIES ──
-  Widget _buildPropertiesTab(AppFallbackPalette c) {
+  Widget _buildPropertiesTab(AppThemeColors c, AppText t) {
     final state = widget.state;
     final file = widget.videoFile;
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         Text(
           'THÔNG TIN VIDEO GỐC',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted, letterSpacing: 0.5),
+          style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.textMuted, letterSpacing: 0.6),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
-        _buildPropertyItem('Tên File', state.videoName.isNotEmpty ? state.videoName : '--', c, copyable: true),
-        const SizedBox(height: 8),
+        _buildPropertyItem('Tên File', state.videoName.isNotEmpty ? state.videoName : '--', c, t, copyable: true),
+        const SizedBox(height: AppSpace.sm),
         _buildPropertyItem(
           'Thời Lượng',
           state.duration > 0 ? TimeFormatUtils.formatDuration(state.duration) : '--:--',
           c,
+          t,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         _buildPropertyItem(
           'Kích Thước',
           file != null ? TimeFormatUtils.formatFileSize(file.sizeBytes) : '--',
           c,
+          t,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         _buildPropertyItem(
           'Đường Dẫn',
           state.videoPath.isNotEmpty ? state.videoPath : '--',
           c,
+          t,
           copyable: true,
           maxLines: 2,
         ),
 
-        const Divider(height: 24),
+        const Divider(height: AppSpace.xl),
 
         Text(
           'TRẠNG THÁI KỊCH BẢN VLOG',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted, letterSpacing: 0.5),
+          style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.textMuted, letterSpacing: 0.6),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         _buildPropertyItem(
           'Số Phân Cảnh',
           '${state.segments.length} câu thoại',
           c,
+          t,
           highlight: state.segments.isNotEmpty,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         _buildPropertyItem(
           'Phong Cách',
           state.style.label.split(' / ').first,
           c,
+          t,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         _buildPropertyItem(
           'Giọng Đọc TTS',
           state.voice.toUpperCase(),
           c,
+          t,
         ),
 
         if (state.outputVideoPath != null) ...[
-          const Divider(height: 24),
-          const Text(
+          const Divider(height: AppSpace.xl),
+          Text(
             'VIDEO THÀNH PHẨM',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.statusCompleted, letterSpacing: 0.5),
+            style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.success, letterSpacing: 0.6),
           ),
-          const SizedBox(height: 6),
-          _buildPropertyItem('File Output', p.basename(state.outputVideoPath!), c, highlight: true, copyable: true),
+          const SizedBox(height: AppSpace.xs),
+          _buildPropertyItem('File Output', p.basename(state.outputVideoPath!), c, t, highlight: true, copyable: true),
         ],
       ],
     );
   }
 
   // ── SUBTAB 1: TIẾN TRÌNH & RESUME ──
-  Widget _buildRunTab(AppFallbackPalette c) {
+  Widget _buildRunTab(AppThemeColors c, AppText t) {
     final state = widget.state;
     final isProcessing = state.isProcessing;
 
@@ -188,7 +160,7 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
     final wsPath = p.join(root, 'resources', pName, 'workspace', 'vlog_story', safeName);
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         // ── 1. Visual 6-Step Progress Indicator ──
         VlogStepProgressWidget(
@@ -196,19 +168,19 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
           workspacePath: wsPath,
           outputVideoPath: state.outputVideoPath,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
 
         Text(
           'TRẠNG THÁI TIẾN TRÌNH',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted, letterSpacing: 0.5),
+          style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.textMuted, letterSpacing: 0.6),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(AppSpace.md),
           decoration: BoxDecoration(
-            color: c.surfaceLight.withOpacity(0.3),
-            borderRadius: BorderRadius.circular(6),
+            color: c.surfaceRaised,
+            borderRadius: BorderRadius.circular(AppRadius.control),
             border: Border.all(color: c.border),
           ),
           child: Column(
@@ -218,16 +190,16 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
                 children: [
                   Icon(
                     isProcessing
-                        ? Icons.sync_rounded
-                        : (state.segments.isNotEmpty ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded),
+                        ? Icons.sync_outlined
+                        : (state.segments.isNotEmpty ? Icons.check_circle_outline : Icons.info_outline),
                     size: 16,
-                    color: isProcessing ? c.primary : (state.segments.isNotEmpty ? AppColors.statusCompleted : c.textMuted),
+                    color: isProcessing ? c.accentText : (state.segments.isNotEmpty ? c.success : c.textMuted),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Text(
                       state.statusMessage.isNotEmpty ? state.statusMessage : 'Sẵn sàng xử lý',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: c.textPrimary),
+                      style: t.label.copyWith(color: c.text),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -235,19 +207,19 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
                 ],
               ),
               if (isProcessing) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 LinearProgressIndicator(
                   value: state.progress > 0 ? state.progress : null,
                   backgroundColor: c.border,
-                  color: c.primary,
-                  minHeight: 4,
+                  color: c.accent,
+                  minHeight: 2,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Text(
                     '${(state.progress * 100).toInt()}%',
-                    style: TextStyle(fontSize: 10, color: c.primary, fontWeight: FontWeight.bold),
+                    style: t.mono(size: 10, weight: FontWeight.w600, color: c.accentText),
                   ),
                 ),
               ],
@@ -255,87 +227,63 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
           ),
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.lg),
 
         // Nút hành động 1: Tạo Kịch Bản AI
-        SizedBox(
-          height: 36,
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-            label: Text(
-              state.isGeneratingScript
-                  ? 'Đang Phân Tích (${(state.progress * 100).toInt()}%)...'
-                  : (state.segments.isEmpty ? 'Tạo Kịch Bản AI' : 'Tạo Lại Kịch Bản AI'),
-              style: const TextStyle(fontSize: 12),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: c.primary,
-              side: BorderSide(color: c.primary),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: isProcessing
-                ? null
-                : (widget.onGenerateScript ?? () => widget.controller.generateScript()),
-          ),
+        AppButton.ai(
+          icon: Icons.auto_awesome_outlined,
+          label: state.isGeneratingScript
+              ? 'Đang Phân Tích (${(state.progress * 100).toInt()}%)...'
+              : (state.segments.isEmpty ? 'Tạo Kịch Bản AI' : 'Tạo Lại Kịch Bản AI'),
+          height: AppSize.form,
+          width: double.infinity,
+          onPressed: isProcessing
+              ? null
+              : (widget.onGenerateScript ?? () => widget.controller.generateScript()),
         ),
 
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // Nút hành động 2: Tiếp Tục Render / Resume
-        SizedBox(
-          height: 40,
-          child: FilledButton.icon(
-            icon: const Icon(Icons.movie_creation_rounded, size: 16),
-            label: Text(
-              state.isRenderingVideo
-                  ? 'Đang Render (${(state.progress * 100).toInt()}%)...'
-                  : 'Tiếp Tục Render (Resume)',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: c.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-              elevation: 2,
-            ),
-            onPressed: (isProcessing || state.segments.isEmpty)
-                ? null
-                : (widget.onResumeRender ?? () => widget.controller.renderFinalVideo()),
-          ),
+        AppButton.primary(
+          icon: Icons.movie_creation_outlined,
+          label: state.isRenderingVideo
+              ? 'Đang Render (${(state.progress * 100).toInt()}%)...'
+              : 'Tiếp Tục Render (Resume)',
+          height: AppSize.form,
+          width: double.infinity,
+          onPressed: (isProcessing || state.segments.isEmpty)
+              ? null
+              : (widget.onResumeRender ?? () => widget.controller.renderFinalVideo()),
         ),
 
         if (isProcessing) ...[
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 32,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.cancel_outlined, size: 14, color: AppColors.statusFailed),
-              label: const Text('Hủy Tác Vụ', style: TextStyle(fontSize: 11, color: AppColors.statusFailed)),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.statusFailed),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-              ),
-              onPressed: () => widget.controller.cancelActiveTask(),
-            ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton.danger(
+            icon: Icons.cancel_outlined,
+            label: 'Hủy Tác Vụ',
+            height: AppSize.form,
+            width: double.infinity,
+            onPressed: () => widget.controller.cancelActiveTask(),
           ),
         ],
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.lg),
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: c.surfaceLight.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(6),
+            color: c.surfaceRaised,
+            borderRadius: BorderRadius.circular(AppRadius.control),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.tips_and_updates_outlined, size: 14, color: c.primary),
-              const SizedBox(width: 6),
+              Icon(Icons.tips_and_updates_outlined, size: 14, color: c.accentText),
+              const SizedBox(width: AppSpace.xs),
               Expanded(
                 child: Text(
                   'Cơ chế Resume: Bạn có thể sửa câu từ ở tab "Subtitles", sau đó bấm Resume để render mà không tốn thêm token AI.',
-                  style: TextStyle(fontSize: 10, color: c.textMuted, height: 1.3),
+                  style: t.caption.copyWith(color: c.textMuted),
                 ),
               ),
             ],
@@ -346,7 +294,7 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
   }
 
   // ── SUBTAB 2: AI METADATA ──
-  Widget _buildMetadataTab(AppFallbackPalette c) {
+  Widget _buildMetadataTab(AppThemeColors c, AppText t) {
     final state = widget.state;
 
     final hookTitle = state.metaTitle.isNotEmpty
@@ -366,38 +314,37 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
         : '#vlog #storytelling #${state.style.id} #dailyvlog #subvideo';
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         _buildMetaCard(
           c,
+          t,
           title: 'Tiêu Đề Vlog (Title)',
           content: hookTitle,
           tooltip: 'Sao chép tiêu đề',
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
         _buildMetaCard(
           c,
+          t,
           title: 'Mô Tả Video Kể Chuyện',
           content: metaDesc,
           tooltip: 'Sao chép mô tả',
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
         _buildMetaCard(
           c,
+          t,
           title: 'Hashtags Xu Hướng',
           content: hashtags,
           tooltip: 'Sao chép hashtags',
         ),
-        const SizedBox(height: 16),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: c.primary,
-            foregroundColor: c.primaryText,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-          ),
-          icon: const Icon(Icons.copy_rounded, size: 14),
-          label: const Text('📋 Sao Chép Toàn Bộ Metadata', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        const SizedBox(height: AppSpace.lg),
+        AppButton.primary(
+          icon: Icons.copy_outlined,
+          label: '📋 Sao Chép Toàn Bộ Metadata',
+          height: AppSize.form,
+          width: double.infinity,
           onPressed: () {
             final all = '$hookTitle\n\n$metaDesc\n\n$hashtags';
             Clipboard.setData(ClipboardData(text: all));
@@ -408,12 +355,12 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
     );
   }
 
-  Widget _buildMetaCard(AppFallbackPalette c, {required String title, required String content, required String tooltip}) {
+  Widget _buildMetaCard(AppThemeColors c, AppText t, {required String title, required String content, required String tooltip}) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
-        color: c.surfaceLight.withOpacity(0.3),
-        borderRadius: BorderRadius.circular(8),
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -422,9 +369,9 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
+              Text(title, style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textSecondary)),
               IconButton(
-                icon: Icon(Icons.copy_rounded, size: 14, color: c.primary),
+                icon: Icon(Icons.copy_outlined, size: 14, color: c.accentText),
                 tooltip: tooltip,
                 constraints: const BoxConstraints(),
                 padding: EdgeInsets.zero,
@@ -435,22 +382,22 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
           SelectableText(
             content,
-            style: TextStyle(fontSize: 11, color: c.textPrimary, height: 1.3),
+            style: t.label.copyWith(color: c.text),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPropertyItem(String label, String value, AppFallbackPalette c, {bool highlight = false, bool copyable = false, int maxLines = 1}) {
+  Widget _buildPropertyItem(String label, String value, AppThemeColors c, AppText t, {bool highlight = false, bool copyable = false, int maxLines = 1}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: c.textMuted, fontSize: 10)),
-        const SizedBox(height: 2),
+        Text(label, style: t.caption.copyWith(color: c.textMuted)),
+        const SizedBox(height: AppSpace.xxs),
         Row(
           children: [
             Expanded(
@@ -458,15 +405,13 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
                 value,
                 maxLines: maxLines,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: highlight ? c.primary : c.textPrimary,
-                  fontSize: 11.5,
-                  fontWeight: highlight ? FontWeight.w600 : FontWeight.normal,
+                style: (highlight ? t.bodyStrong : t.body).copyWith(
+                  color: highlight ? c.accentText : c.text,
                 ),
               ),
             ),
             if (copyable && value != '--') ...[
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpace.xs),
               InkWell(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: value));
@@ -474,7 +419,7 @@ class _VlogPropertiesInspectorState extends State<VlogPropertiesInspector> {
                     SnackBar(content: Text('Đã sao chép: $value'), duration: const Duration(seconds: 1)),
                   );
                 },
-                child: Icon(Icons.copy, size: 12, color: c.textMuted),
+                child: Icon(Icons.copy, size: 14, color: c.textMuted),
               ),
             ],
           ],

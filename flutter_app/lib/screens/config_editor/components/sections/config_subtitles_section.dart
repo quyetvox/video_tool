@@ -60,10 +60,10 @@ class ConfigSubtitlesSection extends StatelessWidget {
           label: 'Màu chữ chính (font_color):',
           currentColor: cfg.fontColor,
           presets: const [
-            ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white),
-            ColorPreset(label: '🟡 Vàng (yellow)', code: 'yellow', previewColor: Color(0xFFFFFF00)),
-            ColorPreset(label: '🔵 Xanh Cyan (cyan)', code: 'cyan', previewColor: Color(0xFF00FFFF)),
-            ColorPreset(label: '🔴 Đỏ (red)', code: 'red', previewColor: Color(0xFFFF0000)),
+            ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white), // ui-exempt: user-selectable subtitle color preset
+            ColorPreset(label: '🟡 Vàng (yellow)', code: 'yellow', previewColor: Color(0xFFFFFF00)), // ui-exempt: user-selectable subtitle color preset
+            ColorPreset(label: '🔵 Xanh Cyan (cyan)', code: 'cyan', previewColor: Color(0xFF00FFFF)), // ui-exempt: user-selectable subtitle color preset
+            ColorPreset(label: '🔴 Đỏ (red)', code: 'red', previewColor: Color(0xFFFF0000)), // ui-exempt: user-selectable subtitle color preset
           ],
           onChanged: (val) => onUpdate((c) => c.copyWith(fontColor: val)),
         ),
@@ -72,9 +72,9 @@ class ConfigSubtitlesSection extends StatelessWidget {
           label: 'Màu viền chữ (outline_color):',
           currentColor: cfg.outlineColor,
           presets: const [
-            ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black),
-            ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white),
-            ColorPreset(label: '🔴 Đỏ Đậm (#991b1b)', code: '#991b1b', previewColor: Color(0xFF991B1B)),
+            ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black), // ui-exempt: user-selectable subtitle color preset
+            ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white), // ui-exempt: user-selectable subtitle color preset
+            ColorPreset(label: '🔴 Đỏ Đậm (#991b1b)', code: '#991b1b', previewColor: Color(0xFF991B1B)), // ui-exempt: user-selectable subtitle color preset
           ],
           onChanged: (val) => onUpdate((c) => c.copyWith(outlineColor: val)),
         ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../widgets/app_kit.dart';
 import '../../../widgets/tool_header_toolbar.dart';
 
@@ -44,7 +44,8 @@ class HtmlHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final hasHtml = htmlPath.trim().isNotEmpty;
     final workerLabel = numWorkers == '0' ? 'Auto luồng' : '$numWorkers luồng';
 
@@ -52,17 +53,17 @@ class HtmlHeaderBar extends StatelessWidget {
       icon: Icon(
         Icons.html_rounded,
         size: 16,
-        color: c.primary,
+        color: c.accentText,
       ),
       title: 'HTML to MP4 Studio',
       breadcrumb: hasHtml ? p.basename(htmlPath) : 'Chưa chọn tệp HTML nguồn',
       badge: isRunning
           ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.statusProcessingBg,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: c.statusProcessing.withOpacity(0.5), width: 0.8),
+                color: c.warning.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.warning.tint(0.28), width: 1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -72,33 +73,30 @@ class HtmlHeaderBar extends StatelessWidget {
                     height: 9,
                     child: CircularProgressIndicator(
                       strokeWidth: 1.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(c.statusProcessing),
+                      valueColor: AlwaysStoppedAnimation<Color>(c.warning),
                     ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpace.xs),
                   Text(
                     '${(progress * 100).toStringAsFixed(0)}% • $statusMessage',
-                    style: TextStyle(
-                      fontSize: 10.5,
+                    style: t.label.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: c.statusProcessing,
+                      color: c.warning,
                     ),
                   ),
                 ],
               ),
             )
           : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.surfaceLight.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: c.border.withOpacity(0.5), width: 0.8),
+                color: c.surfaceRaised.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.border.withOpacity(0.5), width: 1),
               ),
               child: Text(
                 '${width}x$height • ${fps.toInt()} FPS • $workerLabel',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
+                style: t.label.copyWith(
                   color: c.textSecondary,
                 ),
               ),
@@ -120,7 +118,7 @@ class HtmlHeaderBar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
         ],
-        AppButton.outlined(
+        AppButton.secondary(
           icon: Icons.folder_open_rounded,
           label: 'Chọn HTML',
           onPressed: isRunning ? null : onPickHtml,

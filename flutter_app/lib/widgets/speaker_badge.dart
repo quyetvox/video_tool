@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 
 /// Reusable Speaker Badge used across Video Studio, Subtitle Editor and inspectors.
 /// Displays speaker persona with gender-aware colors and click-to-toggle capability.
@@ -17,11 +19,13 @@ class SpeakerBadgeWidget extends StatelessWidget {
     this.onTap,
     this.tooltip,
     this.margin,
-    this.fontSize = 9.5,
+    this.fontSize = 10,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     final rawSpeaker = speaker.trim();
     final rawGender = gender.trim().toLowerCase();
 
@@ -40,37 +44,37 @@ class SpeakerBadgeWidget extends StatelessWidget {
 
     if (isMale) {
       label = '👨 Nam';
-      color = const Color(0xFF38BDF8);
-      bgColor = const Color(0xFF38BDF8).withOpacity(0.15);
-      borderColor = const Color(0xFF38BDF8).withOpacity(0.4);
+      color = c.info;
+      bgColor = c.info.tint();
+      borderColor = c.info.tint(.28);
     } else if (isFemale) {
       label = '👩 Nữ';
-      color = const Color(0xFFF472B6);
-      bgColor = const Color(0xFFF472B6).withOpacity(0.15);
-      borderColor = const Color(0xFFF472B6).withOpacity(0.4);
+      color = c.ai;
+      bgColor = c.ai.tint();
+      borderColor = c.ai.tint(.28);
     } else if (rawSpeaker.isNotEmpty) {
       label = '👤 $rawSpeaker';
-      color = const Color(0xFFA78BFA);
-      bgColor = const Color(0xFFA78BFA).withOpacity(0.15);
-      borderColor = const Color(0xFFA78BFA).withOpacity(0.4);
+      color = c.accentText;
+      bgColor = c.accent.tint();
+      borderColor = c.accent.tint(.28);
     } else {
       label = '👤 Mặc định';
-      color = const Color(0xFF94A3B8);
-      bgColor = const Color(0xFF94A3B8).withOpacity(0.12);
-      borderColor = const Color(0xFF94A3B8).withOpacity(0.3);
+      color = c.textMuted;
+      bgColor = c.surfaceRaised;
+      borderColor = c.border;
     }
 
     final badge = Container(
-      margin: margin ?? const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      margin: margin ?? const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: borderColor, width: 0.8),
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        border: Border.all(color: borderColor, width: 1),
       ),
       child: Text(
         label,
-        style: TextStyle(
+        style: t.caption.copyWith(
           fontSize: fontSize,
           fontWeight: FontWeight.w600,
           color: color,
@@ -82,7 +86,7 @@ class SpeakerBadgeWidget extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(AppRadius.chip),
       child: Tooltip(
         message: tooltip ?? 'Click để đổi người nói (Nam ↔ Nữ)',
         waitDuration: const Duration(milliseconds: 300),

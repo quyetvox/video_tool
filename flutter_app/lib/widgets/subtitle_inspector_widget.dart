@@ -2,10 +2,11 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/app_colors.dart';
 import '../core/providers.dart';
 import '../models/subtitle_segment.dart';
 import '../models/app_config.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/time_format_utils.dart';
 import '../utils/color_parser_utils.dart';
 import 'app_kit.dart';
@@ -63,10 +64,23 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
   final TextEditingController _startTimeCtrl = TextEditingController();
   final TextEditingController _endTimeCtrl = TextEditingController();
 
+  // Search & Replace state for Subtitles tab
+  bool _showSearchReplace = false;
+  final TextEditingController _searchCtrl = TextEditingController();
+  final TextEditingController _replaceCtrl = TextEditingController();
+  bool _caseSensitive = false;
+  String _replaceScope = 'primary'; // 'primary' | 'secondary' | 'all'
+  int _activeMatchSeq = 0;
+
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: _tabCount, vsync: this);
+    _tabController.addListener(_onTabChanged);
   }
 
   @override
@@ -75,16 +89,21 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
     final oldCount = (oldWidget.customScriptTab != null ? 1 : 0) + 5 + (oldWidget.showLongVideoTab ? 1 : 0);
     final newCount = _tabCount;
     if (oldCount != newCount) {
+      _tabController.removeListener(_onTabChanged);
       _tabController.dispose();
       _tabController = TabController(length: newCount, vsync: this);
+      _tabController.addListener(_onTabChanged);
     }
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _startTimeCtrl.dispose();
     _endTimeCtrl.dispose();
+    _searchCtrl.dispose();
+    _replaceCtrl.dispose();
     super.dispose();
   }
 
@@ -145,50 +164,41 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
     final isMale = rawSpeaker.toLowerCase() == 'nam' || rawSpeaker.toLowerCase() == 'male' || rawGender == 'male';
     final isFemale = rawSpeaker.toLowerCase() == 'nữ' || rawSpeaker.toLowerCase() == 'nu' || rawSpeaker.toLowerCase() == 'female' || rawGender == 'female';
 
+    final c = context.colors;
+    final t = context.text;
     final String label;
     final Color color;
-    final Color bgColor;
-    final Color borderColor;
 
     if (isMale) {
       label = '👨 Nam';
-      color = const Color(0xFF38BDF8);
-      bgColor = const Color(0xFF38BDF8).withOpacity(0.15);
-      borderColor = const Color(0xFF38BDF8).withOpacity(0.4);
+      color = c.info;
     } else if (isFemale) {
       label = '👩 Nữ';
-      color = const Color(0xFFF472B6);
-      bgColor = const Color(0xFFF472B6).withOpacity(0.15);
-      borderColor = const Color(0xFFF472B6).withOpacity(0.4);
+      color = c.ai;
     } else if (rawSpeaker.isNotEmpty) {
       label = '👤 $rawSpeaker';
-      color = const Color(0xFFA78BFA);
-      bgColor = const Color(0xFFA78BFA).withOpacity(0.15);
-      borderColor = const Color(0xFFA78BFA).withOpacity(0.4);
+      color = c.ai;
     } else {
       label = '👤 Mặc định';
-      color = const Color(0xFF94A3B8);
-      bgColor = const Color(0xFF94A3B8).withOpacity(0.12);
-      borderColor = const Color(0xFF94A3B8).withOpacity(0.3);
+      color = c.textMuted;
     }
 
     return InkWell(
       onTap: () => _toggleSpeaker(idx),
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(AppRadius.chip),
       child: Tooltip(
         message: 'Click để đổi người nói (Nam ↔ Nữ)',
         child: Container(
-          margin: const EdgeInsets.only(left: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          margin: const EdgeInsets.only(left: AppSpace.xs),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
           decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: borderColor, width: 0.8),
+            color: color.tint(),
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: color.tint(0.28), width: 1),
           ),
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 10,
+            style: t.caption.copyWith(
               fontWeight: FontWeight.w600,
               color: color,
             ),
@@ -229,7 +239,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
   @override
   Widget build(BuildContext context) {
     final config = ref.watch(configProvider);
-    final c = AppColors.of(context);
+    final c = context.colors;
 
     return Container(
       decoration: BoxDecoration(
@@ -238,33 +248,20 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
       child: Column(
         children: [
           // ── TAB HEADER ──
-          Container(
-            height: 38,
-            decoration: BoxDecoration(
-              color: c.surfaceDark,
-              border: Border(bottom: BorderSide(color: c.border)),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: c.primary,
-              indicatorWeight: 2,
-              labelColor: c.primary,
-              unselectedLabelColor: c.textSecondary,
-              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: [
-                if (widget.customScriptTab != null)
-                  Tab(text: widget.customScriptTabTitle ?? '📖 Kịch bản AI'),
-                const Tab(text: '📝 Subtitles'),
-                const Tab(text: '📐 Subtitle Style'),
-                const Tab(text: '🖼️ Inpaint'),
-                const Tab(text: '🎙️ Voice & Audio'),
-                const Tab(text: '⚙️ Video & Engine'),
-                if (widget.showLongVideoTab)
-                  const Tab(text: '✂️ Video Dài'),
-              ],
-            ),
+          AppTabBar(
+            isScrollable: true,
+            selectedIndex: _tabController.index,
+            onChanged: (idx) => _tabController.animateTo(idx),
+            tabs: [
+              if (widget.customScriptTab != null)
+                widget.customScriptTabTitle ?? '📖 Kịch bản AI',
+              '📝 Subtitles',
+              '📐 Subtitle Style',
+              '🖼️ Inpaint',
+              '🎙️ Voice & Audio',
+              '⚙️ Video & Engine',
+              if (widget.showLongVideoTab) '✂️ Video Dài',
+            ],
           ),
 
           // ── TAB VIEWS ──
@@ -302,37 +299,374 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
     );
   }
 
+  RegExp? _buildSearchPattern() {
+    final q = _searchCtrl.text;
+    if (q.isEmpty) return null;
+    return RegExp(RegExp.escape(q), caseSensitive: _caseSensitive);
+  }
+
+  int _countMatchesInSegment(SubtitleSegment sub, RegExp pattern) {
+    int count = 0;
+    if (_replaceScope == 'primary' || _replaceScope == 'all') {
+      count += pattern.allMatches(sub.textVi).length;
+    }
+    if (_replaceScope == 'secondary' || _replaceScope == 'all') {
+      count += pattern.allMatches(sub.textSecondary).length;
+    }
+    return count;
+  }
+
+  List<int> _getMatchingSegmentIndices(RegExp? pattern) {
+    if (pattern == null) return const [];
+    final indices = <int>[];
+    for (int i = 0; i < widget.subtitles.length; i++) {
+      if (_countMatchesInSegment(widget.subtitles[i], pattern) > 0) {
+        indices.add(i);
+      }
+    }
+    return indices;
+  }
+
+  void _goToMatch(int nextSeq, List<int> matchingIndices) {
+    if (matchingIndices.isEmpty) return;
+    final normalized = ((nextSeq % matchingIndices.length) + matchingIndices.length) % matchingIndices.length;
+    setState(() => _activeMatchSeq = normalized);
+    final segIdx = matchingIndices[normalized];
+    widget.onSeekToSubtitle?.call(widget.subtitles[segIdx].start);
+  }
+
+  SubtitleSegment _replaceInSegment(SubtitleSegment sub, RegExp pattern, String replacement) {
+    final newVi = (_replaceScope == 'primary' || _replaceScope == 'all')
+        ? sub.textVi.replaceAll(pattern, replacement)
+        : null;
+    final newSec = (_replaceScope == 'secondary' || _replaceScope == 'all')
+        ? sub.textSecondary.replaceAll(pattern, replacement)
+        : null;
+    return sub.copyWith(textVi: newVi, textSecondary: newSec);
+  }
+
+  void _replaceInCurrentMatch(List<int> matchingIndices) {
+    final pattern = _buildSearchPattern();
+    if (pattern == null || matchingIndices.isEmpty) return;
+    final seq = _activeMatchSeq.clamp(0, matchingIndices.length - 1);
+    final segIdx = matchingIndices[seq];
+    final replacement = _replaceCtrl.text;
+
+    final list = [...widget.subtitles];
+    list[segIdx] = _replaceInSegment(list[segIdx], pattern, replacement);
+    widget.onSubtitleChange(list);
+
+    // Advance focus to next remaining match if possible
+    final remaining = <int>[];
+    for (int i = 0; i < list.length; i++) {
+      if (_countMatchesInSegment(list[i], pattern) > 0) remaining.add(i);
+    }
+    setState(() {
+      _activeMatchSeq = remaining.isEmpty ? 0 : (seq % remaining.length);
+    });
+    if (remaining.isNotEmpty) {
+      widget.onSeekToSubtitle?.call(list[remaining[_activeMatchSeq]].start);
+    }
+  }
+
+  void _replaceAllMatches() {
+    final pattern = _buildSearchPattern();
+    if (pattern == null) return;
+    final replacement = _replaceCtrl.text;
+
+    int replacedCount = 0;
+    int affectedSegments = 0;
+    final updated = <SubtitleSegment>[];
+
+    for (final sub in widget.subtitles) {
+      final matches = _countMatchesInSegment(sub, pattern);
+      if (matches > 0) {
+        replacedCount += matches;
+        affectedSegments++;
+        updated.add(_replaceInSegment(sub, pattern, replacement));
+      } else {
+        updated.add(sub);
+      }
+    }
+
+    if (replacedCount == 0) return;
+
+    widget.onSubtitleChange(updated);
+    setState(() => _activeMatchSeq = 0);
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Đã thay $replacedCount cụm từ trong $affectedSegments câu phụ đề. Bấm "Lưu & Render (~2s)" để cập nhật phụ đề & thuyết minh.',
+          ),
+          backgroundColor: context.colors.success,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  Widget _buildHighlightedText(String text, RegExp? pattern, TextStyle baseStyle, AppThemeColors c) {
+    if (pattern == null || text.isEmpty) {
+      return Text(text, style: baseStyle);
+    }
+    final matches = pattern.allMatches(text).toList();
+    if (matches.isEmpty) {
+      return Text(text, style: baseStyle);
+    }
+    final spans = <TextSpan>[];
+    int cursor = 0;
+    for (final m in matches) {
+      if (m.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, m.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: text.substring(m.start, m.end),
+          style: baseStyle.copyWith(
+            backgroundColor: c.warning.tint(0.35),
+            color: c.text,
+          ),
+        ),
+      );
+      cursor = m.end;
+    }
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
+    }
+    return Text.rich(TextSpan(style: baseStyle, children: spans));
+  }
+
+  Widget _buildSearchReplaceBar(
+    AppThemeColors c,
+    RegExp? pattern,
+    List<int> matchingIndices,
+    int totalMatches,
+  ) {
+    final t = context.text;
+    final hasQuery = _searchCtrl.text.isNotEmpty;
+    final activeDisplay = matchingIndices.isEmpty
+        ? '0/0'
+        : '${(_activeMatchSeq % matchingIndices.length) + 1}/${matchingIndices.length}';
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.sm),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: AppTextField(
+                  controller: _searchCtrl,
+                  height: AppSize.control,
+                  hint: 'Tìm từ / cụm từ...',
+                  prefixIcon: Icon(Icons.search_outlined, size: 14, color: c.textMuted),
+                  onChanged: (_) => setState(() => _activeMatchSeq = 0),
+                  onSubmitted: (_) => _goToMatch(_activeMatchSeq + 1, matchingIndices),
+                ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              if (hasQuery)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                  child: Text(
+                    '$activeDisplay ($totalMatches)',
+                    style: t.caption.copyWith(
+                      color: totalMatches > 0 ? c.accentText : c.danger,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              Tooltip(
+                message: 'Câu khớp trước',
+                child: InkWell(
+                  onTap: matchingIndices.isNotEmpty ? () => _goToMatch(_activeMatchSeq - 1, matchingIndices) : null,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  child: SizedBox(
+                    width: AppSize.compact,
+                    height: AppSize.compact,
+                    child: Icon(
+                      Icons.keyboard_arrow_up_rounded,
+                      size: 16,
+                      color: matchingIndices.isNotEmpty ? c.textSecondary : c.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+              Tooltip(
+                message: 'Câu khớp tiếp theo',
+                child: InkWell(
+                  onTap: matchingIndices.isNotEmpty ? () => _goToMatch(_activeMatchSeq + 1, matchingIndices) : null,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  child: SizedBox(
+                    width: AppSize.compact,
+                    height: AppSize.compact,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: matchingIndices.isNotEmpty ? c.textSecondary : c.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.xxs),
+              Tooltip(
+                message: 'Phân biệt chữ hoa / thường (Aa)',
+                child: InkWell(
+                  onTap: () => setState(() {
+                    _caseSensitive = !_caseSensitive;
+                    _activeMatchSeq = 0;
+                  }),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  child: Container(
+                    height: AppSize.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _caseSensitive ? c.accent.tint(0.18) : c.inset,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: _caseSensitive ? c.accent : c.border),
+                    ),
+                    child: Text(
+                      'Aa',
+                      style: t.caption.copyWith(
+                        color: _caseSensitive ? c.accentText : c.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.xxs),
+              Tooltip(
+                message: 'Đóng tìm & thay thế',
+                child: InkWell(
+                  onTap: () => setState(() => _showSearchReplace = false),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  child: SizedBox(
+                    width: AppSize.compact,
+                    height: AppSize.compact,
+                    child: Icon(Icons.close, size: 14, color: c.textSecondary),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Row(
+            children: [
+              Expanded(
+                child: AppTextField(
+                  controller: _replaceCtrl,
+                  height: AppSize.control,
+                  hint: 'Thay thế bằng...',
+                  prefixIcon: Icon(Icons.find_replace_outlined, size: 14, color: c.textMuted),
+                  onSubmitted: (_) => _replaceAllMatches(),
+                ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              Container(
+                height: AppSize.control,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: c.inset,
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  border: Border.all(color: c.border),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    value: _replaceScope,
+                    isDense: true,
+                    dropdownColor: c.surface,
+                    style: t.caption.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
+                    icon: Icon(Icons.arrow_drop_down, size: 14, color: c.textSecondary),
+                    items: const [
+                      DropdownMenuItem(value: 'primary', child: Text('Sub chính')),
+                      DropdownMenuItem(value: 'secondary', child: Text('Sub phụ')),
+                      DropdownMenuItem(value: 'all', child: Text('Chính + Phụ')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) {
+                        setState(() {
+                          _replaceScope = v;
+                          _activeMatchSeq = 0;
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              AppButton.secondary(
+                label: 'Thay',
+                height: AppSize.control,
+                fontSize: 11,
+                onPressed: totalMatches > 0 ? () => _replaceInCurrentMatch(matchingIndices) : null,
+              ),
+              const SizedBox(width: AppSpace.xs),
+              AppButton.primary(
+                label: 'Thay tất cả',
+                height: AppSize.control,
+                fontSize: 11,
+                onPressed: totalMatches > 0 ? _replaceAllMatches : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // ═══════════════════════════════════════════════════════════════════════════
   // ── SUBTAB 1: SUBTITLES IMPLEMENTATION (INLINE TIMECODE IN/OUT EDITING) ────
   // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildSubtitlesTab(AppConfig config) {
     final notifier = ref.read(configProvider.notifier);
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
+    final searchPattern = _showSearchReplace ? _buildSearchPattern() : null;
+    final matchingIndices = _getMatchingSegmentIndices(searchPattern);
+    final totalMatches = searchPattern == null
+        ? 0
+        : matchingIndices.fold<int>(0, (sum, i) => sum + _countMatchesInSegment(widget.subtitles[i], searchPattern));
+    final activeMatchSegIdx = matchingIndices.isEmpty
+        ? -1
+        : matchingIndices[_activeMatchSeq.clamp(0, matchingIndices.length - 1)];
     return Column(
       children: [
         // Language Selector & Translate All Bar
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
           decoration: BoxDecoration(
-            color: c.surfaceDark,
+            color: c.inset,
             border: Border(bottom: BorderSide(color: c.border)),
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-              Text('From:', style: TextStyle(color: c.textSecondary, fontSize: 10.5)),
-              const SizedBox(width: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+              Text('From:', style: t.label.copyWith(color: c.textSecondary)),
+              const SizedBox(width: AppSpace.xs),
               Container(
-                height: 24,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                height: AppSize.compact,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.surfaceLight, borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: c.surfaceRaised, borderRadius: BorderRadius.circular(AppRadius.chip)),
                 child: DropdownButton<String>(
                   value: _sourceLang,
                   underline: const SizedBox(),
                   dropdownColor: c.surface,
-                  style: TextStyle(color: c.textPrimary, fontSize: 10.5),
+                  style: t.label.copyWith(color: c.text),
                   items: const [
                     DropdownMenuItem(value: 'auto', child: Text('🌐 Auto Detect')),
                     DropdownMenuItem(value: 'zh', child: Text('🇨🇳 Tiếng Trung')),
@@ -343,21 +677,21 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                   onChanged: (v) => setState(() => _sourceLang = v!),
                 ),
               ),
-              const SizedBox(width: 6),
-              const Icon(Icons.arrow_forward, size: 10, color: AppColors.textMuted),
-              const SizedBox(width: 6),
-              const Text('To:', style: TextStyle(color: AppColors.textSecondary, fontSize: 10.5)),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpace.xs),
+              Icon(Icons.arrow_forward_outlined, size: 12, color: c.textMuted),
+              const SizedBox(width: AppSpace.xs),
+              Text('To:', style: t.label.copyWith(color: c.textSecondary)),
+              const SizedBox(width: AppSpace.xs),
               Container(
-                height: 24,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                height: AppSize.compact,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: AppColors.surfaceLight, borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(color: c.surfaceRaised, borderRadius: BorderRadius.circular(AppRadius.chip)),
                 child: DropdownButton<String>(
                   value: _targetLang,
                   underline: const SizedBox(),
-                  dropdownColor: AppColors.surfaceLight,
-                  style: const TextStyle(color: Colors.white, fontSize: 10.5),
+                  dropdownColor: c.surface,
+                  style: t.label.copyWith(color: c.text),
                   items: const [
                     DropdownMenuItem(value: 'vi', child: Text('🇻🇳 Tiếng Việt')),
                     DropdownMenuItem(value: 'en', child: Text('🇬🇧 English')),
@@ -365,24 +699,24 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                   onChanged: (v) => setState(() => _targetLang = v!),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpace.xs),
               Container(
-                height: 24,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                height: AppSize.compact,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: AppColors.border),
+                  color: c.surfaceRaised,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.border),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
                     value: ['dynamic', 'couple', 'family_parent_child', 'friends', 'formal', 'custom'].contains(config.pronounMode)
                         ? config.pronounMode
                         : 'dynamic',
-                    dropdownColor: AppColors.surface,
-                    style: const TextStyle(color: AppColors.primary, fontSize: 10.5, fontWeight: FontWeight.w500),
-                    icon: const Icon(Icons.arrow_drop_down, size: 12, color: AppColors.primary),
+                    dropdownColor: c.surface,
+                    style: t.label.copyWith(color: c.accentText),
+                    icon: Icon(Icons.arrow_drop_down, size: 14, color: c.accentText),
                     items: const [
                       DropdownMenuItem(value: 'dynamic', child: Text('🎭 Xưng hô: Tự động')),
                       DropdownMenuItem(value: 'couple', child: Text('💑 Cặp đôi (Anh - Em)')),
@@ -397,10 +731,52 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                   ),
                 ),
               ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              Tooltip(
+                message: 'Tìm & Thay thế từ/cụm từ trong phụ đề',
+                child: InkWell(
+                  onTap: () => setState(() => _showSearchReplace = !_showSearchReplace),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  child: Container(
+                    height: AppSize.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: _showSearchReplace ? c.accent.tint(0.18) : c.surfaceRaised,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: _showSearchReplace ? c.accent : c.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.find_replace_outlined,
+                          size: 13,
+                          color: _showSearchReplace ? c.accentText : c.textSecondary,
+                        ),
+                        const SizedBox(width: AppSpace.xs),
+                        Text(
+                          'Tìm & Thay',
+                          style: t.label.copyWith(
+                            color: _showSearchReplace ? c.accentText : c.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
-      ),
+
+        if (_showSearchReplace)
+          _buildSearchReplaceBar(c, searchPattern, matchingIndices, totalMatches),
 
         // Subtitle Items List
         Expanded(
@@ -409,21 +785,15 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.subtitles_off_outlined, size: 32, color: AppColors.textMuted),
-                      const SizedBox(height: 8),
-                      const Text('Chưa có dữ liệu phụ đề.', style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5)),
-                      const SizedBox(height: 4),
-                      const Text('Hãy chạy nhận diện giọng nói hoặc OCR để trích xuất.', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5)),
-                      const SizedBox(height: 10),
-                      ElevatedButton.icon(
-                        icon: const Icon(Icons.add, size: 12),
-                        label: const Text('Thêm Phụ Đề Thủ Công', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.surfaceLight,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                        ),
+                      Icon(Icons.subtitles_off_outlined, size: 20, color: c.textMuted),
+                      const SizedBox(height: AppSpace.sm),
+                      Text('Chưa có dữ liệu phụ đề.', style: t.body.copyWith(color: c.textSecondary)),
+                      const SizedBox(height: AppSpace.xs),
+                      Text('Hãy chạy nhận diện giọng nói hoặc OCR để trích xuất.', style: t.label.copyWith(color: c.textMuted)),
+                      const SizedBox(height: AppSpace.md),
+                      AppButton.secondary(
+                        icon: Icons.add_outlined,
+                        label: 'Thêm Phụ Đề Thủ Công',
                         onPressed: _handleAddSegment,
                       ),
                     ],
@@ -436,18 +806,21 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                     final sub = widget.subtitles[idx];
                     final isActive = widget.currentTime >= sub.start && widget.currentTime <= sub.end;
                     final isEditing = _editingIndex == idx;
+                    final isSearchTarget = activeMatchSegIdx == idx;
 
                     return Container(
-                      margin: const EdgeInsets.only(bottom: 6),
-                      padding: const EdgeInsets.all(8),
+                      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+                      padding: const EdgeInsets.all(AppSpace.sm),
                       decoration: BoxDecoration(
-                        color: c.surfaceDark,
-                        borderRadius: BorderRadius.circular(5),
+                        color: c.inset,
+                        borderRadius: BorderRadius.circular(AppRadius.control),
                         border: Border.all(
                           color: isActive
-                              ? c.primary
-                              : (isEditing ? c.primaryDark : c.border),
-                          width: isActive || isEditing ? 1.5 : 1,
+                              ? c.accent
+                              : (isEditing
+                                  ? c.accent
+                                  : (isSearchTarget ? c.warning : c.border)),
+                          width: isActive || isEditing || isSearchTarget ? 1.5 : 1,
                         ),
                       ),
                       child: Column(
@@ -456,28 +829,28 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                           // ── ROW 1: INDEX + TIMECODE EDITING + IN/OUT BUTTONS + ACTIONS ──
                           Row(
                             children: [
-                              Text('#${idx + 1}', style: TextStyle(color: c.primary, fontSize: 11, fontWeight: FontWeight.w600)),
-                              const SizedBox(width: 8),
+                              Text('#${idx + 1}', style: t.label.copyWith(color: c.accentText, fontWeight: FontWeight.w600)),
+                              const SizedBox(width: AppSpace.sm),
 
                               // Start Time (In)
                               if (isEditing)
                                 SizedBox(
                                   width: 84,
-                                  height: 22,
+                                  height: AppSize.compact,
                                   child: Container(
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: c.surfaceLight,
-                                      borderRadius: BorderRadius.circular(4),
-                                      border: Border.all(color: c.primary),
+                                      color: c.surfaceRaised,
+                                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                                      border: Border.all(color: c.accent),
                                     ),
-                                    child: TextField(
+                                    child: TextField( // ui-exempt: inline timecode editor
                                       controller: _startTimeCtrl,
                                       textAlignVertical: TextAlignVertical.center,
-                                      style: TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: c.primary),
+                                      style: t.mono(size: 11, color: c.accentText),
                                       decoration: const InputDecoration(
                                         isDense: true,
-                                        contentPadding: EdgeInsets.symmetric(horizontal: 4),
+                                        contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.xs),
                                         border: InputBorder.none,
                                       ),
                                       onSubmitted: (val) {
@@ -492,7 +865,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                                   onDoubleTap: () => _startEditing(idx),
                                   child: Text(
                                     TimeFormatUtils.formatSubtitleTime(sub.start),
-                                    style: TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: c.textSecondary, fontWeight: FontWeight.w400),
+                                    style: t.mono(size: 11, color: c.textSecondary),
                                   ),
                                 ),
 
@@ -502,40 +875,40 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                                   _updateItemTime(idx, start: widget.currentTime);
                                   if (isEditing) _startTimeCtrl.text = TimeFormatUtils.formatSubtitleTime(widget.currentTime);
                                 },
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(AppRadius.chip),
                                 child: Container(
-                                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  margin: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                                   decoration: BoxDecoration(
-                                    color: c.surfaceLight,
-                                    borderRadius: BorderRadius.circular(3),
-                                    border: Border.all(color: c.primary.withOpacity(0.5)),
+                                    color: c.surfaceRaised,
+                                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                                    border: Border.all(color: c.accent.tint(0.5)),
                                   ),
-                                  child: Text('⏱️ In', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: c.primary)),
+                                  child: Text('⏱️ In', style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
                                 ),
                               ),
 
-                              Text('➔', style: TextStyle(color: c.textMuted, fontSize: 9.5)),
+                              Text('➔', style: t.caption.copyWith(color: c.textMuted)),
 
                               // End Time (Out)
                               if (isEditing)
                                 SizedBox(
                                   width: 84,
-                                  height: 22,
+                                  height: AppSize.compact,
                                   child: Container(
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: c.surfaceLight,
-                                      borderRadius: BorderRadius.circular(4),
-                                      border: Border.all(color: c.primaryDark),
+                                      color: c.surfaceRaised,
+                                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                                      border: Border.all(color: c.accent),
                                     ),
-                                    child: TextField(
+                                    child: TextField( // ui-exempt: inline timecode editor
                                       controller: _endTimeCtrl,
                                       textAlignVertical: TextAlignVertical.center,
-                                      style: TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: c.primaryDark),
+                                      style: t.mono(size: 11, color: c.accentText),
                                       decoration: const InputDecoration(
                                         isDense: true,
-                                        contentPadding: EdgeInsets.symmetric(horizontal: 4),
+                                        contentPadding: EdgeInsets.symmetric(horizontal: AppSpace.xs),
                                         border: InputBorder.none,
                                       ),
                                       onSubmitted: (val) {
@@ -550,7 +923,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                                   onDoubleTap: () => _startEditing(idx),
                                   child: Text(
                                     TimeFormatUtils.formatSubtitleTime(sub.end),
-                                    style: TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: c.textSecondary, fontWeight: FontWeight.w400),
+                                    style: t.mono(size: 11, color: c.textSecondary),
                                   ),
                                 ),
 
@@ -560,16 +933,16 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                                   _updateItemTime(idx, end: widget.currentTime);
                                   if (isEditing) _endTimeCtrl.text = TimeFormatUtils.formatSubtitleTime(widget.currentTime);
                                 },
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(AppRadius.chip),
                                 child: Container(
-                                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                  margin: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                                   decoration: BoxDecoration(
-                                    color: c.surfaceLight,
-                                    borderRadius: BorderRadius.circular(3),
-                                    border: Border.all(color: c.primaryDark.withOpacity(0.5)),
+                                    color: c.surfaceRaised,
+                                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                                    border: Border.all(color: c.accent.tint(0.5)),
                                   ),
-                                  child: Text('⏱️ Out', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: c.primaryDark)),
+                                  child: Text('⏱️ Out', style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
                                 ),
                               ),
 
@@ -580,7 +953,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
 
                               // Edit Mode Toggle Button
                               IconButton(
-                                icon: Icon(isEditing ? Icons.check_circle : Icons.edit, size: 14, color: isEditing ? const Color(0xFF10B981) : const Color(0xFF94A3B8)),
+                                icon: Icon(isEditing ? Icons.check_circle_outlined : Icons.edit_outlined, size: 14, color: isEditing ? c.success : c.textSecondary),
                                 tooltip: isEditing ? 'Hoàn tất sửa' : 'Chỉnh sửa chi tiết',
                                 onPressed: () {
                                   if (isEditing) {
@@ -596,14 +969,14 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
 
                               // Delete Button
                               IconButton(
-                                icon: const Icon(Icons.delete_outline, size: 14, color: Color(0xFFEF4444)),
+                                icon: Icon(Icons.delete_outline, size: 14, color: c.danger),
                                 tooltip: 'Xóa câu này',
                                 onPressed: () => _handleDelete(idx),
                               ),
                             ],
                           ),
 
-                          const SizedBox(height: 5),
+                          const SizedBox(height: AppSpace.xs),
 
                           // ── ROW 2: 3-TIER MULTILINGUAL TEXT ──
                           // 1. Primary Translation (Tiếng Việt)
@@ -611,86 +984,79 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFACC15).withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(3),
+                                  color: c.accent.tint(),
+                                  borderRadius: BorderRadius.circular(AppRadius.chip),
                                 ),
-                                child: const Text('Chính', style: TextStyle(color: Color(0xFFFACC15), fontSize: 9.5, fontWeight: FontWeight.bold)),
+                                child: Text('Chính', style: t.caption.copyWith(color: c.accentText, fontWeight: FontWeight.w600)),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: AppSpace.xs),
                               Expanded(
                                 child: isEditing
                                     ? _SubtitleInlineEditor(
                                         key: ValueKey('vi_${sub.id}_$idx'),
                                         text: sub.textVi,
-                                        style: TextStyle(
-                                          color: AppColors.isDark(context) ? const Color(0xFFFEF08A) : const Color(0xFFB45309),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                        style: t.bodyStrong.copyWith(color: c.accentText),
                                         decoration: InputDecoration(
                                           isDense: true,
-                                          contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                                          contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                                           hintText: 'Bản dịch chính (Tiếng Việt)...',
-                                          hintStyle: TextStyle(color: c.textMuted, fontSize: 11),
-                                          border: UnderlineInputBorder(borderSide: BorderSide(color: c.primary)),
+                                          hintStyle: t.label.copyWith(color: c.textMuted),
+                                          border: UnderlineInputBorder(borderSide: BorderSide(color: c.accent)),
                                         ),
                                         onChanged: (v) => _updateItemText(idx, textVi: v),
                                       )
-                                    : Text(
-                                        sub.textVi.isNotEmpty ? sub.textVi : '(Chưa có bản dịch chính)',
-                                        style: TextStyle(
-                                          color: sub.textVi.isNotEmpty
-                                              ? (AppColors.isDark(context) ? const Color(0xFFFEF08A) : const Color(0xFF92400E))
-                                              : c.textMuted,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
+                                    : (sub.textVi.isNotEmpty
+                                        ? _buildHighlightedText(
+                                            sub.textVi,
+                                            (_replaceScope == 'primary' || _replaceScope == 'all') ? searchPattern : null,
+                                            t.bodyStrong.copyWith(color: c.text),
+                                            c,
+                                          )
+                                        : Text(
+                                            '(Chưa có bản dịch chính)',
+                                            style: t.bodyStrong.copyWith(color: c.textMuted),
+                                          )),
                               ),
                             ],
                           ),
 
                           // 2. Secondary Translation (Tiếng Anh - Song ngữ)
                           if (isEditing || sub.textSecondary.isNotEmpty) ...[
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppSpace.xs),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF38BDF8).withOpacity(0.2),
-                                    borderRadius: BorderRadius.circular(3),
+                                    color: c.info.tint(),
+                                    borderRadius: BorderRadius.circular(AppRadius.chip),
                                   ),
-                                  child: const Text('Phụ', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 9.5, fontWeight: FontWeight.bold)),
+                                  child: Text('Phụ', style: t.caption.copyWith(color: c.info, fontWeight: FontWeight.w600)),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: AppSpace.xs),
                                 Expanded(
                                   child: isEditing
                                       ? _SubtitleInlineEditor(
                                           key: ValueKey('sec_${sub.id}_$idx'),
                                           text: sub.textSecondary,
-                                          style: TextStyle(
-                                            color: AppColors.isDark(context) ? const Color(0xFFBAE6FD) : const Color(0xFF0369A1),
-                                            fontSize: 11,
-                                          ),
+                                          style: t.label.copyWith(color: c.info),
                                           decoration: InputDecoration(
                                             isDense: true,
-                                            contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                                            contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                                             hintText: 'Bản dịch phụ (Tiếng Anh song ngữ)...',
-                                            hintStyle: TextStyle(color: c.textMuted, fontSize: 11),
-                                            border: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF38BDF8))),
+                                            hintStyle: t.label.copyWith(color: c.textMuted),
+                                            border: UnderlineInputBorder(borderSide: BorderSide(color: c.info)),
                                           ),
                                           onChanged: (v) => _updateItemText(idx, textSecondary: v),
                                         )
-                                      : Text(
+                                      : _buildHighlightedText(
                                           sub.textSecondary,
-                                          style: TextStyle(
-                                            color: AppColors.isDark(context) ? const Color(0xFFBAE6FD) : const Color(0xFF0369A1),
-                                            fontSize: 11,
-                                          ),
+                                          (_replaceScope == 'secondary' || _replaceScope == 'all') ? searchPattern : null,
+                                          t.label.copyWith(color: c.info),
+                                          c,
                                         ),
                                 ),
                               ],
@@ -699,10 +1065,10 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
 
                           // 3. Original Text (OCR / Whisper)
                           if (isEditing || sub.text.isNotEmpty) ...[
-                            const SizedBox(height: 3),
+                            const SizedBox(height: AppSpace.xs),
                             Text(
                               sub.text.isNotEmpty ? 'Gốc: ${sub.text}' : 'Gốc: [Trống]',
-                              style: const TextStyle(color: Color(0xFF64748B), fontSize: 10.5, fontStyle: FontStyle.italic),
+                              style: t.label.copyWith(color: c.textMuted, fontStyle: FontStyle.italic),
                             ),
                           ],
                         ],
@@ -714,36 +1080,36 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
 
         // Bottom Action Bar
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
           decoration: BoxDecoration(
-            color: c.surfaceDark,
+            color: c.inset,
             border: Border(top: BorderSide(color: c.border)),
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                AppButton.outlined(
+                AppButton.ghost(
                   label: 'Thêm Phụ Đề',
-                  icon: Icons.add,
-                  height: 28,
+                  icon: Icons.add_outlined,
+                  height: AppSize.control,
                   fontSize: 11,
                   onPressed: _handleAddSegment,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 AppButton.secondary(
                   label: 'Dịch Toàn Bộ (AI)',
-                  icon: Icons.bolt,
-                  height: 28,
+                  icon: Icons.bolt_outlined,
+                  height: AppSize.control,
                   fontSize: 11,
                   isLoading: widget.isProcessing,
                   onPressed: widget.isProcessing ? null : widget.onTranslateAll,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 AppButton.success(
                   label: 'Lưu & Render (~2s)',
-                  icon: Icons.flash_on,
-                  height: 28,
+                  icon: Icons.flash_on_outlined,
+                  height: AppSize.control,
                   fontSize: 11,
                   onPressed: widget.onSaveSubtitles,
                 ),
@@ -804,14 +1170,14 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
               onReset: () => notifier.setField((c) => c.copyWith(setSubtitleRegionNull: true)),
             ),
           ] else
-            const Padding(
-              padding: EdgeInsets.only(bottom: 4),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
               child: Text(
                 '↳ Tự động căn giữa theo Hộp Inpaint (Auto Focus)',
-                style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 10.5,
-                    fontStyle: FontStyle.italic),
+                style: context.text.label.copyWith(
+                  color: context.colors.textMuted,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
 
@@ -829,8 +1195,8 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                       child: Row(
                         children: [
                           if (f.isCustom) ...[
-                            const Icon(Icons.folder, size: 12, color: AppColors.primary),
-                            const SizedBox(width: 4),
+                            Icon(Icons.folder_outlined, size: 12, color: context.colors.accentText),
+                            const SizedBox(width: AppSpace.xs),
                           ],
                           Text(f.name, overflow: TextOverflow.ellipsis),
                         ],
@@ -841,7 +1207,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                       notifier.setField((c) => c.copyWith(fontName: v)),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 flex: 1,
                 child: _buildTextFormInput(
@@ -862,30 +1228,30 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
               ColorPreset(
                   label: '⚪ Trắng (&H00FFFFFF)',
                   code: '&H00FFFFFF',
-                  previewColor: Colors.white),
+                  previewColor: Colors.white), // ui-exempt: subtitle color preset
               ColorPreset(
                   label: '🟡 Vàng (&H0000FFFF)',
                   code: '&H0000FFFF',
-                  previewColor: Color(0xFFFFFF00)),
+                  previewColor: Color(0xFFFFFF00)), // ui-exempt: subtitle color preset
               ColorPreset(
                   label: '🔵 Cyan (&H00FFFF00)',
                   code: '&H00FFFF00',
-                  previewColor: Color(0xFF00FFFF)),
+                  previewColor: Color(0xFF00FFFF)), // ui-exempt: subtitle color preset
               ColorPreset(
                   label: '🔴 Đỏ (&H000000FF)',
                   code: '&H000000FF',
-                  previewColor: Color(0xFFFF0000)),
+                  previewColor: Color(0xFFFF0000)), // ui-exempt: subtitle color preset
               ColorPreset(
                   label: '⚫ Đen (&H00000000)',
                   code: '&H00000000',
-                  previewColor: Colors.black),
+                  previewColor: Colors.black), // ui-exempt: subtitle color preset
             ],
             onChanged: (v) =>
                 notifier.setField((c) => c.copyWith(fontColor: v)),
           ),
         ],
 
-        const Divider(color: AppColors.border, height: 20),
+        Divider(color: context.colors.border, height: 20),
 
         // ── 🅱️ SECONDARY SUBTITLE ──
         _buildSectionHeader('🅱️ PHỤ ĐỀ PHỤ SONG NGỮ (SECONDARY SUBTITLE)'),
@@ -931,14 +1297,14 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
               onReset: () => notifier.setField((c) => c.copyWith(setSubtitleSecondaryRegionNull: true)),
             ),
           ] else
-            const Padding(
-              padding: EdgeInsets.only(bottom: 4),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.xs),
               child: Text(
                 '↳ Tự động bám theo Sub Chính (cách box_gap px)',
-                style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 10.5,
-                    fontStyle: FontStyle.italic),
+                style: context.text.label.copyWith(
+                  color: context.colors.textMuted,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
 
@@ -952,8 +1318,8 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                 child: Row(
                   children: [
                     if (f.isCustom) ...[
-                      const Icon(Icons.folder, size: 12, color: AppColors.primary),
-                      const SizedBox(width: 4),
+                      Icon(Icons.folder_outlined, size: 12, color: context.colors.accentText),
+                      const SizedBox(width: AppSpace.xs),
                     ],
                     Text(f.name, overflow: TextOverflow.ellipsis),
                   ],
@@ -962,7 +1328,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
             }).toList(),
             onChanged: (v) => notifier.setField((c) => c.copyWith(subtitleSecondaryFontName: v)),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
 
           _buildSliderRow(
               'Tỷ Lệ Cỡ Chữ Phụ So Với Chính:',
@@ -981,22 +1347,22 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
               ColorPreset(
                   label: '⚪ Trắng Xám (&H00D0D0D0)',
                   code: '&H00D0D0D0',
-                  previewColor: Color(0xFFD0D0D0)),
+                  previewColor: Color(0xFFD0D0D0)), // ui-exempt: subtitle color preset
               ColorPreset(
                   label: '⚪ Trắng (&H00FFFFFF)',
                   code: '&H00FFFFFF',
-                  previewColor: Colors.white),
+                  previewColor: Colors.white), // ui-exempt: subtitle color preset
               ColorPreset(
                   label: '🟡 Vàng (&H0000FFFF)',
                   code: '&H0000FFFF',
-                  previewColor: Color(0xFFFFFF00)),
+                  previewColor: Color(0xFFFFFF00)), // ui-exempt: subtitle color preset
             ],
             onChanged: (v) => notifier
                 .setField((c) => c.copyWith(subtitleSecondaryFontColor: v)),
           ),
         ],
 
-        const Divider(color: AppColors.border, height: 20),
+        Divider(color: context.colors.border, height: 20),
 
         // ── LAYOUT & TIMING ──
         _buildSectionHeader('🔀 BỐ CỤC SONG NGỮ & THỜI GIAN (LAYOUT)'),
@@ -1166,9 +1532,9 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
         const SizedBox(height: 6),
 
         if (config.inpaintEngine == 'box_color') ...[
-          const Divider(color: AppColors.border, height: 20),
+          Divider(color: context.colors.border, height: 20),
           _buildSectionHeader('🎨 CẤU HÌNH HỘP NỀN BOX COLOR'),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
 
           SmartColorPickerRow(
             label: 'Màu Nền Box (bg_color):',
@@ -1177,19 +1543,19 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
               ColorPreset(
                   label: '⚫ Đen (black)',
                   code: 'black',
-                  previewColor: Colors.black),
+                  previewColor: Colors.black), // ui-exempt: box color preset
               ColorPreset(
                   label: '🌑 Đen Slate (#0f172a)',
                   code: '#0f172a',
-                  previewColor: Color(0xFF0F172A)),
+                  previewColor: Color(0xFF0F172A)), // ui-exempt: box color preset
               ColorPreset(
                   label: '🔘 Xám Đậm (#1e1e1e)',
                   code: '#1e1e1e',
-                  previewColor: Color(0xFF1E1E1E)),
+                  previewColor: Color(0xFF1E1E1E)), // ui-exempt: box color preset
               ColorPreset(
                   label: '⚪ Trắng (white)',
                   code: 'white',
-                  previewColor: Colors.white),
+                  previewColor: Colors.white), // ui-exempt: box color preset
             ],
             onChanged: (v) =>
                 notifier.setField((c) => c.copyWith(boxBgColor: v)),
@@ -1209,15 +1575,15 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
               ColorPreset(
                   label: '⚪ Trắng Mờ (&H40FFFFFF)',
                   code: '&H40FFFFFF',
-                  previewColor: Color(0xC0FFFFFF)),
+                  previewColor: Color(0xC0FFFFFF)), // ui-exempt: box border preset
               ColorPreset(
                   label: '🟡 Vàng (&H0000FFFF)',
                   code: '&H0000FFFF',
-                  previewColor: Color(0xFFFFFF00)),
+                  previewColor: Color(0xFFFFFF00)), // ui-exempt: box border preset
               ColorPreset(
                   label: '🔵 Cyan (&H00FFFF00)',
                   code: '&H00FFFF00',
-                  previewColor: Color(0xFF00FFFF)),
+                  previewColor: Color(0xFF00FFFF)), // ui-exempt: box border preset
               ColorPreset(
                   label: '🚫 Không Viền (none)',
                   code: 'none',
@@ -1262,11 +1628,11 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           ),
         ],
 
-        const Divider(color: AppColors.border, height: 24),
+        Divider(color: context.colors.border, height: AppSpace.xl),
 
         // ── WATERMARK ──
         _buildSectionHeader('3. WATERMARK & BRANDING (LOGO THƯƠNG HIỆU)'),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         _buildToggleRow(
           label: 'Bật Watermark / Logo Thương Hiệu (enabled)',
@@ -1295,29 +1661,21 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                   onChanged: (v) => notifier.setField((c) => c.copyWith(watermarkImage: v)),
                 ),
               ),
-              const SizedBox(width: 6),
-              SizedBox(
-                height: 34,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.surfaceDark,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6), side: const BorderSide(color: AppColors.border, width: 0.8)),
-                  ),
-                  icon: const Icon(Icons.folder_open, size: 14, color: AppColors.primary),
-                  label: const Text('Chọn Ảnh...', style: TextStyle(fontSize: 11)),
-                  onPressed: () async {
-                    final result = await FilePicker.platform.pickFiles(type: FileType.image);
-                    if (result != null && result.files.single.path != null) {
-                      notifier.setField((c) => c.copyWith(watermarkImage: result.files.single.path!));
-                    }
-                  },
-                ),
+              const SizedBox(width: AppSpace.xs),
+              AppButton.secondary(
+                icon: Icons.folder_open_outlined,
+                label: 'Chọn Ảnh...',
+                height: AppSize.form,
+                onPressed: () async {
+                  final result = await FilePicker.platform.pickFiles(type: FileType.image);
+                  if (result != null && result.files.single.path != null) {
+                    notifier.setField((c) => c.copyWith(watermarkImage: result.files.single.path!));
+                  }
+                },
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
 
           // Watermark Text (Ưu tiên 2)
           _buildTextFormInput(
@@ -1326,7 +1684,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
             value: config.watermarkText,
             onChanged: (v) => notifier.setField((c) => c.copyWith(watermarkText: v)),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
 
           // Font Name Dropdown
           _buildDropdownRow(
@@ -1338,8 +1696,8 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                 child: Row(
                   children: [
                     if (f.isCustom) ...[
-                      const Icon(Icons.folder, size: 12, color: AppColors.primary),
-                      const SizedBox(width: 4),
+                      Icon(Icons.folder_outlined, size: 12, color: context.colors.accentText),
+                      const SizedBox(width: AppSpace.xs),
                     ],
                     Text(f.name, overflow: TextOverflow.ellipsis),
                   ],
@@ -1355,11 +1713,11 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
             currentColor: config.watermarkFontColor,
             preferAssFormat: false,
             presets: const [
-              ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white),
-              ColorPreset(label: '🟡 Vàng (yellow)', code: 'yellow', previewColor: Color(0xFFFFFF00)),
-              ColorPreset(label: '🔵 Xanh Cyan (cyan)', code: 'cyan', previewColor: Color(0xFF00FFFF)),
-              ColorPreset(label: '🔴 Đỏ (red)', code: 'red', previewColor: Color(0xFFFF0000)),
-              ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black),
+              ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white), // ui-exempt: watermark color preset
+              ColorPreset(label: '🟡 Vàng (yellow)', code: 'yellow', previewColor: Color(0xFFFFFF00)), // ui-exempt: watermark color preset
+              ColorPreset(label: '🔵 Xanh Cyan (cyan)', code: 'cyan', previewColor: Color(0xFF00FFFF)), // ui-exempt: watermark color preset
+              ColorPreset(label: '🔴 Đỏ (red)', code: 'red', previewColor: Color(0xFFFF0000)), // ui-exempt: watermark color preset
+              ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black), // ui-exempt: watermark color preset
             ],
             onChanged: (v) => notifier.setField((c) => c.copyWith(watermarkFontColor: v)),
           ),
@@ -1494,7 +1852,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           ),
         ],
 
-        const Divider(color: AppColors.border, height: 24),
+        Divider(color: context.colors.border, height: AppSpace.xl),
 
         // ── 2. BỘ TRỘN ÂM LƯỢNG (AUDIO MIXER) ──
         _buildSectionHeader('2. BỘ TRỘN ÂM LƯỢNG (AUDIO MIXER)'),
@@ -1513,7 +1871,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           notifier.setField((c) => c.copyWith(audioAmbientVolume: double.parse(v.toStringAsFixed(2))));
         }),
 
-        const Divider(color: AppColors.border, height: 24),
+        Divider(color: context.colors.border, height: AppSpace.xl),
 
         // ── 3. BỘ LỌC ÂM THANH (FILTERS) ──
         _buildSectionHeader('3. BỘ LỌC & KHỬ NHIỄU ÂM THANH (FILTERS)'),
@@ -1557,13 +1915,31 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
 
         _buildDropdownRow(
           label: 'Độ Nét Video Bitrate (video_bitrate):',
-          value: config.videoBitrate,
+          value: const ['auto', 'crf', '1.5M', '2.5M', '4.0M', '6.0M'].contains(config.videoBitrate)
+              ? config.videoBitrate
+              : 'auto',
           items: const [
-            DropdownMenuItem(value: '4.0M', child: Text('🎬 4.0M (TikTok HD Sắc Nét Căng - Khuyên Dùng)')),
-            DropdownMenuItem(value: '2.5M', child: Text('📺 2.5M (Chuẩn Standard)')),
+            DropdownMenuItem(value: 'auto', child: Text('⚡ auto (Khuyên dùng - Nhẹ & Nét theo gốc)')),
+            DropdownMenuItem(value: 'crf', child: Text('🎯 crf (Nén theo chất lượng - Nhẹ tối đa)')),
             DropdownMenuItem(value: '1.5M', child: Text('📦 1.5M (Dung Lượng Nhẹ)')),
+            DropdownMenuItem(value: '2.5M', child: Text('📺 2.5M (Chuẩn Standard)')),
+            DropdownMenuItem(value: '4.0M', child: Text('🎬 4.0M (TikTok HD Sắc Nét)')),
+            DropdownMenuItem(value: '6.0M', child: Text('💎 6.0M (High Bitrate)')),
           ],
           onChanged: (v) => notifier.setField((c) => c.copyWith(videoBitrate: v)),
+        ),
+
+        _buildDropdownRow(
+          label: 'Chuẩn Nén Video (video_codec):',
+          value: const ['auto', 'hevc', 'h264'].contains(config.videoCodec)
+              ? config.videoCodec
+              : 'auto',
+          items: const [
+            DropdownMenuItem(value: 'auto', child: Text('⚡ auto (Tự giữ HEVC/H.264 theo file gốc)')),
+            DropdownMenuItem(value: 'hevc', child: Text('💎 hevc (H.265 - Nhẹ hơn ~35-40%)')),
+            DropdownMenuItem(value: 'h264', child: Text('🎬 h264 (Tương thích tối đa mọi thiết bị)')),
+          ],
+          onChanged: (v) => notifier.setField((c) => c.copyWith(videoCodec: v)),
         ),
 
         Row(
@@ -1654,7 +2030,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           onChanged: (v) => notifier.setField((c) => c.copyWith(batchCooldownSec: v)),
         ),
 
-        const Divider(color: AppColors.border, height: 24),
+        Divider(color: context.colors.border, height: AppSpace.xl),
 
         // ── 2. NHẬN DIỆN GIỌNG NÓI (WHISPER ASR) ──
         _buildSectionHeader('2. NHẬN DIỆN GIỌNG NÓI (WHISPER ASR)'),
@@ -1691,7 +2067,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           ],
         ),
 
-        const Divider(color: AppColors.border, height: 24),
+        Divider(color: context.colors.border, height: AppSpace.xl),
 
         // ── 3. DỊCH THUẬT AI (TRANSLATOR LLM) ──
         _buildSectionHeader('3. DỊCH THUẬT AI (TRANSLATOR LLM)'),
@@ -1792,7 +2168,7 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           ),
         ],
 
-        const Divider(color: AppColors.border, height: 24),
+        Divider(color: context.colors.border, height: AppSpace.xl),
 
         // ── 4. NHẬN DIỆN CHỮ SUB CŨ (OCR ENGINE) ──
         _buildSectionHeader('4. NHẬN DIỆN CHỮ SUB CŨ (OCR ENGINE)'),
@@ -1851,36 +2227,36 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           ],
         ),
 
-        const Divider(color: AppColors.border, height: 24),
+        Divider(color: context.colors.border, height: AppSpace.xl),
 
         // ── 5. ĐA LUỒNG & TÀI NGUYÊN (HARDWARE CONCURRENCY) ──
         _buildSectionHeader('5. ĐA LUỒNG & TÀI NGUYÊN (HARDWARE CONCURRENCY)'),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         // Hardware Chip Badge
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           decoration: BoxDecoration(
-            color: AppColors.surfaceDark,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: AppColors.border, width: 0.8),
+            color: context.colors.inset,
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            border: Border.all(color: context.colors.border, width: 1),
           ),
           child: Row(
             children: [
-              const Icon(Icons.memory, color: AppColors.primary, size: 18),
-              const SizedBox(width: 10),
+              Icon(Icons.memory_outlined, color: context.colors.accentText, size: 16),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Thiết bị: ${Platform.isMacOS ? "Apple Silicon (macOS)" : Platform.operatingSystem} • ${Platform.numberOfProcessors} CPU Cores',
-                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold),
+                      style: context.text.bodyStrong,
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: AppSpace.xxs),
                     Text(
                       'Mặc định auto sẽ chọn mức trung bình chẵn (${((Platform.numberOfProcessors ~/ 2).isEven ? (Platform.numberOfProcessors ~/ 2) : (Platform.numberOfProcessors ~/ 2) - 1).clamp(2, 32)} luồng) để cân bằng tốc độ, giữ máy êm mát.',
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5),
+                      style: context.text.label.copyWith(color: context.colors.textMuted),
                     ),
                   ],
                 ),
@@ -1906,13 +2282,14 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
   // ═══════════════════════════════════════════════════════════════════════════
   Widget _buildLongVideoTab(AppConfig config) {
     final notifier = ref.read(configProvider.notifier);
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         _buildSectionHeader('1. CHẾ ĐỘ PHÂN ĐOẠN VIDEO DÀI'),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         _buildToggleRow(
           label: 'Bật Chế Độ Xử Lý Video Dài (long_video.enabled)',
@@ -1921,9 +2298,9 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           onChanged: (val) => notifier.setField((c) => c.copyWith(longVideoEnabled: val)),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpace.md),
         _buildSectionHeader('2. THỜI LƯỢNG PHÂN ĐOẠN (TARGET DURATION)'),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         _buildSliderRow(
           'Thời Lượng Mỗi Đoạn Cắt:',
@@ -1937,34 +2314,34 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
           format: (v) => '${v.toStringAsFixed(1)} phút (~${(v * 60).toInt()}s)',
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpace.md),
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpace.md),
           decoration: BoxDecoration(
-            color: c.surfaceDark,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: c.border, width: 0.8),
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: c.border, width: 1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  Icon(Icons.info_outline, color: c.primary, size: 16),
-                  const SizedBox(width: 6),
+                  Icon(Icons.info_outline, color: c.accentText, size: 16),
+                  const SizedBox(width: AppSpace.xs),
                   Text(
                     'Quy Chuẩn Luồng Xử Lý Video Dài:',
-                    style: TextStyle(color: c.textPrimary, fontSize: 11.5, fontWeight: FontWeight.bold),
+                    style: t.bodyStrong,
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               Text(
                 '• Thuật toán cắt Frame-Accurate VideoToolbox: Cắt chuẩn xác 100% đến từng mili-giây, không bị lệch do Keyframe.\n'
                 '• Lưu các đoạn con vào folder "cut/": Giữ nguyên 100% video gốc trong "src/".\n'
                 '• Tự động chọn checkbox & Dịch tuần tự: Chống tràn RAM và rớt mạng khi xử lý video dung lượng lớn.\n'
                 '• Tự động ghép nối Concat vào "output/": Giữ lại cả các clip con đã dịch để đăng Shorts/Reels/TikTok.',
-                style: TextStyle(color: c.textSecondary, fontSize: 11, height: 1.45),
+                style: t.label.copyWith(color: c.textSecondary, height: 1.45),
               ),
             ],
           ),
@@ -2024,10 +2401,20 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
     String? subtitle,
     required bool value,
     required ValueChanged<bool> onChanged,
-    Color activeColor = AppColors.primary,
+    Color? activeColor,
   }) {
+    if (activeColor == null) {
+      return AppToggleRow(
+        label: label,
+        subtitle: subtitle != null && subtitle.isNotEmpty ? subtitle : null,
+        value: value,
+        onChanged: onChanged,
+      );
+    }
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -2038,26 +2425,19 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: t.body.copyWith(fontWeight: FontWeight.w500),
                 ),
                 if (subtitle != null && subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpace.xxs),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 10.5,
-                    ),
+                    style: t.label.copyWith(color: c.textMuted),
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpace.md),
           CompactSwitch(
             value: value,
             onChanged: onChanged,
@@ -2241,9 +2621,9 @@ class _SubtitleInlineEditorState extends State<_SubtitleInlineEditor> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return TextField( // ui-exempt: inline subtitle text editor
       controller: _controller,
-      cursorColor: AppColors.primary,
+      cursorColor: context.colors.accent,
       style: widget.style,
       decoration: widget.decoration,
       onChanged: widget.onChanged,

@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
 import '../core/media_link_service.dart';
 import '../models/media_link_info.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import 'app_kit.dart';
 
 enum LinkBarStatus {
@@ -17,6 +18,7 @@ enum LinkBarStatus {
 class InternetVideoLinkBar extends StatefulWidget {
   final String targetDir;
   final void Function(MediaLinkInfo info)? onStreamPreviewReady;
+  final void Function(MediaLinkInfo info)? onChannelVideosReady;
   final void Function(String localFilePath, String videoName)? onVideoDownloaded;
   final VoidCallback? onCleared;
   final Future<MediaLinkInfo> Function(String url)? customProber;
@@ -25,6 +27,7 @@ class InternetVideoLinkBar extends StatefulWidget {
     super.key,
     required this.targetDir,
     this.onStreamPreviewReady,
+    this.onChannelVideosReady,
     this.onVideoDownloaded,
     this.onCleared,
     this.customProber,
@@ -103,7 +106,11 @@ class InternetVideoLinkBarState extends State<InternetVideoLinkBar> {
         _status = LinkBarStatus.probed;
         _linkInfo = info;
       });
-      widget.onStreamPreviewReady?.call(info);
+      if (info.isChannel && widget.onChannelVideosReady != null) {
+        widget.onChannelVideosReady!.call(info);
+      } else {
+        widget.onStreamPreviewReady?.call(info);
+      }
     } else {
       setState(() {
         _status = LinkBarStatus.error;
@@ -155,22 +162,23 @@ class InternetVideoLinkBarState extends State<InternetVideoLinkBar> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
-      height: 38,
-      margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      height: AppSize.bar,
+      margin: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
       decoration: BoxDecoration(
-        color: c.surfaceInput,
-        borderRadius: BorderRadius.circular(8),
+        color: c.inset,
+        borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(
           color: _status == LinkBarStatus.error
-              ? c.statusFailed.withOpacity(0.6)
+              ? c.danger.tint(0.6)
               : (_status == LinkBarStatus.probed
-                  ? c.statusCompleted.withOpacity(0.4)
+                  ? c.success.tint(0.4)
                   : c.border),
-          width: 0.8,
+          width: 1,
         ),
       ),
       child: Row(
@@ -180,31 +188,23 @@ class InternetVideoLinkBarState extends State<InternetVideoLinkBar> {
             Icons.link_rounded,
             size: 16,
             color: _status == LinkBarStatus.probed
-                ? c.statusCompleted
-                : (_status == LinkBarStatus.error ? c.statusFailed : c.primary),
+                ? c.success
+                : (_status == LinkBarStatus.error ? c.danger : c.accentText),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.sm),
 
           // 2. Input TextField
           Expanded(
-            child: TextField(
+            child: TextField( // ui-exempt: custom inline URL bar inside hairline container
               controller: _textController,
               focusNode: _focusNode,
-              style: TextStyle(
-                fontSize: 12,
-                color: c.textPrimary,
-                fontWeight: FontWeight.w500,
-              ),
+              style: t.body.copyWith(fontWeight: FontWeight.w500),
               decoration: InputDecoration(
                 hintText: 'Dán link video Internet (YouTube, TikTok, Douyin, direct link)...',
-                hintStyle: TextStyle(
-                  fontSize: 11.5,
-                  color: c.textMuted,
-                  fontWeight: FontWeight.normal,
-                ),
+                hintStyle: t.body.copyWith(color: c.textMuted),
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
               ),
               onSubmitted: (val) {
                 final clean = extractUrl(val);
@@ -228,85 +228,84 @@ class InternetVideoLinkBarState extends State<InternetVideoLinkBar> {
 
           // 3. Status Info / Badge
           if (_status == LinkBarStatus.probing) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(
-                  width: 13,
-                  height: 13,
+                  width: 14,
+                  height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 1.6,
-                    color: c.primary,
+                    color: c.accent,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.xs),
                 Text(
                   'Đang kiểm tra link...',
-                  style: TextStyle(fontSize: 11, color: c.textSecondary),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
               ],
             ),
           ] else if (_status == LinkBarStatus.probed && _linkInfo != null) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.statusCompleted.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: c.statusCompleted.withOpacity(0.3), width: 0.6),
+                color: c.success.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.success.tint(0.28), width: 1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.check_circle, size: 12, color: AppColors.statusCompleted),
-                  const SizedBox(width: 4),
+                  Icon(Icons.check_circle_outlined, size: 12, color: c.success),
+                  const SizedBox(width: AppSpace.xs),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 160),
                     child: Text(
                       _linkInfo!.title.isNotEmpty ? _linkInfo!.title : 'Video đã sẵn sàng',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: t.label.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: AppColors.statusCompleted,
+                        color: c.success,
                       ),
                     ),
                   ),
                   if (_linkInfo!.formattedDuration.isNotEmpty) ...[
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpace.xs),
                     Text(
                       '• ${_linkInfo!.formattedDuration}',
-                      style: TextStyle(fontSize: 10.5, color: c.textSecondary),
+                      style: t.label.copyWith(color: c.textSecondary),
                     ),
                   ],
                 ],
               ),
             ),
           ] else if (_status == LinkBarStatus.error) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             Tooltip(
               message: _errorMessage,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: c.statusFailed.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: c.statusFailed.withOpacity(0.3), width: 0.6),
+                  color: c.danger.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: c.danger.tint(0.28), width: 1),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.error_outline, size: 13, color: c.statusFailed),
-                    const SizedBox(width: 4),
+                    Icon(Icons.error_outline, size: 14, color: c.danger),
+                    const SizedBox(width: AppSpace.xs),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 200),
                       child: Text(
                         _errorMessage.isNotEmpty ? _errorMessage : 'Lỗi tải video',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10.5, color: c.statusFailed, fontWeight: FontWeight.w500),
+                        style: t.label.copyWith(color: c.danger),
                       ),
                     ),
                   ],
@@ -317,51 +316,54 @@ class InternetVideoLinkBarState extends State<InternetVideoLinkBar> {
 
           // 4. Clear Button (X)
           if (_textController.text.isNotEmpty) ...[
-            const SizedBox(width: 6),
-            InkWell(
-              onTap: reset,
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(Icons.close_rounded, size: 15, color: c.textMuted),
+            const SizedBox(width: AppSpace.xs),
+            Tooltip(
+              message: 'Xóa link',
+              child: InkWell(
+                onTap: reset,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpace.xs),
+                  child: Icon(Icons.close_rounded, size: 14, color: c.textMuted),
+                ),
               ),
             ),
           ],
 
           // 5. Download Action Button (Mép phải)
           if (_status == LinkBarStatus.probed) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             AppButton.primary(
               label: 'Tải xuống',
               icon: Icons.download_rounded,
-              height: 26,
+              height: AppSize.control,
               fontSize: 11,
               onPressed: () => startDownload(),
             ),
           ] else if (_status == LinkBarStatus.error && _linkInfo != null) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             AppButton.danger(
               label: 'Thử lại',
               icon: Icons.refresh_rounded,
-              height: 26,
+              height: AppSize.control,
               fontSize: 11,
               onPressed: () => startDownload(),
             ),
           ] else if (_status == LinkBarStatus.downloading) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             AppButton.primary(
               label: _downloadStatusText.isNotEmpty ? _downloadStatusText : 'Đang tải (${(_downloadProgress * 100).toInt()}%)',
               progress: _downloadProgress,
-              height: 26,
+              height: AppSize.control,
               fontSize: 11,
               onPressed: null,
             ),
           ] else if (_status == LinkBarStatus.downloaded) ...[
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             const AppButton.success(
               label: 'Đã lưu',
               icon: Icons.check_rounded,
-              height: 26,
+              height: AppSize.control,
               fontSize: 11,
               onPressed: null,
             ),

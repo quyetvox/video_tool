@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/app_colors.dart';
 import '../../../../core/providers.dart';
+import '../../../../theme/app_theme.dart';
+import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../controllers/movie_review_controller.dart';
 import '../models/movie_review_model.dart';
@@ -18,7 +19,8 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final config = ref.watch(configProvider);
     final configNotifier = ref.read(configProvider.notifier);
     final budget = WordBudget.calculate(state.targetDurationSec, state.ttsSpeed);
@@ -27,23 +29,23 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
     final customVoices = ref.watch(enabledCustomVoicesProvider);
     final customVoiceItems = customVoices.map((cv) => DropdownMenuItem<String>(
       value: cv.fullId,
-      child: Text('✨ ${cv.name} (VieNeu)', style: const TextStyle(fontSize: 11.5, color: Colors.amberAccent)),
+      child: Text('✨ ${cv.name} (VieNeu)', style: t.label.copyWith(color: c.accentText)),
     )).toList();
 
     final List<DropdownMenuItem<String>> reviewVoiceItems = isEnglish
-        ? const [
-            DropdownMenuItem(value: 'en-US-JennyNeural', child: Text('🇺🇸 Jenny (Nữ Mỹ — Tự nhiên, truyền cảm)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            DropdownMenuItem(value: 'en-US-GuyNeural', child: Text('🇺🇸 Guy (Nam Mỹ — Trầm ấm, lôi cuốn)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            DropdownMenuItem(value: 'en-US-AriaNeural', child: Text('🇺🇸 Aria (Nữ Mỹ — Sôi nổi, cuốn hút)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            DropdownMenuItem(value: 'en-US-ChristopherNeural', child: Text('🇺🇸 Christopher (Nam Mỹ — Phong cách tài liệu)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            DropdownMenuItem(value: 'en-GB-RyanNeural', child: Text('🇬🇧 Ryan (Nam Anh — Chuẩn học thuật)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            DropdownMenuItem(value: 'en-GB-SoniaNeural', child: Text('🇬🇧 Sonia (Nữ Anh — Tinh tế, rõ ràng)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
+        ? [
+            DropdownMenuItem(value: 'en-US-JennyNeural', child: Text('🇺🇸 Jenny (Nữ Mỹ — Tự nhiên, truyền cảm)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-US-GuyNeural', child: Text('🇺🇸 Guy (Nam Mỹ — Trầm ấm, lôi cuốn)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-US-AriaNeural', child: Text('🇺🇸 Aria (Nữ Mỹ — Sôi nổi, cuốn hút)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-US-ChristopherNeural', child: Text('🇺🇸 Christopher (Nam Mỹ — Phong cách tài liệu)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-GB-RyanNeural', child: Text('🇬🇧 Ryan (Nam Anh — Chuẩn học thuật)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-GB-SoniaNeural', child: Text('🇬🇧 Sonia (Nữ Anh — Tinh tế, rõ ràng)', style: t.label.copyWith(color: c.text))),
           ]
         : [
             ...customVoiceItems,
-            const DropdownMenuItem(value: 'hoai_my', child: Text('🌸 Hoài My (Nữ miền Nam — Truyền cảm, hấp dẫn)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            const DropdownMenuItem(value: 'nam_minh', child: Text('🎙️ Nam Minh (Nam miền Bắc — Trầm ấm, hào hùng)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
-            const DropdownMenuItem(value: 'ban_mai', child: Text('🌸 Ban Mai (Nữ miền Bắc — Rõ ràng, dứt khoát)', style: TextStyle(fontSize: 11.5, color: Colors.white))),
+            DropdownMenuItem(value: 'hoai_my', child: Text('🌸 Hoài My (Nữ miền Nam — Truyền cảm, hấp dẫn)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'nam_minh', child: Text('🎙️ Nam Minh (Nam miền Bắc — Trầm ấm, hào hùng)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'ban_mai', child: Text('🌸 Ban Mai (Nữ miền Bắc — Rõ ràng, dứt khoát)', style: t.label.copyWith(color: c.text))),
           ];
 
     final effectiveVoice = reviewVoiceItems.any((i) => i.value == state.ttsVoice)
@@ -51,16 +53,16 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
         : (reviewVoiceItems.isNotEmpty ? reviewVoiceItems.first.value : null);
 
     final List<DropdownMenuItem<String>> maleVoiceItems = isEnglish
-        ? const [
-            DropdownMenuItem(value: 'en-US-GuyNeural', child: Text('Guy (Nam Mỹ)', style: TextStyle(fontSize: 11, color: Colors.white))),
-            DropdownMenuItem(value: 'en-US-ChristopherNeural', child: Text('Christopher (Nam Mỹ)', style: TextStyle(fontSize: 11, color: Colors.white))),
-            DropdownMenuItem(value: 'en-GB-RyanNeural', child: Text('Ryan (Nam Anh)', style: TextStyle(fontSize: 11, color: Colors.white))),
+        ? [
+            DropdownMenuItem(value: 'en-US-GuyNeural', child: Text('Guy (Nam Mỹ)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-US-ChristopherNeural', child: Text('Christopher (Nam Mỹ)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-GB-RyanNeural', child: Text('Ryan (Nam Anh)', style: t.label.copyWith(color: c.text))),
           ]
         : [
             ...customVoiceItems,
-            const DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('Nam Minh', style: TextStyle(fontSize: 11, color: Colors.white))),
-            const DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('Ban Mai', style: TextStyle(fontSize: 11, color: Colors.white))),
-            const DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('Hoài My', style: TextStyle(fontSize: 11, color: Colors.white))),
+            DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('Nam Minh', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('Ban Mai', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('Hoài My', style: t.label.copyWith(color: c.text))),
           ];
 
     final effectiveMale = maleVoiceItems.any((i) => i.value == config.ttsVoiceMale)
@@ -68,16 +70,16 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
         : (maleVoiceItems.isNotEmpty ? maleVoiceItems.first.value : null);
 
     final List<DropdownMenuItem<String>> femaleVoiceItems = isEnglish
-        ? const [
-            DropdownMenuItem(value: 'en-US-JennyNeural', child: Text('Jenny (Nữ Mỹ)', style: TextStyle(fontSize: 11, color: Colors.white))),
-            DropdownMenuItem(value: 'en-US-AriaNeural', child: Text('Aria (Nữ Mỹ)', style: TextStyle(fontSize: 11, color: Colors.white))),
-            DropdownMenuItem(value: 'en-GB-SoniaNeural', child: Text('Sonia (Nữ Anh)', style: TextStyle(fontSize: 11, color: Colors.white))),
+        ? [
+            DropdownMenuItem(value: 'en-US-JennyNeural', child: Text('Jenny (Nữ Mỹ)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-US-AriaNeural', child: Text('Aria (Nữ Mỹ)', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'en-GB-SoniaNeural', child: Text('Sonia (Nữ Anh)', style: t.label.copyWith(color: c.text))),
           ]
         : [
             ...customVoiceItems,
-            const DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('Hoài My', style: TextStyle(fontSize: 11, color: Colors.white))),
-            const DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('Ban Mai', style: TextStyle(fontSize: 11, color: Colors.white))),
-            const DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('Nam Minh', style: TextStyle(fontSize: 11, color: Colors.white))),
+            DropdownMenuItem(value: 'vi-VN-HoaiMyNeural', child: Text('Hoài My', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'vi-VN-BanMai', child: Text('Ban Mai', style: t.label.copyWith(color: c.text))),
+            DropdownMenuItem(value: 'vi-VN-NamMinhNeural', child: Text('Nam Minh', style: t.label.copyWith(color: c.text))),
           ];
 
     final effectiveFemale = femaleVoiceItems.any((i) => i.value == config.ttsVoiceFemale)
@@ -85,7 +87,7 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
         : (femaleVoiceItems.isNotEmpty ? femaleVoiceItems.first.value : null);
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         // ── 1. GIỌNG ĐỌC AI LỒNG TIẾNG ──
         SettingsSectionCard(
@@ -101,10 +103,10 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
-                      fillColor: c.surfaceLight,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                      fillColor: c.surfaceRaised,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                     ),
                     dropdownColor: c.surface,
                     items: reviewVoiceItems,
@@ -115,60 +117,57 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.sm),
 
             // Nút nghe thử giọng mẫu
-            OutlinedButton.icon(
-              icon: const Icon(Icons.volume_up_outlined, size: 14, color: AppColors.primary),
-              label: const Text('Nghe thử giọng đọc mẫu (1-2s)', style: TextStyle(fontSize: 11, color: AppColors.primary)),
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: AppColors.primary.withOpacity(0.6)),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-              ),
+            AppButton.secondary(
+              width: double.infinity,
+              icon: Icons.volume_up_outlined,
+              label: 'Nghe thử giọng đọc mẫu (1-2s)',
               onPressed: () {
                 controller.previewTts(0, 'Xin chào các bạn, đây là phần review tóm tắt phim hấp dẫn trên Sub-Video.');
               },
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.sm),
 
             // Phân biệt giọng Nam/Nữ theo giới tính
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text(
+              title: Text(
                 'Phân biệt giọng đọc theo giới tính (enable_gender_tts)',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
+                style: t.bodyStrong,
               ),
               subtitle: Text(
                 'Tự động đổi giọng Nam hoặc Nữ dựa trên nhân vật thoại',
-                style: TextStyle(fontSize: 10, color: c.textMuted),
+                style: t.caption.copyWith(color: c.textMuted),
               ),
               value: config.enableGenderTts,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) {
                 configNotifier.setField((cur) => cur.copyWith(enableGenderTts: val ?? false));
               },
             ),
 
             if (config.enableGenderTts) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
               Row(
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Giọng Nam:', style: TextStyle(fontSize: 10.5, color: c.textSecondary)),
-                        const SizedBox(height: 4),
+                        Text('Giọng Nam:', style: t.label.copyWith(color: c.textSecondary)),
+                        const SizedBox(height: AppSpace.xs),
                         DropdownButtonFormField<String>(
                           value: effectiveMale,
                           isDense: true,
                           decoration: InputDecoration(
                             isDense: true,
                             filled: true,
-                            fillColor: c.surfaceLight,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                            fillColor: c.surfaceRaised,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                           ),
                           dropdownColor: c.surface,
                           items: maleVoiceItems,
@@ -179,22 +178,22 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Giọng Nữ:', style: TextStyle(fontSize: 10.5, color: c.textSecondary)),
-                        const SizedBox(height: 4),
+                        Text('Giọng Nữ:', style: t.label.copyWith(color: c.textSecondary)),
+                        const SizedBox(height: AppSpace.xs),
                         DropdownButtonFormField<String>(
                           value: effectiveFemale,
                           isDense: true,
                           decoration: InputDecoration(
                             isDense: true,
                             filled: true,
-                            fillColor: c.surfaceLight,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                            fillColor: c.surfaceRaised,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                           ),
                           dropdownColor: c.surface,
                           items: femaleVoiceItems,
@@ -210,7 +209,7 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // ── 2. TỐC ĐỘ ĐỌC & ĐỘ TRỄ ──
         SettingsSectionCard(
@@ -220,10 +219,10 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Tốc độ đọc (TTS Speed):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                Text('Tốc độ đọc (TTS Speed):', style: t.label.copyWith(color: c.textSecondary)),
                 Text(
                   '${state.ttsSpeed.toStringAsFixed(2)}x (~${(140 * state.ttsSpeed).round()} từ/phút)',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary),
+                  style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                 ),
               ],
             ),
@@ -232,36 +231,36 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
               min: 1.0,
               max: 1.5,
               divisions: 10,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) => controller.setTtsSpeed(val),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
               decoration: BoxDecoration(
-                color: c.surfaceLight,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.border),
+                color: c.surfaceRaised,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.border, width: 1),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline, size: 13, color: AppColors.primary),
-                  const SizedBox(width: 6),
+                  Icon(Icons.info_outline, size: 14, color: c.accentText),
+                  const SizedBox(width: AppSpace.xs),
                   Expanded(
                     child: Text(
                       'Thời lượng ~${(state.targetDurationSec / 60).toStringAsFixed(1)} phút tương ứng ngân sách: ${budget.totalWords} từ.',
-                      style: TextStyle(fontSize: 10.5, color: c.textSecondary),
+                      style: t.label.copyWith(color: c.textSecondary),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Độ trễ phát âm (delay):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                Text('${config.ttsDelay.toStringAsFixed(2)}s', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                Text('Độ trễ phát âm (delay):', style: t.label.copyWith(color: c.textSecondary)),
+                Text('${config.ttsDelay.toStringAsFixed(2)}s', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
               ],
             ),
             Slider(
@@ -269,14 +268,14 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
               min: 0.0,
               max: 1.0,
               divisions: 20,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) {
                 configNotifier.setField((cur) => cur.copyWith(ttsDelay: double.parse(val.toStringAsFixed(2))));
               },
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // ── 3. HÒA ÂM 3 LUỒNG ĐỘC LẬP & COPYRIGHT SHIELD ──
         SettingsSectionCard(
@@ -289,27 +288,22 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    IconButton(
-                      icon: Icon(
-                        state.ttsVolume == 0.0 ? Icons.volume_off : Icons.record_voice_over,
-                        size: 16,
-                        color: state.ttsVolume == 0.0 ? AppColors.statusProcessing : AppColors.primary,
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                    AppIconButton(
+                      icon: state.ttsVolume == 0.0 ? Icons.volume_off_outlined : Icons.record_voice_over_outlined,
+                      size: 16,
+                      color: state.ttsVolume == 0.0 ? c.warning : c.accentText,
                       tooltip: state.ttsVolume == 0.0 ? 'Bật giọng đọc' : 'Tắt tiếng giọng đọc',
                       onPressed: () => controller.setTtsVolume(state.ttsVolume == 0.0 ? 1.0 : 0.0),
                     ),
-                    const SizedBox(width: 6),
-                    Text('Giọng đọc (TTS Voice):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                    const SizedBox(width: AppSpace.xs),
+                    Text('Giọng đọc (TTS Voice):', style: t.label.copyWith(color: c.textSecondary)),
                   ],
                 ),
                 Text(
                   state.ttsVolume == 0.0 ? 'Tắt tiếng (0%)' : '${(state.ttsVolume * 100).round()}%',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: state.ttsVolume == 0.0 ? AppColors.statusProcessing : AppColors.primary,
+                  style: t.label.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: state.ttsVolume == 0.0 ? c.warning : c.accentText,
                   ),
                 ),
               ],
@@ -319,10 +313,10 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
               min: 0.0,
               max: 1.0,
               divisions: 20,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) => controller.setTtsVolume(val),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
 
             // 3.2 Movie Audio Volume
             Row(
@@ -330,29 +324,24 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    IconButton(
-                      icon: Icon(
-                        state.originalAudioVolume == 0.0 ? Icons.volume_off : Icons.movie_outlined,
-                        size: 16,
-                        color: state.originalAudioVolume == 0.0 ? AppColors.statusProcessing : const Color(0xFF10B981),
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                    AppIconButton(
+                      icon: state.originalAudioVolume == 0.0 ? Icons.volume_off_outlined : Icons.movie_outlined,
+                      size: 16,
+                      color: state.originalAudioVolume == 0.0 ? c.warning : c.success,
                       tooltip: state.originalAudioVolume == 0.0 ? 'Bật tiếng phim' : 'Tắt tiếng phim (Shield)',
                       onPressed: () => controller.setOriginalAudioVolume(state.originalAudioVolume == 0.0 ? 0.15 : 0.0),
                     ),
-                    const SizedBox(width: 6),
-                    Text('Tiếng phim gốc (Movie Audio):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                    const SizedBox(width: AppSpace.xs),
+                    Text('Tiếng phim gốc (Movie Audio):', style: t.label.copyWith(color: c.textSecondary)),
                   ],
                 ),
                 Text(
                   state.originalAudioVolume == 0.0
                       ? 'Tắt tiếng phim (0%) 🛡️'
                       : '${(state.originalAudioVolume * 100).round()}% (Hạ âm khi đọc)',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: state.originalAudioVolume == 0.0 ? AppColors.statusProcessing : const Color(0xFF10B981),
+                  style: t.label.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: state.originalAudioVolume == 0.0 ? c.warning : c.success,
                   ),
                 ),
               ],
@@ -362,18 +351,18 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
               min: 0.0,
               max: 1.0,
               divisions: 20,
-              activeColor: const Color(0xFF10B981),
+              activeColor: c.success,
               onChanged: (val) => controller.setOriginalAudioVolume(val),
             ),
             if (state.originalAudioVolume == 0.0)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.xs),
                 child: Text(
                   '🛡️ Đã tắt âm thanh phim: Triệt tiêu hoàn toàn bản quyền âm nhạc & thoại từ video gốc.',
-                  style: TextStyle(fontSize: 10, color: AppColors.statusProcessing, height: 1.2),
+                  style: t.caption.copyWith(color: c.warning, height: 1.2),
                 ),
               ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
 
             // 3.3 BGM Volume
             Row(
@@ -381,27 +370,22 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    IconButton(
-                      icon: Icon(
-                        state.bgmVolume == 0.0 ? Icons.volume_off : Icons.music_note_outlined,
-                        size: 16,
-                        color: state.bgmVolume == 0.0 ? AppColors.statusProcessing : const Color(0xFF8B5CF6),
-                      ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                    AppIconButton(
+                      icon: state.bgmVolume == 0.0 ? Icons.volume_off_outlined : Icons.music_note_outlined,
+                      size: 16,
+                      color: state.bgmVolume == 0.0 ? c.warning : c.ai,
                       tooltip: state.bgmVolume == 0.0 ? 'Bật nhạc nền' : 'Tắt nhạc nền',
                       onPressed: () => controller.setBgmVolume(state.bgmVolume == 0.0 ? 0.20 : 0.0),
                     ),
-                    const SizedBox(width: 6),
-                    Text('Nhạc nền (BGM Music):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                    const SizedBox(width: AppSpace.xs),
+                    Text('Nhạc nền (BGM Music):', style: t.label.copyWith(color: c.textSecondary)),
                   ],
                 ),
                 Text(
                   state.bgmVolume == 0.0 ? 'Tắt nhạc nền (0%)' : '${(state.bgmVolume * 100).round()}%',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: state.bgmVolume == 0.0 ? AppColors.statusProcessing : const Color(0xFF8B5CF6),
+                  style: t.label.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: state.bgmVolume == 0.0 ? c.warning : c.ai,
                   ),
                 ),
               ],
@@ -411,12 +395,12 @@ class ReviewVoiceAudioTab extends ConsumerWidget {
               min: 0.0,
               max: 1.0,
               divisions: 20,
-              activeColor: const Color(0xFF8B5CF6),
+              activeColor: c.ai,
               onChanged: (val) => controller.setBgmVolume(val),
             ),
             Text(
               '💡 3 luồng âm lượng được hòa âm tự động: Giọng đọc nổi bật ở trung tâm, âm thanh phim gốc làm nền sống động và nhạc nền tạo nhịp điệu cảm xúc.',
-              style: TextStyle(fontSize: 10, color: c.textMuted, height: 1.3),
+              style: t.caption.copyWith(color: c.textMuted, height: 1.3),
             ),
           ],
         ),

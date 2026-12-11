@@ -111,7 +111,7 @@ class FileService {
     }
   }
 
-  /// List all files in project folders (src, cut, merge, output, workspace)
+  /// List all files in project folders (src, cut, merge, output, workspace, and custom folders)
   static Map<String, List<VideoFile>> listProjectVideos(String projectsDir, String projectName) {
     var baseDir = Directory(projectsDir);
     var projDir = Directory(p.join(baseDir.path, projectName));
@@ -127,12 +127,19 @@ class FileService {
           'mergeFiles': [],
           'outputFiles': [],
           'workspaceJobs': [],
+          'customFiles': [],
         };
       }
     }
 
-    List<VideoFile> scanSubDir(String subName, VideoCategory category) {
-      final targetDir = Directory(p.join(projDir.path, subName));
+    String computeFolderRelPath(File file) {
+      final relDir = p.relative(file.parent.path, from: projDir.path);
+      final parts = p.split(relDir);
+      final posix = p.posix.joinAll(parts).replaceAll('\\', '/');
+      return posix.isEmpty ? '.' : posix;
+    }
+
+    List<VideoFile> scanDir(Directory targetDir, VideoCategory category) {
       if (!targetDir.existsSync()) return [];
 
       final results = <VideoFile>[];
@@ -159,6 +166,7 @@ class FileService {
             basename: base,
             fullPath: file.path,
             relPath: p.relative(file.path, from: PythonBridge.resolveRootDir()),
+            folderRelPath: computeFolderRelPath(file),
             category: category,
             sizeBytes: stat.size,
             mtime: stat.modified.millisecondsSinceEpoch / 1000.0,
@@ -174,12 +182,35 @@ class FileService {
       return results;
     }
 
+    List<VideoFile> scanSubDir(String subName, VideoCategory category) {
+      return scanDir(Directory(p.join(projDir.path, subName)), category);
+    }
+
+    const standardDirs = {'src', 'cut', 'merge', 'output', 'workspace'};
+    const ignoredDirs = {'__pycache__'};
+    final customFiles = <VideoFile>[];
+    try {
+      for (final entity in projDir.listSync()) {
+        if (entity is Directory) {
+          final dirName = p.basename(entity.path);
+          if (dirName.startsWith('.') ||
+              standardDirs.contains(dirName) ||
+              ignoredDirs.contains(dirName)) {
+            continue;
+          }
+          customFiles.addAll(scanDir(entity, VideoCategory.src));
+        }
+      }
+    } catch (_) {}
+    customFiles.sort((a, b) => b.mtime.compareTo(a.mtime));
+
     return {
       'srcFiles': scanSubDir('src', VideoCategory.src),
       'cutFiles': scanSubDir('cut', VideoCategory.cut),
       'mergeFiles': scanSubDir('merge', VideoCategory.merge),
       'outputFiles': scanSubDir('output', VideoCategory.output),
       'workspaceJobs': scanSubDir('workspace', VideoCategory.workspace),
+      'customFiles': customFiles,
     };
   }
 
@@ -207,21 +238,25 @@ class FileService {
 
   /// Write project config.yaml string (Guaranteed Disk Persistence)
   static void writeProjectConfig(String projectsDir, String projectName, String yamlContent, {String? rootDir}) {
-    // 1. Write to specific Project config if project exists
+    // 1. Write ONLY to specific Project config when an active project is provided
     if (projectName.trim().isNotEmpty) {
       var baseDir = Directory(projectsDir);
       var projDir = Directory(p.join(baseDir.path, projectName));
       if (!projDir.existsSync()) {
-        projDir = Directory(p.join(projectsDir, 'assets', projectName));
+        final assetsAlt = Directory(p.join(projectsDir, 'assets', projectName));
+        if (assetsAlt.existsSync()) {
+          projDir = assetsAlt;
+        }
       }
       if (!projDir.existsSync()) {
         projDir.createSync(recursive: true);
       }
       final projConfig = File(p.join(projDir.path, 'config.yaml'));
       projConfig.writeAsStringSync(yamlContent);
+      return;
     }
 
-    // 2. Always persist / sync to Root config.yaml as well
+    // 2. Only write to Root config.yaml when no active project is selected
     final root = rootDir ?? PythonBridge.resolveRootDir();
     final rootConfig = File(p.join(root, 'config.yaml'));
     try {

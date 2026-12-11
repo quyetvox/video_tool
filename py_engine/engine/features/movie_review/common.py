@@ -111,6 +111,95 @@ def calculate_optimal_review_duration(movie_duration_sec: float) -> int:
         return 900
 
 
+def calculate_word_budget_from_plot_beats(
+    blueprint_ranges: List[Dict[str, Any]],
+    speed_factor: float = 1.45,
+    review_style: str = "story_review",
+    acts_config: Optional[Dict[str, Any]] = None,
+    min_importance_score: int = 6,
+) -> Dict[str, Any]:
+    """
+    Tính toán ngân sách từ và thời lượng review ĐỘNG 100% theo mật độ nội dung phim thực tế
+    (True Content-Driven Adaptive Duration):
+    - Tự động loại bỏ các phân cảnh phụ/râu ria có plot_role == 'filler' hoặc importance_score < min_importance_score.
+    - Mỗi biến cố cốt truyện chính (main_plot) và tuyến phụ quan trọng (supporting_subplot) đóng góp
+      số chữ tối ưu theo đúng sức nặng nội dung của biến cố đó, KHÔNG ép vào một mốc cố định (600s/840s/1080s).
+    """
+    speed = max(0.8, min(2.0, speed_factor))
+    words_per_min = 140.0 * speed
+
+    # Lọc các mốc cốt truyện trọng tâm (bỏ filler)
+    essential_beats = []
+    for r in (blueprint_ranges or []):
+        role = str(r.get("plot_role", "main_plot")).lower()
+        score = int(r.get("importance_score", 8))
+        if role == "filler" or score < min_importance_score:
+            continue
+        essential_beats.append(r)
+
+    if not essential_beats and blueprint_ranges:
+        essential_beats = list(blueprint_ranges)
+
+    # Nếu acts_config có chọn lọc chapters cụ thể
+    if acts_config:
+        selected_ch = (
+            acts_config.get("selected_chapters")
+            or acts_config.get("selected_chapter_ids")
+            or acts_config.get("chapters")
+            or (acts_config.get("story", {}).get("chapters") if isinstance(acts_config.get("story"), dict) else None)
+        )
+        if isinstance(selected_ch, (list, tuple)) and len(selected_ch) > 0:
+            filtered = [r for r in essential_beats if r.get("id") in selected_ch]
+            if filtered:
+                essential_beats = filtered
+
+    # Tính tổng số từ của phần Story từ các nút thắt thực tế
+    story_words_sum = 0
+    for r in essential_beats:
+        rec_w = int(r.get("recommended_words", 0))
+        if rec_w <= 0:
+            # Nếu AI chưa trả về recommended_words, tính động theo importance_score và thời lượng biến cố
+            s_sec = float(r.get("start_sec", 0.0))
+            e_sec = float(r.get("end_sec", s_sec + 45.0))
+            span = max(15.0, e_sec - s_sec)
+            score = int(r.get("importance_score", 8))
+            role = str(r.get("plot_role", "main_plot")).lower()
+            weight = 1.15 if role == "main_plot" else 0.75
+            rec_w = int(round((span * 0.35 + score * 12.0) * weight))
+        story_words_sum += max(60, rec_w)
+
+    story_words_sum = max(120, story_words_sum)
+
+    # Xác định tỷ lệ các hồi để suy ra tổng số từ và thời lượng mục tiêu thực tế
+    story_ratio = 0.75 if review_style == "story_review" else 0.45
+    if acts_config:
+        s_val = acts_config.get("story")
+        if isinstance(s_val, dict):
+            story_ratio = float(s_val.get("pct", story_ratio))
+        else:
+            story_ratio = float(acts_config.get("story_pct", story_ratio))
+    story_ratio = max(0.25, min(0.90, story_ratio))
+
+    total_words = int(round(story_words_sum / story_ratio))
+    dynamic_target_sec = max(30, int(round((total_words / words_per_min) * 60.0)))
+
+    # Gom các essential_beats thành số chương tự nhiên (không chặn trần số chương!)
+    num_beats = len(essential_beats)
+    dynamic_chapters = max(1, (num_beats + 1) // 2) if num_beats > 0 else 1
+
+    budget = calculate_word_budget(
+        target_duration_sec=dynamic_target_sec,
+        speed_factor=speed_factor,
+        review_style=review_style,
+        acts_config=acts_config,
+    )
+    budget["num_chapters"] = dynamic_chapters
+    budget["chapter_words"] = max(120, budget["story_words"] // max(1, dynamic_chapters))
+    budget["is_content_driven_dynamic"] = True
+    budget["essential_beats_count"] = num_beats
+    return budget
+
+
 def calculate_word_budget(
     target_duration_sec: Optional[int] = None,
     speed_factor: float = 1.45,
@@ -121,36 +210,21 @@ def calculate_word_budget(
     """
     SOP Công thức quy đổi số chữ theo tốc độ đọc TTS (Thesis-Driven Review):
     Total Words = (Duration_min) x (140 x speed_factor)
-    Hỗ trợ phân rã số Chương (Chapters) linh hoạt.
-    Khi target_duration_sec is None: Tự động tính toán theo thời lượng phim gốc (Content-Driven Deep-Dive).
-    Khi acts_config được truyền: Tùy chỉnh bật/tắt và tỷ lệ % cho từng hồi Hook, Story, Review, Outro.
+    Hỗ trợ phân rã số Chương (Chapters) linh hoạt không giới hạn trần cứng.
     """
     speed = max(0.8, min(2.0, speed_factor))
     words_per_min = 140.0 * speed
 
-    # Content-Driven Deep-Dive: Tự động xác định thời lượng và số chương nếu không có target_duration_sec
     if target_duration_sec is None or target_duration_sec <= 0:
-        m_dur = movie_duration_sec or 3600.0
-        if m_dur <= 1800.0:  # <= 30 phút
-            target_sec = 600   # 10 phút review
-            num_chapters = 6
-        elif m_dur <= 3600.0:  # <= 60 phút
-            target_sec = 840   # 14 phút review
-            num_chapters = 8
-        else:                  # > 60 phút
-            target_sec = 1080  # 18 phút review
-            num_chapters = 10
+        m_dur = max(60.0, float(movie_duration_sec or 1800.0))
+        target_sec = max(60, int(round(m_dur * 0.20)))
+        num_chapters = max(1, int(round(target_sec / 90.0)))
     else:
         target_sec = target_duration_sec
-        # Phân chương động dựa theo target_sec, luôn đảm bảo tối thiểu 4 chương nếu là story_review
-        if target_sec <= 360:
-            num_chapters = 4 if review_style == "story_review" else 0
-        elif target_sec <= 600:
-            num_chapters = 4
-        elif target_sec <= 840:
-            num_chapters = 6
+        if target_sec <= 360 and review_style != "story_review":
+            num_chapters = 0
         else:
-            num_chapters = 8
+            num_chapters = max(4, int(round(target_sec / 115.0)))
 
     # Nếu acts_config có danh sách chapters cụ thể được chọn
     if acts_config:
@@ -226,17 +300,57 @@ def calculate_word_budget(
 
 
 def clean_json_str(raw_text: str) -> str:
-    """Loại bỏ markdown code fences (```json ... ```) và khoảng trắng thừa từ response LLM."""
+    """
+    Trích xuất và làm sạch chuỗi JSON từ phản hồi của LLM:
+    1. Loại bỏ các block thinking <think>...</think> hoặc <thought>...</thought> (DeepSeek/Qwen/Gemma Thinking).
+    2. Trích xuất nội dung code fence ```json ... ``` nếu có.
+    3. Gỡ bỏ unclosed markdown fence nếu bị cắt ngắn.
+    4. Loại bỏ comment // kiểu javascript.
+    5. Định vị chính xác khối JSON ngoài cùng giữa { ... } hoặc [ ... ] (bỏ qua mọi lời chào, giải thích trước và sau JSON).
+    6. Sửa lỗi trailing commas phổ biến (, } -> } và , ] -> ]).
+    """
     if not raw_text:
         return ""
-    text = raw_text.strip()
+    text = str(raw_text).strip()
+
+    # 1. Loại bỏ các block thinking <think>...</think> hoặc <thought>...</thought>
+    text = re.sub(r"<(?:think|thought)>[\s\S]*?</(?:think|thought)>", "", text, flags=re.IGNORECASE).strip()
+
+    # 2. Trích xuất code fence nếu có
     match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", text, re.IGNORECASE)
     if match:
-        return match.group(1).strip()
-    if text.startswith("```") and text.endswith("```"):
-        lines = text.splitlines()
-        if len(lines) >= 2:
-            return "\n".join(lines[1:-1]).strip()
+        text = match.group(1).strip()
+    elif "```" in text:
+        parts = text.split("```")
+        if len(parts) >= 2:
+            cand = parts[1].strip()
+            if cand.lower().startswith("json"):
+                cand = cand[4:].strip()
+            text = cand
+
+    # 3. Loại bỏ comment // kiểu javascript mà LLM hay chèn vào JSON
+    text = re.sub(r"//.*$", "", text, flags=re.MULTILINE)
+
+    # 4. Tìm vùng JSON ngoài cùng giữa { ... } hoặc [ ... ]
+    first_brace = text.find("{")
+    first_bracket = text.find("[")
+    start_idx = -1
+    end_idx = -1
+    if first_brace != -1 and (first_bracket == -1 or first_brace < first_bracket):
+        start_idx = first_brace
+        end_idx = text.rfind("}")
+    elif first_bracket != -1:
+        start_idx = first_bracket
+        end_idx = text.rfind("]")
+
+    if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+        text = text[start_idx : end_idx + 1].strip()
+    else:
+        # Không tìm thấy bất kỳ khối JSON { ... } hoặc [ ... ] nào trong văn bản (chỉ có câu từ chối hội thoại)
+        return ""
+
+    # 5. Sửa lỗi trailing comma phổ biến của LLM: , } -> } và , ] -> ]
+    text = re.sub(r",\s*([\]}])", r"\1", text)
     return text
 
 
@@ -289,35 +403,78 @@ def load_project_config(
     return {}, None
 
 
-def resolve_gemini_config(
+def resolve_num_workers(
+    provided_workers: Optional[int | str] = None,
+    workspace: Optional[Path] = None,
+    video_path: Optional[Path] = None,
+    config_path: Optional[Path] = None,
+) -> int:
+    """
+    Xác định số luồng xử lý song song (num_workers) từ CLI hoặc config.yaml của dự án:
+    1. Tham số CLI `--num-workers` truyền trực tiếp (nếu > 0).
+    2. Khóa `movie_review.num_workers` hoặc `app.num_workers` trong file `config.yaml` của dự án.
+    3. Nếu là 'auto' hoặc chưa cấu hình: tự tính theo số nhân CPU (tối thiểu 2, tối đa 8, mặc định 4).
+    """
+    if provided_workers is not None:
+        try:
+            val = int(str(provided_workers).strip())
+            if val > 0:
+                return max(1, min(16, val))
+        except (ValueError, TypeError):
+            pass
+
+    data, _ = load_project_config(config_path=config_path, video_path=video_path, workspace=workspace)
+    if data:
+        mr = data.get("movie_review", {}) or {}
+        app = data.get("app", {}) or {}
+        raw_w = mr.get("num_workers") if mr.get("num_workers") is not None else app.get("num_workers")
+        if raw_w is not None:
+            raw_str = str(raw_w).strip().lower()
+            if raw_str and raw_str != "auto":
+                try:
+                    return max(1, min(16, int(float(raw_str))))
+                except (ValueError, TypeError):
+                    pass
+
+    cpu_cnt = os.cpu_count() or 4
+    return max(2, min(8, cpu_cnt))
+
+
+def resolve_translator_config(
     provided_key: Optional[str] = None,
     provided_model: Optional[str] = None,
     workspace: Optional[Path] = None,
     video_path: Optional[Path] = None,
-    config_path: Optional[Path] = None
-) -> Tuple[str, str]:
-    """Xác định Gemini API Key và Model theo thứ tự ưu tiên:
-    1. CLI Argument / tham số trực tiếp.
-    2. Biến môi trường GEMINI_API_KEY / GEMINI_MODEL.
-    3. File config.yaml của project (từ config_path hoặc quét ngược từ video_path/workspace) hoặc root config.yaml.
-       Ưu tiên đọc từ các khóa: movie_review: -> translator: -> translation: -> root.
+    config_path: Optional[Path] = None,
+    provided_type: Optional[str] = None,
+) -> Dict[str, str]:
     """
-    api_key = (provided_key or "").strip()
-    model = (provided_model or "").strip()
+    Đọc cấu hình bộ dịch / AI (translator) từ CLI, biến môi trường hoặc config.yaml của dự án:
+    Trả về dict {"type": ..., "model": ..., "api_key": ..., "base_url": ...}.
+    """
+    api_key = (provided_key or "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
+    explicit_model = (provided_model or "").strip() or os.environ.get("GEMINI_MODEL", "").strip()
+    model = explicit_model
+    explicit_type = (provided_type or "").strip().lower() or os.environ.get("SUB_VIDEO_TRANSLATOR_TYPE", "").strip().lower()
+    trans_type = explicit_type if explicit_type in ("ollama", "gemini") else ""
+    base_url = ""
 
-    if not api_key:
-        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-
-    if not model:
-        model = os.environ.get("GEMINI_MODEL", "").strip()
-
-    # Tìm config.yaml từ config_path, video_path hoặc workspace
-    data, cfg_path = load_project_config(config_path=config_path, video_path=video_path, workspace=workspace)
+    data, _ = load_project_config(config_path=config_path, video_path=video_path, workspace=workspace)
     if data:
-        # 1. Đọc API Key nếu chưa có
+        mr = data.get("movie_review", {}) or {}
+        trans = data.get("translator", {}) or data.get("translation", {}) or {}
+
+        if not trans_type:
+            t = mr.get("type") or trans.get("type") or ""
+            if isinstance(t, str) and t.strip():
+                trans_type = t.strip().lower()
+
+        if not base_url:
+            b = mr.get("base_url") or trans.get("base_url") or ""
+            if isinstance(b, str) and b.strip():
+                base_url = b.strip()
+
         if not api_key:
-            mr = data.get("movie_review", {})
-            trans = data.get("translator", {}) or data.get("translation", {})
             k = (
                 mr.get("api_key") or mr.get("gemini_api_key") or
                 trans.get("api_key") or trans.get("gemini_api_key") or
@@ -326,19 +483,56 @@ def resolve_gemini_config(
             if k and isinstance(k, str) and k.strip():
                 api_key = k.strip()
 
-        # 2. Đọc Model nếu chưa có
         if not model:
-            mr = data.get("movie_review", {})
-            trans = data.get("translator", {}) or data.get("translation", {})
             m = mr.get("model") or trans.get("model") or data.get("gemini_model")
             if m and isinstance(m, str) and m.strip():
-                model = m.strip()
+                cand_m = m.strip()
+                cand_low = cand_m.lower()
+                is_ollama_model = ":" in cand_low or cand_low.startswith("gemma") or cand_low.startswith("qwen")
+                if explicit_type == "gemini" and is_ollama_model:
+                    model = ""
+                elif explicit_type == "ollama" and cand_low.startswith("gemini"):
+                    model = ""
+                else:
+                    model = cand_m
 
-    # Fallback mặc định cho model
     if not model:
-        model = "gemini-2.5-flash"
+        model = "gemma4:31b-cloud" if trans_type == "ollama" else "gemini-2.5-flash"
 
-    return api_key, model
+    if not trans_type:
+        m_low = model.lower()
+        if ":" in m_low or "ollama" in m_low or m_low.startswith("gemma") or m_low.startswith("qwen") or api_key.startswith("ssh-"):
+            trans_type = "ollama"
+        else:
+            trans_type = "gemini"
+
+    if not base_url and trans_type == "ollama":
+        base_url = "http://127.0.0.1:11434"
+
+    return {
+        "type": trans_type,
+        "model": model,
+        "api_key": api_key,
+        "base_url": base_url,
+    }
+
+
+def resolve_gemini_config(
+    provided_key: Optional[str] = None,
+    provided_model: Optional[str] = None,
+    workspace: Optional[Path] = None,
+    video_path: Optional[Path] = None,
+    config_path: Optional[Path] = None
+) -> Tuple[str, str]:
+    """Xác định API Key và Model theo thứ tự ưu tiên từ CLI -> Env -> config.yaml của dự án."""
+    info = resolve_translator_config(
+        provided_key=provided_key,
+        provided_model=provided_model,
+        workspace=workspace,
+        video_path=video_path,
+        config_path=config_path,
+    )
+    return info["api_key"], info["model"]
 
 
 def resolve_gemini_api_key(

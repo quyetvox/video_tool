@@ -21,6 +21,9 @@ class EmailNotVerifiedException implements Exception {
 
 /// Service quản lý kích hoạt, kiểm tra và thu hồi bản quyền Sub-Video (Office & Google Style)
 class LicenseService {
+  /// Tạm thời bỏ qua kiểm tra bản quyền (đặt lại false khi cần bật lại check license)
+  static const bool bypassLicenseCheck = true;
+
   static const String _prefLicenseKey = 'sub_video_license_info_v1';
   static const String _prefLastCheckKey = 'sub_video_last_online_check';
   static const String _prefAuthTokenKey = 'sub_video_auth_jwt_token';
@@ -109,8 +112,23 @@ class LicenseService {
     return 'OTHER';
   }
 
+  /// Trạng thái bản quyền Pro Studio mặc định khi đang tạm bỏ check license
+  static LicenseInfo bypassedLicense() {
+    return LicenseInfo(
+      licenseKey: 'TEMP-BYPASS-LICENSE',
+      planType: 'pro',
+      status: LicenseStatus.active,
+      expiresAt: DateTime(2099, 12, 31),
+      activatedAt: DateTime.now(),
+      lastOnlineCheck: DateTime.now(),
+      machineName: getMachineName(),
+      maxDevices: 99,
+    );
+  }
+
   /// Khởi tạo và đọc trạng thái bản quyền đã lưu
   static Future<LicenseInfo> loadSavedLicense() async {
+    if (bypassLicenseCheck) return bypassedLicense();
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedJson = prefs.getString(_prefLicenseKey);
@@ -411,6 +429,7 @@ class LicenseService {
 
   /// Xác thực bản quyền Online với server (Heartbeat)
   static Future<LicenseInfo> verifyOnline(LicenseInfo current) async {
+    if (bypassLicenseCheck) return bypassedLicense();
     if (current.licenseKey == null) return LicenseInfo.unlicensed();
     final machineId = await getMachineId();
 
@@ -457,11 +476,20 @@ class LicenseService {
 
 /// Riverpod State Notifier quản lý License State toàn cục
 class LicenseNotifier extends StateNotifier<LicenseInfo> {
-  LicenseNotifier() : super(LicenseInfo.unlicensed()) {
+  LicenseNotifier()
+      : super(
+          LicenseService.bypassLicenseCheck
+              ? LicenseService.bypassedLicense()
+              : LicenseInfo.unlicensed(),
+        ) {
     init();
   }
 
   Future<void> init() async {
+    if (LicenseService.bypassLicenseCheck) {
+      state = LicenseService.bypassedLicense();
+      return;
+    }
     final saved = await LicenseService.loadSavedLicense();
     state = saved;
 
@@ -509,6 +537,10 @@ class LicenseNotifier extends StateNotifier<LicenseInfo> {
   }
 
   Future<LicenseInfo> refresh() async {
+    if (LicenseService.bypassLicenseCheck) {
+      state = LicenseService.bypassedLicense();
+      return state;
+    }
     if (state.licenseKey != null && state.licenseKey!.isNotEmpty) {
       final verified = await LicenseService.verifyOnline(state);
       state = verified;

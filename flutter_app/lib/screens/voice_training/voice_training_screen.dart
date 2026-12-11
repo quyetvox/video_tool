@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 
-import '../../core/app_colors.dart';
+import '../../theme/app_theme.dart';
 import '../../core/custom_voice_service.dart';
 import '../../core/providers.dart';
 import '../../core/python_bridge.dart';
@@ -158,7 +158,7 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                   ? '✨ Đã hoàn tất training giọng "$name" và thêm vào danh sách thuyết minh!'
                   : '✨ Đã lưu giọng "$name" vào thư viện cá nhân!',
             ),
-            backgroundColor: AppColors.statusCompleted,
+            backgroundColor: context.colors.success,
             duration: const Duration(seconds: 3),
           ),
         );
@@ -239,53 +239,54 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final allVoices = ref.watch(customVoicesProvider);
     final enabledCount = allVoices.where((v) => v.isEnabled).length;
 
     return Scaffold(
-      backgroundColor: c.background,
+      backgroundColor: c.bg,
       body: Column(
         children: [
-          // ── TOOL HEADER TOOLBAR (44PX) ──
+          // ── TOOL HEADER TOOLBAR (40PX) ──
           ToolHeaderToolbar(
-            icon: Icon(Icons.psychology_rounded, size: 16, color: c.primary),
+            icon: Icon(Icons.psychology_rounded, size: 16, color: c.accentText),
             title: 'Training Giọng Nói AI (VieNeu-TTS)',
             breadcrumb: '$enabledCount/${allVoices.length} giọng kích hoạt • Chuẩn Neural 48kHz',
             badge: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.primary.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: c.primary.withOpacity(0.4), width: 0.8),
+                color: c.accent.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.accent.tint(0.28), width: 1),
               ),
               child: Text(
                 'Neural Local AI',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
+                style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
               ),
             ),
             actions: [
               AppButton.secondary(
                 icon: Icons.refresh_rounded,
                 label: 'Làm Mới',
-                height: 30,
+                height: AppSize.control,
                 onPressed: () => ref.read(customVoicesProvider.notifier).refresh(),
               ),
-              const SizedBox(width: 6),
-              AppButton.outlined(
+              const SizedBox(width: AppSpace.xs),
+              AppButton.secondary(
                 icon: Icons.folder_open_rounded,
                 label: 'Mở Thư Mục Giọng',
-                height: 30,
+                height: AppSize.control,
                 onPressed: () => AppPathUtils.openLocalFolder(
                   CustomVoiceService.getVoicesDirectory().path,
                 ),
               ),
               if (widget.onNavigateTab != null) ...[
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.xs),
                 AppButton.ghost(
                   icon: Icons.record_voice_over_outlined,
                   label: 'Soạn Kịch Bản TTS',
-                  height: 30,
+                  height: AppSize.control,
                   onPressed: () => widget.onNavigateTab!(10), // Nav 10: TTS Studio
                 ),
               ],
@@ -316,61 +317,60 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                             // 1. Chọn file audio
                             Text(
                               'File âm thanh giọng mẫu (.m4a, .mp3, .wav, .flac):',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textPrimary),
+                              style: t.bodyStrong.copyWith(color: c.text),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: AppSpace.sm),
                             InkWell(
                               onTap: _isTraining ? null : _pickAudioFile,
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(AppRadius.control),
                               child: Container(
-                                padding: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.all(AppSpace.lg),
                                 decoration: BoxDecoration(
-                                  color: c.surfaceLight.withOpacity(0.5),
-                                  borderRadius: BorderRadius.circular(8),
+                                  color: c.surfaceRaised.withOpacity(0.5),
+                                  borderRadius: BorderRadius.circular(AppRadius.control),
                                   border: Border.all(
-                                    color: _selectedAudioPath != null ? c.primary : c.border,
+                                    color: _selectedAudioPath != null ? c.accent : c.border,
                                     width: _selectedAudioPath != null ? 1.5 : 1,
                                   ),
                                 ),
                                 child: Row(
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.all(10),
+                                      padding: const EdgeInsets.all(AppSpace.sm),
                                       decoration: BoxDecoration(
-                                        color: (_selectedAudioPath != null ? c.primary : c.textMuted).withOpacity(0.12),
-                                        borderRadius: BorderRadius.circular(8),
+                                        color: (_selectedAudioPath != null ? c.accent : c.textMuted).tint(),
+                                        borderRadius: BorderRadius.circular(AppRadius.control),
                                       ),
                                       child: Icon(
                                         _selectedAudioPath != null ? Icons.audio_file_rounded : Icons.upload_file_rounded,
-                                        color: _selectedAudioPath != null ? c.primary : c.textMuted,
+                                        color: _selectedAudioPath != null ? c.accentText : c.textMuted,
                                         size: 24,
                                       ),
                                     ),
-                                    const SizedBox(width: 14),
+                                    const SizedBox(width: AppSpace.md),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             _selectedAudioName ?? 'Bấm để chọn file ghi âm từ máy tính...',
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: _selectedAudioPath != null ? FontWeight.bold : FontWeight.normal,
-                                              color: _selectedAudioPath != null ? c.textPrimary : c.textSecondary,
+                                            style: t.body.copyWith(
+                                              fontWeight: _selectedAudioPath != null ? FontWeight.w600 : FontWeight.w400,
+                                              color: _selectedAudioPath != null ? c.text : c.textSecondary,
                                             ),
                                             overflow: TextOverflow.ellipsis,
                                           ),
-                                          const SizedBox(height: 3),
+                                          const SizedBox(height: AppSpace.xxs),
                                           Text(
                                             _selectedAudioPath ?? 'Khuyên dùng giọng đọc rõ ràng, ít tạp âm nền',
-                                            style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                                            style: t.label.copyWith(color: c.textMuted),
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    AppButton.outlined(
+                                    const SizedBox(width: AppSpace.sm),
+                                    AppButton.secondary(
                                       icon: Icons.folder_open_rounded,
                                       label: 'Chọn File',
                                       height: 30,
@@ -415,11 +415,11 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                                       children: [
                                         Text(
                                           'Kích hoạt và đưa vào danh sách giọng thuyết minh',
-                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.textPrimary),
+                                          style: t.bodyStrong.copyWith(color: c.text),
                                         ),
                                         Text(
                                           'Tự động hiển thị trong dropdown chọn giọng của HTML to MP4, Movie Review, Vlog Story',
-                                          style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                                          style: t.label.copyWith(color: c.textMuted),
                                         ),
                                       ],
                                     ),
@@ -427,31 +427,31 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: AppSpace.md),
 
                             // Báo lỗi nếu có
                             if (_trainErrorMsg != null) ...[
                               Container(
-                                padding: const EdgeInsets.all(10),
+                                padding: const EdgeInsets.all(AppSpace.sm),
                                 decoration: BoxDecoration(
-                                  color: c.statusFailedBg,
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: c.statusFailed.withOpacity(0.4)),
+                                  color: c.danger.tint(),
+                                  borderRadius: BorderRadius.circular(AppRadius.control),
+                                  border: Border.all(color: c.danger.tint(0.28)),
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(Icons.error_outline_rounded, size: 16, color: c.statusFailed),
-                                    const SizedBox(width: 8),
+                                    Icon(Icons.error_outline_rounded, size: 16, color: c.danger),
+                                    const SizedBox(width: AppSpace.sm),
                                     Expanded(
                                       child: Text(
                                         _trainErrorMsg!,
-                                        style: TextStyle(fontSize: 11.5, color: c.statusFailed),
+                                        style: t.body.copyWith(color: c.danger),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: AppSpace.md),
                             ],
 
                             // Thanh tiến trình
@@ -462,19 +462,19 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                                   Expanded(
                                     child: Text(
                                       _trainStatusMsg.isNotEmpty ? _trainStatusMsg : 'Đang xử lý...',
-                                      style: TextStyle(fontSize: 11, color: c.primary, fontWeight: FontWeight.w500),
+                                      style: t.label.copyWith(color: c.accentText),
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   Text(
                                     '${(_trainProgress * 100).toInt()}%',
-                                    style: TextStyle(fontSize: 11, color: c.primary, fontWeight: FontWeight.bold),
+                                    style: t.num(size: 11, weight: FontWeight.w600, color: c.accentText),
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: AppSpace.xs),
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(AppRadius.chip),
                                 child: LinearProgressIndicator(
                                   value: _trainProgress > 0 ? _trainProgress : null,
                                   minHeight: 6,
@@ -521,16 +521,16 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                                   children: [
                                     AppButton.ghost(
                                       label: '🇻🇳 Tiếng Việt',
-                                      height: 26,
-                                      fontSize: 10.5,
+                                      height: AppSize.compact,
+                                      fontSize: 11,
                                       onPressed: () => setState(() => _sampleTextCtrl.text =
                                           'Xin chào, đây là giọng đọc AI được huấn luyện từ bản ghi âm của tôi.'),
                                     ),
-                                    const SizedBox(width: 6),
+                                    const SizedBox(width: AppSpace.xs),
                                     AppButton.ghost(
                                       label: '🇺🇸 Tiếng Anh',
-                                      height: 26,
-                                      fontSize: 10.5,
+                                      height: AppSize.compact,
+                                      fontSize: 11,
                                       onPressed: () => setState(() => _sampleTextCtrl.text =
                                           'Hello, this is my custom AI voice trained with VieNeu-TTS.'),
                                     ),
@@ -564,13 +564,13 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                 Expanded(
                   flex: 6,
                   child: Container(
-                    color: c.surfaceDark,
+                    color: c.inset,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Header danh sách
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
                           decoration: BoxDecoration(
                             color: c.surface,
                             border: Border(bottom: BorderSide(color: c.border)),
@@ -578,30 +578,26 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                           child: Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(6),
+                                padding: const EdgeInsets.all(AppSpace.xs),
                                 decoration: BoxDecoration(
-                                  color: c.primary.withOpacity(0.12),
-                                  borderRadius: BorderRadius.circular(6),
+                                  color: c.accent.tint(),
+                                  borderRadius: BorderRadius.circular(AppRadius.control),
                                 ),
-                                child: Icon(Icons.library_music_rounded, size: 18, color: c.primary),
+                                child: Icon(Icons.library_music_rounded, size: 18, color: c.accentText),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: AppSpace.sm),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       'Thư Viện Giọng Đã Huấn Luyện (${allVoices.length})',
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: c.textPrimary,
-                                      ),
+                                      style: t.title.copyWith(color: c.text),
                                     ),
-                                    const SizedBox(height: 2),
+                                    const SizedBox(height: AppSpace.xxs),
                                     Text(
                                       'Bật công tắc để hiển thị giọng trong danh sách chọn của các công cụ thuyết minh',
-                                      style: TextStyle(fontSize: 11, color: c.textMuted),
+                                      style: t.label.copyWith(color: c.textMuted),
                                     ),
                                   ],
                                 ),
@@ -613,25 +609,25 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                         // List of voices
                         Expanded(
                           child: allVoices.isEmpty
-                              ? _buildEmptyVoicesState(c)
+                              ? _buildEmptyVoicesState(c, t)
                               : ListView.separated(
-                                  padding: const EdgeInsets.all(16),
+                                  padding: const EdgeInsets.all(AppSpace.lg),
                                   itemCount: allVoices.length,
-                                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                  separatorBuilder: (_, __) => const SizedBox(height: AppSpace.sm),
                                   itemBuilder: (context, index) {
                                     final voice = allVoices[index];
                                     final isPlayingThis = _isPlayingSample && _currentlyPlayingVoiceId == voice.id;
 
                                     return Container(
-                                      padding: const EdgeInsets.all(12),
+                                      padding: const EdgeInsets.all(AppSpace.md),
                                       decoration: BoxDecoration(
                                         color: voice.isEnabled ? c.surface : c.surface.withOpacity(0.5),
-                                        borderRadius: BorderRadius.circular(10),
+                                        borderRadius: BorderRadius.circular(AppRadius.card),
                                         border: Border.all(
                                           color: voice.isEnabled
                                               ? c.border
                                               : c.border.withOpacity(0.4),
-                                          width: voice.isEnabled ? 1 : 0.8,
+                                          width: 1,
                                         ),
                                       ),
                                       child: Column(
@@ -640,18 +636,18 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                                           Row(
                                             children: [
                                               Container(
-                                                padding: const EdgeInsets.all(8),
+                                                padding: const EdgeInsets.all(AppSpace.sm),
                                                 decoration: BoxDecoration(
-                                                  color: (voice.isEnabled ? c.primary : c.textMuted).withOpacity(0.12),
-                                                  borderRadius: BorderRadius.circular(8),
+                                                  color: (voice.isEnabled ? c.accent : c.textMuted).tint(),
+                                                  borderRadius: BorderRadius.circular(AppRadius.control),
                                                 ),
                                                 child: Icon(
                                                   Icons.record_voice_over_rounded,
                                                   size: 18,
-                                                  color: voice.isEnabled ? c.primary : c.textMuted,
+                                                  color: voice.isEnabled ? c.accentText : c.textMuted,
                                                 ),
                                               ),
-                                              const SizedBox(width: 12),
+                                              const SizedBox(width: AppSpace.md),
                                               Expanded(
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -661,36 +657,33 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
                                                         Flexible(
                                                           child: Text(
                                                             voice.name,
-                                                            style: TextStyle(
-                                                              fontSize: 13,
-                                                              fontWeight: FontWeight.bold,
-                                                              color: voice.isEnabled ? c.textPrimary : c.textSecondary,
+                                                            style: t.subtitle.copyWith(
+                                                              color: voice.isEnabled ? c.text : c.textSecondary,
                                                             ),
                                                             overflow: TextOverflow.ellipsis,
                                                           ),
                                                         ),
-                                                        const SizedBox(width: 6),
+                                                        const SizedBox(width: AppSpace.xs),
                                                         Container(
-                                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                                                           decoration: BoxDecoration(
-                                                            color: c.primary.withOpacity(0.15),
-                                                            borderRadius: BorderRadius.circular(4),
+                                                            color: c.accent.tint(),
+                                                            borderRadius: BorderRadius.circular(AppRadius.chip),
                                                           ),
                                                           child: Text(
                                                             'VieNeu 48kHz',
-                                                            style: TextStyle(
-                                                              fontSize: 9.5,
-                                                              fontWeight: FontWeight.bold,
-                                                              color: c.primary,
+                                                            style: t.caption.copyWith(
+                                                              fontWeight: FontWeight.w600,
+                                                              color: c.accentText,
                                                             ),
                                                           ),
                                                         ),
                                                       ],
                                                     ),
-                                                    const SizedBox(height: 3),
+                                                    const SizedBox(height: AppSpace.xxs),
                                                     Text(
                                                       'ID: ${voice.id}${voice.createdAt != null ? ' • ${voice.createdAt!.toLocal().toString().substring(0, 16)}' : ''}',
-                                                      style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                                                      style: t.label.copyWith(color: c.textMuted),
                                                     ),
                                                   ],
                                                 ),
@@ -806,13 +799,13 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
     );
   }
 
-  Widget _buildEmptyVoicesState(AppFallbackPalette c) {
+  Widget _buildEmptyVoicesState(AppThemeColors c, AppText t) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpace.lg),
             decoration: BoxDecoration(
               color: c.surface,
               shape: BoxShape.circle,
@@ -820,19 +813,15 @@ class _VoiceTrainingScreenState extends ConsumerState<VoiceTrainingScreen> {
             ),
             child: Icon(Icons.mic_none_rounded, size: 42, color: c.textMuted.withOpacity(0.6)),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.lg),
           Text(
             'Chưa có giọng cá nhân nào được huấn luyện',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: c.textPrimary,
-            ),
+            style: t.title.copyWith(color: c.text),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
           Text(
             'Hãy nạp file ghi âm mẫu ở cột bên trái và bấm "Bắt Đầu Training" để tạo giọng.',
-            style: TextStyle(fontSize: 12, color: c.textSecondary),
+            style: t.body.copyWith(color: c.textSecondary),
           ),
         ],
       ),

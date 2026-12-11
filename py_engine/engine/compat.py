@@ -118,6 +118,7 @@ _MOD = {
     "utils.vlog_story_prompts": "engine.features.vlog_story.vlog_story_prompts",
     "vlog_story_orchestrator": "engine.features.vlog_story.orchestrator",
     "voice_train_cli": "engine.cli.voice_train_cli",
+    "worker_daemon": "engine.cli.worker_daemon",
 }
 
 

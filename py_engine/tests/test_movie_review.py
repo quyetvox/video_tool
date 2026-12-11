@@ -50,21 +50,20 @@ class TestMovieReviewOrchestrator(unittest.TestCase):
         self.assertGreater(budget["outro_words"], 0)
 
     def test_word_budget_content_driven_auto_scale(self):
-        # 1. Feature film 120m (7200s) -> 10 chapters, 18m review (1080s)
+        # 1. Feature film 120m (7200s) -> không bị chặn ở trần 1080s hay 10 chương
         budget_long = calculate_word_budget(target_duration_sec=None, movie_duration_sec=7200, speed_factor=1.45)
-        self.assertEqual(budget_long["num_chapters"], 10)
-        self.assertEqual(budget_long["target_duration_sec"], 1080)
-        self.assertGreater(budget_long["total_words"], 3000)
+        self.assertGreater(budget_long["num_chapters"], 10)
+        self.assertGreater(budget_long["target_duration_sec"], 1080)
+        self.assertGreater(budget_long["total_words"], 3500)
 
-        # 2. Mid episode 40m (2400s) -> 8 chapters, 14m review (840s)
+        # 2. Mid episode 40m (2400s)
         budget_mid = calculate_word_budget(target_duration_sec=None, movie_duration_sec=2400, speed_factor=1.45)
-        self.assertEqual(budget_mid["num_chapters"], 8)
-        self.assertEqual(budget_mid["target_duration_sec"], 840)
+        self.assertGreater(budget_mid["num_chapters"], 3)
+        self.assertLess(budget_mid["target_duration_sec"], budget_long["target_duration_sec"])
 
-        # 3. Short video 20m (1200s) -> 6 chapters, 10m review (600s)
+        # 3. Short video 20m (1200s)
         budget_short = calculate_word_budget(target_duration_sec=None, movie_duration_sec=1200, speed_factor=1.45)
-        self.assertEqual(budget_short["num_chapters"], 6)
-        self.assertEqual(budget_short["target_duration_sec"], 600)
+        self.assertLess(budget_short["target_duration_sec"], budget_mid["target_duration_sec"])
 
     def test_clean_json_str_with_markdown_fences(self):
         raw_markdown = '```json\n{"title": "Test Movie", "acts": []}\n```'
@@ -693,7 +692,410 @@ class TestMovieReviewOrchestrator(unittest.TestCase):
             self.assertIn("drawbox=", f)
             self.assertIn("0x000000@0.85", f)
 
+    def test_content_driven_dynamic_word_budget_from_plot_beats(self):
+        from movie_review_orchestrator import calculate_word_budget_from_plot_beats
+
+        # Phim có 4 biến cố main_plot, 1 supporting_subplot, và 2 filler cần bị loại bỏ
+        beats = [
+            {"id": 1, "plot_role": "main_plot", "importance_score": 10, "recommended_words": 150, "start_sec": 0, "end_sec": 60},
+            {"id": 2, "plot_role": "filler", "importance_score": 3, "recommended_words": 200, "start_sec": 60, "end_sec": 120},
+            {"id": 3, "plot_role": "main_plot", "importance_score": 9, "recommended_words": 180, "start_sec": 120, "end_sec": 240},
+            {"id": 4, "plot_role": "supporting_subplot", "importance_score": 7, "recommended_words": 100, "start_sec": 240, "end_sec": 300},
+            {"id": 5, "plot_role": "filler", "importance_score": 2, "recommended_words": 300, "start_sec": 300, "end_sec": 400},
+            {"id": 6, "plot_role": "main_plot", "importance_score": 10, "recommended_words": 200, "start_sec": 400, "end_sec": 500},
+        ]
+        b = calculate_word_budget_from_plot_beats(beats, speed_factor=1.45, review_style="story_review")
+        # Chỉ giữ lại 4 beats trọng tâm (id 1, 3, 4, 6), loại bỏ hoàn toàn 2 filler
+        self.assertEqual(b["essential_beats_count"], 4)
+        self.assertTrue(b["is_content_driven_dynamic"])
+        # Tổng story_words ~ 150 + 180 + 100 + 200 = 630 -> total_words ~ 840 (không bị ép cứng 1080s)
+        self.assertTrue(700 <= b["total_words"] <= 1000)
+        self.assertNotIn(b["target_duration_sec"], [600, 840, 1080])
+
+    def test_visual_alignment_anchored_scenes_and_chronological_guard(self):
+        from movie_review_orchestrator import VisualAlignmentEngine
+
+        scenes = [
+            {"scene_id": 1, "start_sec": 10.0, "end_sec": 15.0, "plot_role": "main_plot", "importance_score": 9},
+            {"scene_id": 2, "start_sec": 45.0, "end_sec": 50.0, "plot_role": "filler", "importance_score": 2},
+            {"scene_id": 3, "start_sec": 80.0, "end_sec": 86.0, "plot_role": "main_plot", "importance_score": 9},
+            {"scene_id": 4, "start_sec": 150.0, "end_sec": 156.0, "plot_role": "main_plot", "importance_score": 10},
+            {"scene_id": 5, "start_sec": 220.0, "end_sec": 226.0, "plot_role": "main_plot", "importance_score": 8},
+        ]
+        script = [
+            {
+                "id": 1,
+                "section": "story",
+                "voiceover_text": "Sự kiện mở đầu tại mốc 80s.",
+                "anchored_scene_ids": [3],
+                "source_time_range": [75.0, 90.0],
+            },
+            {
+                "id": 2,
+                "section": "story",
+                "voiceover_text": "Biến cố tiếp theo diễn ra về sau.",
+                "source_time_range": [140.0, 170.0],
+            },
+        ]
+        aligned = VisualAlignmentEngine.align_script_with_scenes(script, scenes, video_duration_sec=250.0)
+        # Câu 1 được neo trực tiếp vào scene_id = 3
+        self.assertEqual(aligned[0]["scenes_to_use"][0]["scene_id"], 3)
+        # Câu 2 tiến về phía trước (scene_id = 4 tại 150s), không nhảy lùi về scene 1 và không chọn scene 2 (filler)
+        self.assertEqual(aligned[1]["scenes_to_use"][0]["scene_id"], 4)
+
+    def test_remote_stream_context_ffmpeg_headers_and_seek(self):
+        import tempfile
+        from movie_review_orchestrator import RemoteStreamContext, is_remote_url
+
+        self.assertTrue(is_remote_url("https://www.youtube.com/watch?v=abc12345"))
+        self.assertFalse(is_remote_url("/Users/test/video.mp4"))
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            ctx = RemoteStreamContext(
+                raw_url="https://www.bilibili.com/video/BV1xx",
+                workspace=ws,
+                stream_url="https://cdn.bilibili.com/video_1080p.m4s",
+                audio_url="https://cdn.bilibili.com/audio_128k.m4s",
+                http_headers={"Referer": "https://www.bilibili.com/", "User-Agent": "Mozilla/5.0"},
+                title="Test Bilibili Movie",
+                duration=1200.0,
+            )
+            ctx.save()
+            self.assertTrue((ws / "stream_context.json").is_file())
+
+            # Kiểm tra build_ffmpeg_input_args cho video seek tại 125.5s
+            v_args = ctx.build_ffmpeg_input_args(use_audio_stream=False, seek_sec=125.5)
+            self.assertIn("-headers", v_args)
+            self.assertIn("-ss", v_args)
+            self.assertIn("125.500", v_args)
+            # Đảm bảo -ss nằm TRƯỚC -i để kích hoạt HTTP Range Seek
+            self.assertLess(v_args.index("-ss"), v_args.index("-i"))
+            self.assertEqual(v_args[-1], "https://cdn.bilibili.com/video_1080p.m4s")
+
+            # Kiểm tra build_ffmpeg_input_args cho audio stream
+            a_args = ctx.build_ffmpeg_input_args(use_audio_stream=True, seek_sec=30.0)
+            self.assertEqual(a_args[-1], "https://cdn.bilibili.com/audio_128k.m4s")
+
+    def test_monotonic_playhead_guard_prevents_rewind_and_overlap(self):
+        from movie_review_orchestrator import MovieReviewAssembler
+
+        state = {"cursor_sec": 0.0, "used_intervals": [], "movie_duration_sec": 3600.0}
+        # Câu 1: cảnh gốc 100s -> 103s nhưng auto-extend thành 9.5s (100s -> 109.5s)
+        s1 = MovieReviewAssembler._resolve_non_overlapping_start(100.0, 9.5, state)
+        self.assertEqual(s1, 100.0)
+        self.assertEqual(state["cursor_sec"], 109.5)
+
+        # Câu 2: được gán cảnh 104s -> 108s (bị lấn bởi câu 1 đã phát tới 109.5s)
+        # Phải tự động đẩy mốc bắt đầu lên 109.5s thay vì tua ngược về 104s!
+        s2 = MovieReviewAssembler._resolve_non_overlapping_start(104.0, 6.0, state)
+        self.assertGreaterEqual(s2, 109.5)
+        self.assertEqual(state["cursor_sec"], 115.5)
+
+    def test_single_voice_lock_ban_mai_no_cross_fallback(self):
+        import tempfile
+        from unittest.mock import patch
+        from engine.shared.movie_review_tts import MovieReviewTTS
+
+        with tempfile.TemporaryDirectory() as td:
+            out_f = Path(td) / "test_voice.mp3"
+            with patch.object(MovieReviewTTS, "_synth_gtts_single", return_value=False) as mock_gtts, \
+                 patch.object(MovieReviewTTS, "_async_synth_edge_single", return_value=True) as mock_edge:
+                # Mặc định allow_cross_voice_fallback=False: khi chọn ban_mai (gtts), tuyệt đối KHÔNG gọi sang EdgeTTS
+                MovieReviewTTS.synthesize_single("Xin chào", out_f, voice="ban_mai")
+                mock_gtts.assert_called_once()
+                mock_edge.assert_not_called()
+
+    def test_uncapped_chapters_for_long_movie_plot_beats(self):
+        from movie_review_orchestrator import calculate_word_budget_from_plot_beats
+
+        # Phim dài 2.5 giờ có 30 nút thắt cốt truyện -> số chương phải > 12 (không bị chặn trần min(12, ...))
+        beats = [
+            {
+                "id": i + 1,
+                "plot_role": "main_plot",
+                "importance_score": 9,
+                "recommended_words": 180,
+                "start_sec": i * 240.0,
+                "end_sec": i * 240.0 + 75.0,
+            }
+            for i in range(30)
+        ]
+        budget = calculate_word_budget_from_plot_beats(beats, speed_factor=1.45, review_style="story_review")
+        self.assertEqual(budget["essential_beats_count"], 30)
+        self.assertGreater(budget["num_chapters"], 12)
+        self.assertGreater(budget["target_duration_sec"], 1500)
+
+    def test_resolve_num_workers_and_translator_config_from_project_yaml(self):
+        import tempfile
+        import yaml
+        from movie_review_orchestrator import resolve_num_workers, resolve_translator_config
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg_file = Path(td) / "config.yaml"
+            cfg_file.write_text(
+                yaml.dump({
+                    "app": {"num_workers": 8},
+                    "translator": {
+                        "type": "ollama",
+                        "model": "gemma4:31b-cloud",
+                        "base_url": "http://localhost:11434",
+                        "api_key": "",
+                    },
+                }),
+                encoding="utf-8",
+            )
+
+            # 1. Đọc num_workers từ config.yaml và ghi đè qua CLI
+            self.assertEqual(resolve_num_workers(config_path=cfg_file), 8)
+            self.assertEqual(resolve_num_workers(provided_workers=12, config_path=cfg_file), 12)
+
+            # 2. Đọc translator config chuẩn Ollama Cloud từ config.yaml
+            tr_ollama = resolve_translator_config(config_path=cfg_file)
+            self.assertEqual(tr_ollama["type"], "ollama")
+            self.assertEqual(tr_ollama["model"], "gemma4:31b-cloud")
+            self.assertEqual(tr_ollama["base_url"], "http://localhost:11434")
+
+            # 3. Khi đổi sang Gemini trong config.yaml -> tôn trọng Gemini
+            cfg_file.write_text(
+                yaml.dump({
+                    "app": {"num_workers": 6},
+                    "translator": {
+                        "type": "gemini",
+                        "model": "gemini-3.5-flash-lite",
+                        "api_key": "AIzaSyTestGeminiKey123",
+                    },
+                }),
+                encoding="utf-8",
+            )
+            tr_gemini = resolve_translator_config(config_path=cfg_file)
+            self.assertEqual(tr_gemini["type"], "gemini")
+            self.assertEqual(tr_gemini["model"], "gemini-3.5-flash-lite")
+            self.assertEqual(tr_gemini["api_key"], "AIzaSyTestGeminiKey123")
+
+    def test_clean_json_str_with_conversational_prefix_think_and_trailing_commas(self):
+        import json
+        # 1. Text kèm thẻ <think>, lời chào mở đầu và lời kết
+        conversational = """<think>
+        Tôi là mô hình AI, tôi cần phân tích bộ phim.
+        </think>
+        Chào bạn, dưới đây là bản thiết kế kịch bản theo yêu cầu của bạn:
+        ```json
+        {
+          "movie_title": "Kỷ Băng Hà 5: Trời Sập",
+          "summary": "Manny và nhóm bạn tìm cách ngăn chặn thiên thạch.",
+          "blueprint_ranges": [
+            {"id": 1, "start_sec": 0, "end_sec": 60, "description": "Scrat bay vào vũ trụ", },
+          ],
+        }
+        ```
+        Hy vọng bạn sẽ hài lòng với bản kế hoạch này!
+        """
+        cleaned = clean_json_str(conversational)
+        self.assertTrue(cleaned.startswith("{") and cleaned.endswith("}"))
+        parsed = json.loads(cleaned)
+        self.assertEqual(parsed["movie_title"], "Kỷ Băng Hà 5: Trời Sập")
+        self.assertEqual(len(parsed["blueprint_ranges"]), 1)
+
+        # 2. Text hoàn toàn là lời từ chối giao tiếp không có ngoặc nhọn JSON
+        refusal = "Chào bạn, tôi chưa nhận được tên bộ phim hoặc nội dung cần phân tích."
+        self.assertEqual(clean_json_str(refusal), "")
+
+    def test_narrative_blueprint_generator_fallback_on_invalid_json(self):
+        from engine.features.movie_review.generators import NarrativeBlueprintGenerator
+        from unittest.mock import patch
+
+        gen = NarrativeBlueprintGenerator(model_name="gemma4:31b-cloud")
+        with patch("engine.features.movie_review.generators._call_ollama_cloud_json", side_effect=ValueError("Ollama trả về văn bản không phải JSON")):
+            bp = gen.generate_blueprint(
+                audio_path=None,
+                genre="linear_action",
+                target_duration_sec=None,
+                speed_factor=1.45,
+                video_duration_sec=5400.0,
+                movie_title="Kỷ Băng Hà 5: Trời Sập",
+            )
+            self.assertIsInstance(bp, dict)
+            self.assertEqual(bp.get("movie_title"), "Kỷ Băng Hà 5: Trời Sập")
+            self.assertIn("blueprint_ranges", bp)
+            self.assertGreater(len(bp["blueprint_ranges"]), 0)
+            self.assertIn("word_budget", bp)
+
+    def test_golden_script_generator_fallback_on_invalid_json(self):
+        from engine.features.movie_review.generators import GoldenScriptGenerator
+        from unittest.mock import patch
+
+        gen = GoldenScriptGenerator(model_name="gemma4:31b-cloud")
+        mock_bp = {
+            "movie_title": "Kỷ Băng Hà 5: Trời Sập",
+            "summary": "Nhóm bạn tìm cách giải cứu Trái Đất.",
+            "central_thesis": "Tình bạn và sự đoàn kết vượt qua nghịch cảnh.",
+            "target_duration_sec": 300,
+            "blueprint_ranges": [
+                {"id": 1, "start_sec": 0.0, "end_sec": 120.0, "description": "Scrat kích hoạt tàu vũ trụ"},
+                {"id": 2, "start_sec": 120.0, "end_sec": 300.0, "description": "Trái đất đối mặt nguy cơ diệt vong"},
+            ],
+        }
+        mock_scenes = [
+            {"scene_id": 1, "start_sec": 0.0, "end_sec": 60.0, "beat_description": "Cảnh 1"},
+            {"scene_id": 2, "start_sec": 60.0, "end_sec": 180.0, "beat_description": "Cảnh 2"},
+            {"scene_id": 3, "start_sec": 180.0, "end_sec": 300.0, "beat_description": "Cảnh 3"},
+        ]
+        with patch("engine.features.movie_review.generators._call_ollama_cloud_json", side_effect=ValueError("Empty response")):
+            script_res = gen.generate_montage_script(
+                scenes=mock_scenes,
+                blueprint=mock_bp,
+                keyframes_dir=Path("/tmp"),
+            )
+            self.assertIsInstance(script_res, dict)
+            self.assertIn("script", script_res)
+            self.assertGreater(len(script_res["script"]), 0)
+
+    def test_visual_alignment_parses_string_scene_anchors(self):
+        from engine.features.movie_review.alignment import VisualAlignmentEngine
+
+        scenes = [
+            {"scene_id": 74, "start_sec": 850.0, "end_sec": 860.0, "importance_score": 8, "plot_role": "main_plot"},
+            {"scene_id": 75, "start_sec": 860.0, "end_sec": 870.0, "importance_score": 8, "plot_role": "main_plot"},
+            {"scene_id": 169, "start_sec": 2380.0, "end_sec": 2390.0, "importance_score": 7, "plot_role": "supporting_subplot"},
+        ]
+        items = [
+            {
+                "section": "story",
+                "voiceover_text": "Harry nghe thấy tiếng thì thầm trong tường...",
+                "time_range": [850, 870],
+                "anchored_scene_ids": ["Scene #74", "Scene 75"],
+            },
+            {
+                "section": "story",
+                "voiceover_text": "Lockhart thể hiện sự hèn nhát trong lớp học...",
+                "time_range": [2380, 2390],
+                "anchored_scene_ids": ["Scene #169"],
+            }
+        ]
+
+        aligned = VisualAlignmentEngine.align_script_with_scenes(items, scenes, video_duration_sec=3600.0)
+        self.assertEqual(len(aligned), 2)
+        # Verify scene 74 was selected for item 0
+        self.assertIn(aligned[0]["scenes_to_use"][0]["scene_id"], [74, 75])
+        # Verify scene 169 was selected for item 1
+        self.assertEqual(aligned[1]["scenes_to_use"][0]["scene_id"], 169)
+
+    def test_visual_alignment_review_and_outro_grounding(self):
+        from engine.features.movie_review.alignment import VisualAlignmentEngine
+
+        scenes = [
+            {"scene_id": 1, "start_sec": 100.0, "end_sec": 110.0, "importance_score": 10, "plot_role": "main_plot"},
+            {"scene_id": 10, "start_sec": 1850.0, "end_sec": 1860.0, "importance_score": 10, "plot_role": "main_plot"},
+            {"scene_id": 50, "start_sec": 8500.0, "end_sec": 8510.0, "importance_score": 10, "plot_role": "main_plot"},
+            {"scene_id": 60, "start_sec": 9500.0, "end_sec": 9510.0, "importance_score": 9, "plot_role": "main_plot"},
+        ]
+        items = [
+            {"section": "review", "voiceover_text": "Nhìn lại toàn bộ tác phẩm, đây là cú twist ngoạn mục..."},
+            {"section": "outro", "voiceover_text": "Hẹn gặp lại các bạn trong những video tiếp theo. Tạm biệt!"},
+        ]
+
+        aligned = VisualAlignmentEngine.align_script_with_scenes(items, scenes, video_duration_sec=9686.0)
+        # Review must NOT pick early scenes (100s or 1850s); must pick climax scenes >= 75%
+        rev_start = aligned[0]["scenes_to_use"][0]["start_sec"]
+        self.assertGreaterEqual(rev_start, 9686.0 * 0.75)
+
+        # Outro must NOT pick early scenes; must pick ending scenes >= 85%
+        outro_start = aligned[1]["scenes_to_use"][0]["start_sec"]
+        self.assertGreaterEqual(outro_start, 9686.0 * 0.85)
+
+    def test_blueprint_sanitize_and_climax_dedup(self):
+        from engine.features.movie_review.generators import _validate_and_sanitize_blueprint
+
+        raw_bp = {
+            "blueprint_ranges": [
+                {"id": 1, "start_sec": 100, "end_sec": 200, "description": "Mở đầu"},
+                # Premature climax at 5000s in a 9686s movie
+                {"id": 2, "start_sec": 5000, "end_sec": 5100, "description": "Harry dùng kiếm Gryffindor chém chết Basilisk và tiêu diệt linh hồn Tom Riddle"},
+                {"id": 3, "start_sec": 6000, "end_sec": 6100, "description": "Theo đàn nhện vào Rừng Cấm gặp Aragog"},
+                # True climax in Act 3 (8500s)
+                {"id": 4, "start_sec": 8500, "end_sec": 8600, "description": "Trận chiến cuối cùng: Harry tiêu diệt Basilisk và đâm nanh độc vào nhật ký"},
+                {"id": 5, "start_sec": 9500, "end_sec": 9600, "description": "Đại tiệc cuối năm tại Hogwarts"}
+            ]
+        }
+
+        sanitized = _validate_and_sanitize_blueprint(raw_bp, video_duration_sec=9686.0)
+        ranges = sanitized["blueprint_ranges"]
+        self.assertEqual(len(ranges), 4) # Beat 2 was removed by Climax Dedup Guard
+        # Check monotonic ordering
+        for i in range(len(ranges) - 1):
+            self.assertLessEqual(ranges[i]["start_sec"], ranges[i + 1]["start_sec"])
+        # Check IDs re-indexed
+        self.assertEqual([r["id"] for r in ranges], [1, 2, 3, 4])
+
+    def test_cinematic_landmark_departure_guard(self):
+        from engine.features.movie_review.generators import _validate_and_sanitize_blueprint
+
+        raw_bp = {
+            "blueprint_ranges": [
+                {"id": 1, "start_sec": 45.0, "end_sec": 125.0, "description": "Harry bị giam cầm trong sự kiểm soát của gia đình Dursley"},
+                {"id": 2, "start_sec": 210.0, "end_sec": 290.0, "description": "Dobby xuất hiện cảnh báo khẩn thiết"},
+                # Beat 3 is car rescue falsely placed at 410s (too early for a 160m movie!)
+                {"id": 3, "start_sec": 410.0, "end_sec": 500.0, "description": "Cuộc giải cứu Harry khỏi nhà Dursley bởi Ron bằng xe bay Ford Anglia"},
+                {"id": 4, "start_sec": 620.0, "end_sec": 710.0, "description": "Harry và Ron đến ga Ngã Tư Vua"},
+            ]
+        }
+
+        sanitized = _validate_and_sanitize_blueprint(raw_bp, video_duration_sec=9686.0)
+        ranges = sanitized["blueprint_ranges"]
+        beat_car = next(r for r in ranges if "xe bay" in r.get("description", "").lower())
+        # Must be adjusted to >= 7% of 9686s (678s)
+        self.assertGreaterEqual(beat_car["start_sec"], 670.0)
+        # Verify subsequent beat was shifted to preserve strict monotonicity
+        beat_4 = next(r for r in ranges if "ngã tư vua" in r.get("description", "").lower())
+        self.assertGreater(beat_4["start_sec"], beat_car["start_sec"])
+
+    def test_beat_scoped_scene_alignment_rejects_out_of_bounds_anchor(self):
+        from engine.features.movie_review.alignment import VisualAlignmentEngine
+
+        scenes = [
+            {"scene_id": 21, "start_sec": 260.0, "end_sec": 268.0, "beat_id": 1, "plot_role": "main_plot"},
+            {"scene_id": 22, "start_sec": 268.0, "end_sec": 276.0, "beat_id": 1, "plot_role": "main_plot"},
+            {"scene_id": 115, "start_sec": 1650.0, "end_sec": 1660.0, "beat_id": 3, "plot_role": "main_plot"},
+            {"scene_id": 116, "start_sec": 1660.0, "end_sec": 1670.0, "beat_id": 3, "plot_role": "main_plot"},
+        ]
+
+        # Cue belongs to Chapter 2 (Beat 3: Diagon Alley at 1500s-2100s)
+        # But LLM hallucinated anchored_scene_ids = [21] (which is in Beat 1 at 260s!)
+        script_items = [
+            {
+                "section": "story",
+                "beat_id": 3,
+                "chapter_id": 3,
+                "time_range": [1500.0, 2100.0],
+                "source_time_range": [1650.0, 1680.0],
+                "anchored_scene_ids": [21],
+                "voiceover_text": "Harry cùng Ron đến Hẻm Xéo chuẩn bị đồ dùng học tập.",
+            }
+        ]
+
+        aligned = VisualAlignmentEngine.align_script_with_scenes(
+            script_items, scenes, video_duration_sec=9686.0
+        )
+
+        chosen = aligned[0]["scenes_to_use"][0]
+        # Must REJECT scene 21 (260s) and pick scene 115 or 116 (in Beat 3 around 1650s)
+        self.assertNotEqual(chosen["scene_id"], 21)
+        self.assertIn(chosen["scene_id"], [115, 116])
+        self.assertGreaterEqual(chosen["start_sec"], 1500.0)
+
+    def test_clean_script_cliches(self):
+        from engine.features.movie_review.generators import _clean_script_cliches
+
+        dirty_text = "Cảnh tượng này thổi bùng ngọn lửa phấn khích, là biểu tượng cho sự nổi loạn và đánh dấu khởi đầu cho những rắc rối đầy kịch tính."
+        cleaned = _clean_script_cliches(dirty_text)
+
+        self.assertNotIn("thổi bùng ngọn lửa", cleaned)
+        self.assertNotIn("biểu tượng cho sự nổi loạn", cleaned)
+        self.assertNotIn("đầy kịch tính", cleaned)
+
 
 if __name__ == "__main__":
     unittest.main()
+
 

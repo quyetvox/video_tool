@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
+import '../../../../widgets/app_kit.dart';
 import '../controllers/lecture_illustrator_controller.dart';
 import '../models/lecture_illustrator_model.dart';
 
@@ -114,55 +115,56 @@ class LectureStepProgressWidget extends StatelessWidget {
     if (controller == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.of(context).surface,
-        title: const Row(
-          children: [
-            Icon(Icons.delete_sweep_rounded, color: AppColors.statusFailed, size: 18),
-            SizedBox(width: 8),
-            Text('Xóa Bộ Nhớ Đệm Bài Giảng', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Thao tác này sẽ xóa sạch các tệp âm thanh (TTS) và các cảnh hoạt cảnh đã xuất trong thư mục đệm của bài giảng.',
-              style: TextStyle(fontSize: 12),
-            ),
-            SizedBox(height: 8),
-            Text(
-              '• Kịch bản phân đoạn và câu dịch sẽ được giữ nguyên.\n• Cho phép bạn xuất lại video hoặc đổi giọng đọc mới tinh.',
-              style: TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Hủy'),
+      builder: (ctx) {
+        final c = ctx.colors;
+        final t = ctx.text;
+        return AlertDialog(
+          backgroundColor: c.surface,
+          title: Row(
+            children: [
+              Icon(Icons.delete_sweep_rounded, color: c.danger, size: 18),
+              const SizedBox(width: AppSpace.sm),
+              Text('Xóa Bộ Nhớ Đệm Bài Giảng', style: t.title.copyWith(color: c.text)),
+            ],
           ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.statusFailed,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.delete_forever, size: 14),
-            label: const Text('Xóa Bộ Đệm (Cache)', style: TextStyle(fontSize: 12)),
-            onPressed: () => Navigator.pop(ctx, true),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Thao tác này sẽ xóa sạch các tệp âm thanh (TTS) và các cảnh hoạt cảnh đã xuất trong thư mục đệm của bài giảng.',
+                style: t.body.copyWith(color: c.text),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                '• Kịch bản phân đoạn và câu dịch sẽ được giữ nguyên.\n• Cho phép bạn xuất lại video hoặc đổi giọng đọc mới tinh.',
+                style: t.label.copyWith(color: c.textMuted),
+              ),
+            ],
           ),
-        ],
-      ),
+          actions: [
+            AppButton.ghost(
+              label: 'Hủy',
+              onPressed: () => Navigator.pop(ctx, false),
+            ),
+            AppButton.danger(
+              icon: Icons.delete_forever,
+              label: 'Xóa Bộ Đệm (Cache)',
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+          ],
+        );
+      },
     );
 
     if (confirmed == true && context.mounted) {
       final success = await controller!.clearProjectCache(clearAudio: true, clearScenes: true);
       if (context.mounted) {
+        final c = context.colors;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(success ? '🧹 Đã xóa bộ nhớ đệm âm thanh & cảnh bài giảng!' : 'Có lỗi khi xóa bộ nhớ đệm.'),
-            backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+            backgroundColor: success ? c.success : c.danger,
             duration: const Duration(seconds: 2),
           ),
         );
@@ -172,15 +174,16 @@ class LectureStepProgressWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final completedSteps = _resolveCompletedSteps();
     final runningStep = _resolveCurrentRunningStep(completedSteps);
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: c.border),
       ),
       child: Column(
@@ -188,11 +191,11 @@ class LectureStepProgressWidget extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.account_tree_outlined, size: 15, color: AppColors.primary),
-              const SizedBox(width: 8),
-              const Text(
+              Icon(Icons.account_tree_outlined, size: 15, color: c.accentText),
+              const SizedBox(width: AppSpace.sm),
+              Text(
                 'Tiến Trình 6 Bước Minh Họa Bài Giảng',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
+                style: t.bodyStrong.copyWith(color: c.text),
               ),
               const Spacer(),
               if (controller != null && !state.isAnalyzing && !state.isRendering) ...[
@@ -200,53 +203,53 @@ class LectureStepProgressWidget extends StatelessWidget {
                   message: 'Xóa bộ nhớ đệm âm thanh TTS và cảnh hoạt họa',
                   child: InkWell(
                     onTap: () => _showClearCacheDialog(context),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                       decoration: BoxDecoration(
-                        color: AppColors.statusFailed.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: AppColors.statusFailed.withOpacity(0.4), width: 0.7),
+                        color: c.danger.tint(),
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: c.danger.tint(0.28), width: 1),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.delete_sweep_outlined, size: 11, color: AppColors.statusFailed),
-                          SizedBox(width: 3),
+                          Icon(Icons.delete_sweep_outlined, size: 11, color: c.danger),
+                          const SizedBox(width: AppSpace.xxs),
                           Text(
                             'Xóa Cache',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.statusFailed),
+                            style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.danger),
                           ),
                         ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
               ],
               Text(
                 '${completedSteps.length}/${lectureIllustratorSteps.length} hoàn tất',
-                style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                style: t.label.copyWith(color: c.textMuted),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.sm),
           ...lectureIllustratorSteps.map((step) {
             final stepId = step['id']!;
             final isCompleted = completedSteps.contains(stepId);
             final isRunning = runningStep == stepId;
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 5),
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              margin: const EdgeInsets.only(bottom: AppSpace.xs),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
               decoration: BoxDecoration(
-                color: c.surfaceLight,
-                borderRadius: BorderRadius.circular(6),
+                color: c.surfaceRaised,
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 border: Border.all(
                   color: isCompleted
-                      ? AppColors.statusCompleted.withOpacity(0.4)
-                      : (isRunning ? AppColors.primary.withOpacity(0.5) : c.border),
-                  width: isCompleted || isRunning ? 1.0 : 0.6,
+                      ? c.success.withOpacity(0.4)
+                      : (isRunning ? c.accent.withOpacity(0.5) : c.border),
+                  width: 1,
                 ),
               ),
               child: Row(
@@ -257,37 +260,35 @@ class LectureStepProgressWidget extends StatelessWidget {
                         : (isRunning ? Icons.hourglass_top_rounded : Icons.radio_button_unchecked_rounded),
                     size: 14,
                     color: isCompleted
-                        ? AppColors.statusCompleted
-                        : (isRunning ? AppColors.primary : c.textMuted),
+                        ? c.success
+                        : (isRunning ? c.accentText : c.textMuted),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           step['label']!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isRunning ? FontWeight.bold : FontWeight.w500,
+                          style: t.label.copyWith(
+                            fontWeight: isRunning ? FontWeight.w600 : FontWeight.w500,
                             color: isCompleted
-                                ? AppColors.statusCompleted
-                                : (isRunning ? AppColors.primary : c.textPrimary),
+                                ? c.success
+                                : (isRunning ? c.accentText : c.text),
                           ),
                         ),
-                        const SizedBox(height: 1.5),
+                        const SizedBox(height: AppSpace.xxs),
                         Text(
                           step['desc']!,
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            color: isRunning ? c.textPrimary : c.textMuted,
+                          style: t.caption.copyWith(
+                            color: isRunning ? c.text : c.textMuted,
                           ),
                         ),
                       ],
                     ),
                   ),
                   if (isRunning) ...[
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.xs),
                     const SizedBox(
                       width: 10,
                       height: 10,

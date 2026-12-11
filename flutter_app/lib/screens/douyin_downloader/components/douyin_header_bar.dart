@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
+import '../../../widgets/app_kit.dart';
 import '../../../widgets/douyin_raw_modal.dart';
 import '../../../widgets/tool_header_toolbar.dart';
 
-/// Top Header 44px cho màn hình Douyin Downloader.
+/// Top Header 40px cho màn hình Douyin Downloader.
 class DouyinHeaderBar extends StatelessWidget {
   final String? activeProject;
   final String? currentFilePath;
@@ -19,23 +20,16 @@ class DouyinHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
 
     return ToolHeaderToolbar(
-      icon: Icon(Icons.cloud_download_outlined, color: c.primary, size: 15),
+      icon: Icon(Icons.cloud_download_outlined, color: c.accentText, size: 16),
       title: 'Tải Video Hàng Loạt',
       breadcrumb: 'assets/${activeProject ?? 'default'}/',
       actions: [
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: c.textSecondary,
-            side: BorderSide(color: c.border),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            minimumSize: Size.zero,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-          ),
-          icon: const Icon(Icons.edit_note, size: 14),
-          label: const Text('Sửa File Raw', style: TextStyle(fontSize: 11)),
+        AppButton.secondary(
+          label: 'Sửa File Raw',
+          icon: Icons.edit_note_outlined,
           onPressed: () {
             if (currentFilePath != null && File(currentFilePath!).existsSync()) {
               showDialog(
@@ -49,9 +43,11 @@ class DouyinHeaderBar extends StatelessWidget {
             }
           },
         ),
-        const SizedBox(width: 6),
-        IconButton(
-          icon: Icon(Icons.refresh, size: 16, color: c.textSecondary),
+        const SizedBox(width: AppSpace.sm),
+        AppIconButton(
+          icon: Icons.refresh_rounded,
+          size: 16,
+          color: c.textSecondary,
           tooltip: 'Tải lại danh sách từ file',
           onPressed: onReload,
         ),

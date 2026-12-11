@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
 import '../../../core/cloud_storage_state.dart';
 import '../../../models/cloud_item.dart';
+import '../../../theme/app_theme.dart';
+import '../../../widgets/app_kit.dart';
 import 'cloud_storage_components.dart';
 
 /// Table View for Cloud Storage files and folders.
@@ -27,6 +28,8 @@ class CloudStorageTableView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     final isAllSelected = items.isNotEmpty && items.every((e) => state.selectedPaths.contains(e.path));
 
     return ListView.builder(
@@ -35,46 +38,44 @@ class CloudStorageTableView extends StatelessWidget {
         if (idx == 0) {
           // Table Header
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: const BoxDecoration(
-              color: AppColors.surfaceDark,
-              border: Border(bottom: BorderSide(color: AppColors.border)),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+            decoration: BoxDecoration(
+              color: c.inset,
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: Row(
               children: [
                 SizedBox(
-                  width: 24,
-                  child: Checkbox(
+                  width: AppSize.compact,
+                  child: AppCheckbox(
                     value: isAllSelected,
                     onChanged: (val) => notifier.selectAllPaths(val ?? false),
-                    activeColor: AppColors.primary,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
-                const SizedBox(width: 8),
-                const Expanded(
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
                   flex: 4,
-                  child: Text('TÊN', style: TextStyle(color: AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w600)),
+                  child: Text('TÊN', style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600)),
                 ),
-                const Expanded(
+                Expanded(
                   flex: 2,
-                  child: Text('LOẠI', style: TextStyle(color: AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w600)),
+                  child: Text('LOẠI', style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600)),
                 ),
-                const Expanded(
+                Expanded(
                   flex: 2,
-                  child: Text('KÍCH THƯỚC', style: TextStyle(color: AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w600)),
+                  child: Text('KÍCH THƯỚC', style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600)),
                 ),
-                const Expanded(
+                Expanded(
                   flex: 2,
-                  child: Text('TRẠNG THÁI', style: TextStyle(color: AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w600)),
+                  child: Text('TRẠNG THÁI', style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600)),
                 ),
-                const Expanded(
+                Expanded(
                   flex: 2,
-                  child: Text('NGÀY SỬA ĐỔI', style: TextStyle(color: AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w600)),
+                  child: Text('NGÀY SỬA ĐỔI', style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600)),
                 ),
-                const SizedBox(
+                SizedBox(
                   width: 110,
-                  child: Text('THAO TÁC', style: TextStyle(color: AppColors.textMuted, fontSize: 10, fontWeight: FontWeight.w600)),
+                  child: Text('THAO TÁC', style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -89,24 +90,23 @@ class CloudStorageTableView extends StatelessWidget {
           onTap: () => notifier.selectItem(item),
           onDoubleTap: () => notifier.navigateInto(item),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            constraints: const BoxConstraints(minHeight: AppSize.form),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.surfaceLight : Colors.transparent,
-              border: const Border(bottom: BorderSide(color: AppColors.border, width: 0.5)),
+              color: isSelected ? c.surfaceRaised : Colors.transparent,
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: Row(
               children: [
                 // Checkbox
                 SizedBox(
-                  width: 24,
-                  child: Checkbox(
+                  width: AppSize.compact,
+                  child: AppCheckbox(
                     value: isChecked,
-                    onChanged: (val) => notifier.toggleSelectPath(item.path),
-                    activeColor: AppColors.primary,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onChanged: (_) => notifier.toggleSelectPath(item.path),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
 
                 // Name & Icon
                 Expanded(
@@ -115,21 +115,22 @@ class CloudStorageTableView extends StatelessWidget {
                     children: [
                       Icon(
                         item.isFolder
-                            ? Icons.folder
-                            : (item.isVideo ? Icons.videocam : (item.ext == 'json' ? Icons.code : Icons.insert_drive_file)),
+                            ? Icons.folder_outlined
+                            : (item.isVideo
+                                ? Icons.videocam_outlined
+                                : (item.ext == 'json' ? Icons.code_outlined : Icons.insert_drive_file_outlined)),
                         size: 14,
                         color: item.isFolder
-                            ? AppColors.primary
-                            : (item.isVideo ? const Color(0xFF60A5FA) : AppColors.textSecondary),
+                            ? c.accentText
+                            : (item.isVideo ? c.info : c.textSecondary),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpace.xs),
                       Flexible(
                         child: Text(
                           item.name,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isSelected || item.isFolder ? FontWeight.w600 : FontWeight.normal,
-                            color: isSelected ? Colors.white : AppColors.textLight,
+                          style: t.label.copyWith(
+                            fontWeight: isSelected || item.isFolder ? FontWeight.w600 : FontWeight.w400,
+                            color: c.text,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -143,7 +144,7 @@ class CloudStorageTableView extends StatelessWidget {
                   flex: 2,
                   child: Text(
                     item.isFolder ? 'Folder' : item.ext.toUpperCase(),
-                    style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+                    style: t.label.copyWith(color: c.textMuted),
                   ),
                 ),
 
@@ -152,14 +153,17 @@ class CloudStorageTableView extends StatelessWidget {
                   flex: 2,
                   child: Text(
                     item.sizeStr,
-                    style: const TextStyle(fontSize: 10.5, color: AppColors.primary, fontWeight: FontWeight.w600),
+                    style: t.mono(size: 11, weight: FontWeight.w600, color: c.accentText),
                   ),
                 ),
 
                 // Sync Status Badge
                 Expanded(
                   flex: 2,
-                  child: CloudStorageStatusBadge(item: item),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: CloudStorageStatusBadge(item: item),
+                  ),
                 ),
 
                 // Modified Date
@@ -167,7 +171,7 @@ class CloudStorageTableView extends StatelessWidget {
                   flex: 2,
                   child: Text(
                     item.modifiedStr,
-                    style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                    style: t.caption.copyWith(color: c.textMuted),
                   ),
                 ),
 
@@ -177,32 +181,32 @@ class CloudStorageTableView extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.cloud_upload, size: 13, color: AppColors.primary),
+                      AppIconButton(
+                        icon: Icons.cloud_upload_outlined,
+                        size: 14,
+                        color: c.accentText,
                         tooltip: 'Tải lên Cloud (Sync-Up)',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                         onPressed: () => onSyncUp(item),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.cloud_download, size: 13, color: Color(0xFF60A5FA)),
+                      AppIconButton(
+                        icon: Icons.cloud_download_outlined,
+                        size: 14,
+                        color: c.info,
                         tooltip: 'Tải về máy (Sync-Down)',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                         onPressed: () => onSyncDown(item),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.cleaning_services, size: 13, color: Color(0xFFFBBF24)),
+                      AppIconButton(
+                        icon: Icons.cleaning_services_outlined,
+                        size: 14,
+                        color: c.warning,
                         tooltip: 'Giải phóng SSD (Offload)',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                         onPressed: () => onOffload(item),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 13, color: AppColors.statusFailed),
+                      AppIconButton(
+                        icon: Icons.delete_outline,
+                        size: 14,
+                        color: c.danger,
                         tooltip: 'Xóa trên Cloud',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                         onPressed: () => onDelete(item),
                       ),
                     ],

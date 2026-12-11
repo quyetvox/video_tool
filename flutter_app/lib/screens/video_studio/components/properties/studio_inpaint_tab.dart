@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/studio_state_notifier.dart';
 import '../../../../models/studio_state.dart';
 import '../../../../utils/color_parser_utils.dart';
+import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/smart_color_picker_row.dart';
 import 'studio_property_rows.dart';
 import 'studio_region_edit_row.dart';
@@ -23,6 +24,8 @@ class StudioInpaintTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     final conf = state.inpaintConfig;
 
     return Column(
@@ -94,18 +97,18 @@ class StudioInpaintTab extends StatelessWidget {
 
         // ── 2. CẤU HÌNH HỘP NỀN BOX COLOR ──
         if (conf.engine == 'box_color') ...[
-          const Divider(color: AppColors.border, height: 20),
+          Divider(color: c.border, height: 20),
           const StudioSectionHeader('🎨 CẤU HÌNH HỘP NỀN BOX COLOR'),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
 
           SmartColorPickerRow(
             label: 'Màu Nền Box (bg_color):',
             currentColor: conf.color,
             presets: const [
-              ColorPreset(label: '⚫ Đen (black)', code: '#000000', previewColor: Colors.black),
-              ColorPreset(label: '🌑 Đen Slate (#0f172a)', code: '#0f172a', previewColor: Color(0xFF0F172A)),
-              ColorPreset(label: '🔘 Xám Đậm (#1e1e1e)', code: '#1e1e1e', previewColor: Color(0xFF1E1E1E)),
-              ColorPreset(label: '⚪ Trắng (white)', code: '#ffffff', previewColor: Colors.white),
+              ColorPreset(label: '⚫ Đen (black)', code: '#000000', previewColor: Colors.black), // ui-exempt: user-selected inpaint box color preset
+              ColorPreset(label: '🌑 Đen Slate (#0f172a)', code: '#0f172a', previewColor: Color(0xFF0F172A)), // ui-exempt: user-selected inpaint box color preset
+              ColorPreset(label: '🔘 Xám Đậm (#1e1e1e)', code: '#1e1e1e', previewColor: Color(0xFF1E1E1E)), // ui-exempt: user-selected inpaint box color preset
+              ColorPreset(label: '⚪ Trắng (white)', code: '#ffffff', previewColor: Colors.white), // ui-exempt: user-selected inpaint box color preset
             ],
             onChanged: (v) => notifier.updateInpaintConfig(color: v),
           ),
@@ -123,9 +126,9 @@ class StudioInpaintTab extends StatelessWidget {
             label: 'Màu Viền Hộp (border_color):',
             currentColor: conf.borderColor,
             presets: const [
-              ColorPreset(label: '⚪ Trắng Mờ (#40FFFFFF)', code: '#40FFFFFF', previewColor: Color(0x66FFFFFF)),
-              ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)),
-              ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)),
+              ColorPreset(label: '⚪ Trắng Mờ (#40FFFFFF)', code: '#40FFFFFF', previewColor: Color(0x66FFFFFF)), // ui-exempt: user-selected inpaint border color preset
+              ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)), // ui-exempt: user-selected inpaint border color preset
+              ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)), // ui-exempt: user-selected inpaint border color preset
               ColorPreset(label: '🚫 Không Viền (none)', code: '#00000000', previewColor: Colors.transparent),
             ],
             onChanged: (v) => notifier.updateInpaintConfig(borderColor: v),
@@ -169,9 +172,9 @@ class StudioInpaintTab extends StatelessWidget {
         ],
 
         // ── 3. CẤU HÌNH WATERMARK / LOGO THƯƠNG HIỆU ──
-        const Divider(color: AppColors.border, height: 20),
+        Divider(color: c.border, height: 20),
         const StudioSectionHeader('🏷️ WATERMARK / LOGO THƯƠNG HIỆU'),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
 
         StudioToggleRow(
           label: 'Bật Watermark / Logo',
@@ -180,40 +183,38 @@ class StudioInpaintTab extends StatelessWidget {
         ),
 
         if (conf.watermarkEnabled) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
 
           // File ảnh logo picker
           Row(
             children: [
               Expanded(
                 child: Container(
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  height: AppSize.form,
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                   alignment: Alignment.centerLeft,
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppColors.border),
+                    color: c.inset,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.border),
                   ),
                   child: Text(
                     conf.watermarkImagePath.isNotEmpty
                         ? conf.watermarkImagePath.split(Platform.isWindows ? r'\' : '/').last
                         : 'Chưa chọn file logo...',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: conf.watermarkImagePath.isNotEmpty ? Colors.white70 : Colors.white30,
+                    style: t.label.copyWith(
+                      color: conf.watermarkImagePath.isNotEmpty ? c.textSecondary : c.textMuted,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.folder_open, size: 13),
-                label: const Text('Chọn Ảnh', style: TextStyle(fontSize: 10.5)),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                ),
+              const SizedBox(width: AppSpace.xs),
+              AppButton.secondary(
+                icon: Icons.folder_open,
+                label: 'Chọn Ảnh',
+                height: AppSize.form,
+                fontSize: 11,
                 onPressed: () async {
                   final result = await FilePicker.platform.pickFiles(type: FileType.image);
                   if (result != null && result.files.single.path != null) {

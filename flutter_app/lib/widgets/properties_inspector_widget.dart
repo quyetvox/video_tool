@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../core/app_colors.dart';
 import '../models/video_file.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/time_format_utils.dart';
+import 'app_kit.dart';
 import 'step_progress_indicator.dart';
 
 class PropertiesInspectorWidget extends StatefulWidget {
@@ -46,7 +48,7 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
 
     return Container(
       decoration: BoxDecoration(
@@ -56,9 +58,9 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
         children: [
           // Header Subtabs
           Container(
-            height: 38,
+            height: AppSize.form,
             decoration: BoxDecoration(
-              color: c.surfaceDark,
+              color: c.surface,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
@@ -84,7 +86,8 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
   }
 
   Widget _buildTabBtn({required String title, required int index}) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final isActive = _activeTab == index;
     return Expanded(
       child: InkWell(
@@ -93,7 +96,7 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isActive ? c.primary : Colors.transparent,
+                color: isActive ? c.accent : Colors.transparent,
                 width: 2,
               ),
             ),
@@ -101,10 +104,8 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
           child: Center(
             child: Text(
               title,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                color: isActive ? c.primary : c.textSecondary,
+              style: (isActive ? t.bodyStrong : t.body).copyWith(
+                color: isActive ? c.text : c.textSecondary,
               ),
             ),
           ),
@@ -114,20 +115,21 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
   }
 
   Widget _buildPropertiesTab() {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     if (widget.videoFile == null) {
       return Center(
-        child: Text('Chưa chọn video nào', style: TextStyle(color: c.textMuted, fontSize: 11)),
+        child: Text('Chưa chọn video nào', style: t.label.copyWith(color: c.textMuted)),
       );
     }
 
     final video = widget.videoFile!;
 
     return ListView(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
-        Text('THÔNG TIN VIDEO (BASIC INFO)', style: TextStyle(color: c.primary, fontSize: 10.5, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 6),
+        Text('THÔNG TIN VIDEO (BASIC INFO)', style: t.label.copyWith(color: c.text, fontWeight: FontWeight.w600)),
+        const SizedBox(height: AppSpace.sm),
 
         _buildInfoRow('Tên File', video.basename),
         _buildInfoRow('Độ Phân Giải', '1920x1080 (HD 1080p)'),
@@ -135,42 +137,16 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
         _buildInfoRow('Thời Lượng', TimeFormatUtils.formatDuration(widget.duration)),
         _buildInfoRow('Dung Lượng', TimeFormatUtils.formatFileSize(video.sizeBytes)),
 
-        Divider(color: c.border, height: 16),
-
-        // Quick Audio Volume & Mute
-        // Text('ÂM LƯỢNG PHÁT THỬ', style: TextStyle(color: c.statusCompleted, fontSize: 10.5, fontWeight: FontWeight.w600)),
-        // const SizedBox(height: 4),
-        // Row(
-        //   children: [
-        //     IconButton(
-        //       icon: Icon(_isMuted ? Icons.volume_off : Icons.volume_up, size: 15, color: c.statusCompleted),
-        //       onPressed: () => setState(() => _isMuted = !_isMuted),
-        //     ),
-        //     Expanded(
-        //       child: Slider(
-        //         value: _isMuted ? 0.0 : _previewVolume,
-        //         min: 0.0,
-        //         max: 1.0,
-        //         activeColor: c.primary,
-        //         onChanged: (v) {
-        //           setState(() {
-        //             _previewVolume = v;
-        //             _isMuted = v == 0;
-        //           });
-        //         },
-        //       ),
-        //     ),
-        //     Text('${((_isMuted ? 0.0 : _previewVolume) * 100).toInt()}%', style: TextStyle(color: c.statusCompleted, fontSize: 10.5)),
-        //   ],
-        // ),
+        Divider(color: c.border, height: AppSpace.lg),
       ],
     );
   }
 
   Widget _buildStepsTab() {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     if (widget.activeProject == null || widget.videoFile == null) {
-      return Center(child: Text('Chọn video để xem steps', style: TextStyle(color: c.textMuted, fontSize: 11)));
+      return Center(child: Text('Chọn video để xem steps', style: t.label.copyWith(color: c.textMuted)));
     }
 
     return StepProgressIndicator(
@@ -183,85 +159,89 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
   }
 
   Widget _buildMetadataTab() {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return ListView(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
-        Text('AI GENERATED METADATA', style: TextStyle(color: c.primary, fontSize: 10.5, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
+        Text('AI GENERATED METADATA', style: t.label.copyWith(color: c.text, fontWeight: FontWeight.w600)),
+        const SizedBox(height: AppSpace.sm),
 
         // Title
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Tiêu Đề Video (Title):', style: TextStyle(color: c.textSecondary, fontSize: 10.5)),
+            Text('Tiêu Đề Video (Title):', style: t.label.copyWith(color: c.textSecondary)),
             if (widget.metaTitle.isNotEmpty)
               InkWell(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: widget.metaTitle));
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã sao chép tiêu đề!')));
                 },
-                child: Text('Sao chép', style: TextStyle(fontSize: 10, color: c.primary)),
+                child: Text('Sao chép', style: t.caption.copyWith(color: c.accentText)),
               ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
         Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(color: c.surfaceDark, borderRadius: BorderRadius.circular(4), border: Border.all(color: c.border, width: 0.6)),
-          child: Text(widget.metaTitle.isNotEmpty ? widget.metaTitle : 'Chưa sinh metadata', style: TextStyle(color: c.textPrimary, fontSize: 11)),
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: c.border, width: 1),
+          ),
+          child: Text(widget.metaTitle.isNotEmpty ? widget.metaTitle : 'Chưa sinh metadata', style: t.label.copyWith(color: c.text)),
         ),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         // Description
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Mô Tả Video (Description):', style: TextStyle(color: c.textSecondary, fontSize: 10.5)),
+            Text('Mô Tả Video (Description):', style: t.label.copyWith(color: c.textSecondary)),
             if (widget.metaDesc.isNotEmpty)
               InkWell(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: widget.metaDesc));
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã sao chép mô tả!')));
                 },
-                child: Text('Sao chép', style: TextStyle(fontSize: 10, color: c.primary)),
+                child: Text('Sao chép', style: t.caption.copyWith(color: c.accentText)),
               ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
         Container(
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(color: c.surfaceDark, borderRadius: BorderRadius.circular(4), border: Border.all(color: c.border, width: 0.6)),
-          child: Text(widget.metaDesc.isNotEmpty ? widget.metaDesc : 'Chưa có mô tả', style: TextStyle(color: c.textPrimary, fontSize: 11)),
+          padding: const EdgeInsets.all(AppSpace.sm),
+          decoration: BoxDecoration(
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: c.border, width: 1),
+          ),
+          child: Text(widget.metaDesc.isNotEmpty ? widget.metaDesc : 'Chưa có mô tả', style: t.label.copyWith(color: c.text)),
         ),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         // Hashtags
-        Text('Hashtags Xu Hướng:', style: TextStyle(color: c.textSecondary, fontSize: 10.5)),
-        const SizedBox(height: 4),
+        Text('Hashtags Xu Hướng:', style: t.label.copyWith(color: c.textSecondary)),
+        const SizedBox(height: AppSpace.xs),
         Wrap(
-          spacing: 5,
+          spacing: AppSpace.xs,
           children: widget.metaHashtags.map((tag) => Chip(
-            label: Text(tag, style: TextStyle(fontSize: 10, color: c.primary)),
-            backgroundColor: c.surfaceLight,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            label: Text(tag, style: t.caption.copyWith(color: c.accentText)),
+            backgroundColor: c.surfaceRaised,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           )).toList(),
         ),
 
-        const SizedBox(height: 12),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: c.primary,
-            foregroundColor: c.primaryText,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-            minimumSize: const Size(0, 26),
-          ),
-          icon: const Icon(Icons.copy, size: 13),
-          label: const Text('📋 Sao Chép Toàn Bộ Metadata', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600)),
+        const SizedBox(height: AppSpace.md),
+        AppButton.primary(
+          icon: Icons.copy_outlined,
+          label: '📋 Sao Chép Toàn Bộ Metadata',
+          height: AppSize.control,
+          fontSize: 11,
           onPressed: () {
             final all = '${widget.metaTitle}\n\n${widget.metaDesc}\n\n${widget.metaHashtags.join(" ")}';
             Clipboard.setData(ClipboardData(text: all));
@@ -273,18 +253,19 @@ class _PropertiesInspectorWidgetState extends State<PropertiesInspectorWidget> {
   }
 
   Widget _buildInfoRow(String label, String value) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 10.5)),
+          Text(label, style: t.label.copyWith(color: c.textSecondary)),
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: TextStyle(color: c.textPrimary, fontSize: 10.5, fontWeight: FontWeight.w600),
+              style: t.label.copyWith(color: c.text, fontWeight: FontWeight.w600),
               overflow: TextOverflow.ellipsis,
             ),
           ),

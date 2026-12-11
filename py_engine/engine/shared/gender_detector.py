@@ -1,8 +1,5 @@
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-import numpy as np
-import soundfile as sf
-from scipy.signal import fftconvolve
 
 
 class GenderDetector:
@@ -49,6 +46,10 @@ class GenderDetector:
             return default_res
 
         try:
+            import numpy as np
+            import soundfile as sf
+            from scipy.signal import fftconvolve
+
             info = sf.info(str(audio_path))
             sr = info.samplerate
             total_duration = info.duration
@@ -174,6 +175,8 @@ class GenderDetector:
         """
         if not segments:
             return {"speaker_profiles": {}}
+
+        import numpy as np
 
         raw_features = []
         valid_indices = []

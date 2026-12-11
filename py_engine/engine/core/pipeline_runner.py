@@ -1,3 +1,4 @@
+import contextvars
 import json
 import logging
 import warnings
@@ -10,8 +11,14 @@ warnings.filterwarnings("ignore")
 from rich.console import Console
 from rich.logging import RichHandler
 
-from engine.core.job_state import JobState
+from engine.core.job_state import JobState, active_job_scope
 from engine.core.step_base import StepBase
+from engine.shared.process_guardian import (
+    CancelToken,
+    JobCancelledError,
+    get_active_cancel_token,
+    set_active_cancel_token,
+)
 
 console = Console()
 logging.basicConfig(
@@ -53,7 +60,7 @@ STEP_CONFIG_KEYS = {
     "s11_subtitle_render": ["show_subtitle", "video_bitrate"],
     "s12_tts": ["tts", "tts_voice", "tts_voice_volume", "tts_speed_factor", "tts_delay_sec", "enable_gender_tts", "tts_voice_male", "tts_voice_female"],
     "s13_audio_mix": ["tts_voice", "music_volume", "ambient_volume", "tts_voice_volume", "original_voice_volume"],
-    "s14_encode": ["output_suffix", "output_dir", "duration", "video_bitrate"]
+    "s14_encode": ["output_suffix", "output_dir", "duration", "video_bitrate", "video_codec", "video_denoise"]
 }
 
 
@@ -100,17 +107,25 @@ class PipelineRunner:
         steps: List[StepBase],
         on_log: Optional[Callable[[str, str, str], None]] = None,
         on_step_status: Optional[Callable[[str, str, Optional[float]], None]] = None,
-        emit_json: bool = False
+        emit_json: bool = False,
+        cancel_token: Optional[CancelToken] = None,
+        event_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        log_callback: Optional[Callable[[str, str, str], None]] = None,
     ):
         self.steps = steps
         self.on_log = on_log
         self.on_step_status = on_step_status
         self.emit_json = emit_json
+        self.cancel_token = cancel_token
+        self.event_callback = event_callback
+        self.log_callback = log_callback
 
     def _log(self, step_id: str, message: str, level: str = "info"):
+        if self.log_callback:
+            self.log_callback(step_id, message, level)
         if self.on_log:
             self.on_log(step_id, message, level)
-        elif self.emit_json:
+        if not self.log_callback and not self.on_log and self.emit_json:
             print(json.dumps({
                 "type": "log",
                 "step_id": step_id,
@@ -119,9 +134,16 @@ class PipelineRunner:
             }), flush=True)
 
     def _step_status(self, step_id: str, status: str, progress: Optional[float] = None):
+        if self.event_callback:
+            self.event_callback({
+                "type": "step_status",
+                "step_id": step_id,
+                "status": status,
+                "progress": progress,
+            })
         if self.on_step_status:
             self.on_step_status(step_id, status, progress)
-        elif self.emit_json:
+        if not self.event_callback and not self.on_step_status and self.emit_json:
             print(json.dumps({
                 "type": "step_status",
                 "step_id": step_id,
@@ -129,9 +151,26 @@ class PipelineRunner:
                 "progress": progress
             }), flush=True)
 
-    def run(self, job_state: JobState, config: dict) -> bool:
+    def run(
+        self,
+        job_state: JobState,
+        config: dict,
+        cancel_token: Optional[CancelToken] = None,
+        event_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+        log_callback: Optional[Callable[[str, str, str], None]] = None,
+    ) -> bool:
         from engine.core.config_adapter import wrap_config
         config = wrap_config(config)
+
+        prev_event_cb = self.event_callback
+        prev_log_cb = self.log_callback
+        if event_callback is not None:
+            self.event_callback = event_callback
+        if log_callback is not None:
+            self.log_callback = log_callback
+
+        effective_token = cancel_token or self.cancel_token or get_active_cancel_token()
+        ctx_tok = set_active_cancel_token(effective_token) if effective_token is not None else None
 
         if not self.emit_json:
             logger.info(f"Starting pipeline execution for job: [bold green]{job_state.job_id}[/bold green]")
@@ -188,7 +227,10 @@ class PipelineRunner:
                         candidate_sub_downstream.extend(["s12_tts", "s13_audio_mix"])
 
                     if not file_modified_reason and step_id in candidate_sub_downstream:
-                        for f_name in ["s08_translation.json", "s07_transcript.json"]:
+                        files_to_check = ["s08_translation.json", "s07_transcript.json"]
+                        if step_id != "s08c_timing":
+                            files_to_check.insert(0, "s08c_timing.json")
+                        for f_name in files_to_check:
                             f_path = job_state.job_dir / f_name
                             if f_path.exists() and f_path.stat().st_mtime > step_ts + 0.1:
                                 file_modified_reason = f"phát hiện file '{f_name}' được sửa thủ công"
@@ -229,63 +271,144 @@ class PipelineRunner:
         enable_dual_track = bool(config.get("enable_dual_track", True))
         bg_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sub_video_dual_track")
         bg_futures: Dict[str, Future] = {}
+        bg_cancel_token = CancelToken()
+        if effective_token is not None and hasattr(effective_token, "add_cancel_callback"):
+            effective_token.add_cancel_callback(bg_cancel_token.cancel)
 
         inpaint_step = next((s for s in self.steps if s.step_id == "s10_inpaint"), None)
 
+        def _maybe_evict_models(sid: str):
+            if sid in ("s10_inpaint", "s14_encode"):
+                try:
+                    from engine.cli.worker_daemon import evict_models_if_low_memory
+                    evict_models_if_low_memory()
+                except Exception:
+                    pass
+
         def _try_dispatch_dual_track():
             if not enable_dual_track or not inpaint_step:
+                return
+            if effective_token is not None and effective_token.is_cancelled():
                 return
             if "s10_inpaint" in bg_futures or job_state.is_step_done("s10_inpaint"):
                 return
             # Check if all dependencies of s10_inpaint are completed
             if all(job_state.is_step_done(dep) for dep in inpaint_step.depends_on):
                 def _bg_worker():
-                    sid = inpaint_step.step_id
-                    keys = getattr(inpaint_step, "STEP_CONFIG_KEYS", STEP_CONFIG_KEYS.get(sid, []))
-                    if not self.emit_json:
-                        console.print(f"[bold cyan][⚡ Dual-Track][/bold cyan] Khởi động ngầm {sid}...")
-                    self._log(sid, f"[Dual-Track] Bắt đầu xử lý ngầm {sid}...", "info")
-                    self._step_status(sid, "running")
-                    job_state.set_step_status(sid, "running")
-                    out = inpaint_step.run(job_state.job_dir, config, job_state)
-                    inpaint_step.mark_done(job_state.job_dir)
-                    snapshot = {k: config.get(k) for k in keys if k in config}
-                    with job_state._lock:
-                        if sid not in job_state.data["steps"]:
-                            job_state.data["steps"][sid] = {}
-                        job_state.data["steps"][sid]["config"] = snapshot
-                    job_state.set_step_status(sid, "done", output=out)
-                    if not self.emit_json:
-                        console.print(f"[bold green][✓ Dual-Track][/bold green] Hoàn tất {sid} ngầm thành công.")
-                    self._log(sid, f"[Dual-Track] Hoàn tất {sid} ngầm thành công", "success")
-                    self._step_status(sid, "done", 1.0)
-                    return out
-
-                bg_futures["s10_inpaint"] = bg_executor.submit(_bg_worker)
-
-        try:
-            # Check immediately before loop in case upstream dependencies are already done (e.g. cached)
-            _try_dispatch_dual_track()
-
-            for step in self.steps:
-                step_id = step.step_id
-                relevant_keys = getattr(step, "STEP_CONFIG_KEYS", STEP_CONFIG_KEYS.get(step_id, []))
-
-                # If this step was dispatched in background (Dual-Track), await its result
-                if step_id in bg_futures:
-                    fut = bg_futures[step_id]
-                    if not fut.done():
-                        if not self.emit_json:
-                            console.print(f"[yellow][⏳] Đang đợi tác vụ ngầm {step_id} hoàn tất...[/yellow]")
-                        self._log(step_id, f"Đang đợi tác vụ ngầm {step_id} hoàn tất...", "info")
+                    set_active_cancel_token(bg_cancel_token)
                     try:
-                        output = fut.result()
+                        bg_cancel_token.raise_if_cancelled()
+                        sid = inpaint_step.step_id
+                        _maybe_evict_models(sid)
+                        keys = getattr(inpaint_step, "STEP_CONFIG_KEYS", STEP_CONFIG_KEYS.get(sid, []))
                         if not self.emit_json:
-                            console.print(f"[bold green][✓] {step_id} completed successfully (via Dual-Track).[/bold green]")
+                            console.print(f"[bold cyan][⚡ Dual-Track][/bold cyan] Khởi động ngầm {sid}...")
+                        self._log(sid, f"[Dual-Track] Bắt đầu xử lý ngầm {sid}...", "info")
+                        self._step_status(sid, "running")
+                        job_state.set_step_status(sid, "running")
+                        out = inpaint_step.run(job_state.job_dir, config, job_state)
+                        inpaint_step.mark_done(job_state.job_dir)
+                        snapshot = {k: config.get(k) for k in keys if k in config}
+                        with job_state._lock:
+                            if sid not in job_state.data["steps"]:
+                                job_state.data["steps"][sid] = {}
+                            job_state.data["steps"][sid]["config"] = snapshot
+                        job_state.set_step_status(sid, "done", output=out)
+                        if not self.emit_json:
+                            console.print(f"[bold green][✓ Dual-Track][/bold green] Hoàn tất {sid} ngầm thành công.")
+                        self._log(sid, f"[Dual-Track] Hoàn tất {sid} ngầm thành công", "success")
+                        self._step_status(sid, "done", 1.0)
+                        return out
+                    finally:
+                        set_active_cancel_token(None)
+
+                ctx = contextvars.copy_context()
+                bg_futures["s10_inpaint"] = bg_executor.submit(ctx.run, _bg_worker)
+
+        with active_job_scope(job_state.job_id, job_state.job_dir):
+            try:
+                # Check immediately before loop in case upstream dependencies are already done (e.g. cached)
+                _try_dispatch_dual_track()
+
+                for step in self.steps:
+                    if effective_token is not None:
+                        effective_token.raise_if_cancelled()
+
+                    step_id = step.step_id
+                    relevant_keys = getattr(step, "STEP_CONFIG_KEYS", STEP_CONFIG_KEYS.get(step_id, []))
+
+                    # If this step was dispatched in background (Dual-Track), await its result
+                    if step_id in bg_futures:
+                        fut = bg_futures[step_id]
+                        if not fut.done():
+                            if not self.emit_json:
+                                console.print(f"[yellow][⏳] Đang đợi tác vụ ngầm {step_id} hoàn tất...[/yellow]")
+                            self._log(step_id, f"Đang đợi tác vụ ngầm {step_id} hoàn tất...", "info")
+                        try:
+                            output = fut.result()
+                            if not self.emit_json:
+                                console.print(f"[bold green][✓] {step_id} completed successfully (via Dual-Track).[/bold green]")
+                            _try_dispatch_dual_track()
+                            continue
+                        except JobCancelledError:
+                            raise
+                        except Exception as e:
+                            error_msg = f"Step '{step_id}' failed in background: {str(e)}"
+                            if not self.emit_json:
+                                logger.exception(error_msg)
+                            self._log(step_id, error_msg, "error")
+                            self._step_status(step_id, "failed")
+                            job_state.set_step_status(step_id, "failed", error=error_msg)
+                            job_state.mark_failed(error_msg)
+                            return False
+
+                    # Check dependencies
+                    for dep in step.depends_on:
+                        if not job_state.is_step_done(dep):
+                            error_msg = f"Step '{step_id}' dependency '{dep}' is not completed."
+                            if not self.emit_json:
+                                logger.error(f"[bold red]Pipeline Error:[/bold red] {error_msg}")
+                            self._log(step_id, error_msg, "error")
+                            self._step_status(step_id, "failed")
+                            job_state.mark_failed(error_msg)
+                            return False
+
+                    # Check if step can be skipped
+                    if step.can_skip(job_state.job_dir) and job_state.is_step_done(step_id):
+                        if not self.emit_json:
+                            console.print(f"[bold blue][✓] {step_id}[/bold blue] (cached)")
+                        self._log(step_id, "Đã hoàn thành trước đó (dùng cache)", "info")
+                        self._step_status(step_id, "done", 1.0)
                         _try_dispatch_dual_track()
                         continue
+
+                    if not self.emit_json:
+                        console.print(f"[yellow][→] Executing {step_id}...[/yellow]")
+                    self._log(step_id, f"Bắt đầu xử lý {step_id}...", "info")
+                    self._step_status(step_id, "running")
+                    job_state.set_step_status(step_id, "running")
+                    _maybe_evict_models(step_id)
+
+                    try:
+                        output = step.run(job_state.job_dir, config, job_state)
+                        step.mark_done(job_state.job_dir)
+                        step_cfg_snapshot = {k: config.get(k) for k in relevant_keys if k in config}
+                        with job_state._lock:
+                            if step_id not in job_state.data["steps"]:
+                                job_state.data["steps"][step_id] = {}
+                            job_state.data["steps"][step_id]["config"] = step_cfg_snapshot
+                        job_state.set_step_status(step_id, "done", output=output)
+                        if not self.emit_json:
+                            console.print(f"[bold green][✓] {step_id} completed successfully.[/bold green]")
+                        self._log(step_id, f"Hoàn thành {step_id} thành công", "success")
+                        self._step_status(step_id, "done", 1.0)
+
+                        # Trigger dual-track background tasks if dependencies are now met
+                        _try_dispatch_dual_track()
+                    except JobCancelledError:
+                        raise
                     except Exception as e:
-                        error_msg = f"Step '{step_id}' failed in background: {str(e)}"
+                        error_msg = f"Step '{step_id}' failed: {str(e)}"
                         if not self.emit_json:
                             logger.exception(error_msg)
                         self._log(step_id, error_msg, "error")
@@ -294,62 +417,22 @@ class PipelineRunner:
                         job_state.mark_failed(error_msg)
                         return False
 
-                # Check dependencies
-                for dep in step.depends_on:
-                    if not job_state.is_step_done(dep):
-                        error_msg = f"Step '{step_id}' dependency '{dep}' is not completed."
-                        if not self.emit_json:
-                            logger.error(f"[bold red]Pipeline Error:[/bold red] {error_msg}")
-                        self._log(step_id, error_msg, "error")
-                        self._step_status(step_id, "failed")
-                        job_state.mark_failed(error_msg)
-                        return False
-
-                # Check if step can be skipped
-                if step.can_skip(job_state.job_dir) and job_state.is_step_done(step_id):
-                    if not self.emit_json:
-                        console.print(f"[bold blue][✓] {step_id}[/bold blue] (cached)")
-                    self._log(step_id, "Đã hoàn thành trước đó (dùng cache)", "info")
-                    self._step_status(step_id, "done", 1.0)
-                    _try_dispatch_dual_track()
-                    continue
-
+                job_state.mark_completed()
                 if not self.emit_json:
-                    console.print(f"[yellow][→] Executing {step_id}...[/yellow]")
-                self._log(step_id, f"Bắt đầu xử lý {step_id}...", "info")
-                self._step_status(step_id, "running")
-                job_state.set_step_status(step_id, "running")
-
-                try:
-                    output = step.run(job_state.job_dir, config, job_state)
-                    step.mark_done(job_state.job_dir)
-                    step_cfg_snapshot = {k: config.get(k) for k in relevant_keys if k in config}
-                    with job_state._lock:
-                        if step_id not in job_state.data["steps"]:
-                            job_state.data["steps"][step_id] = {}
-                        job_state.data["steps"][step_id]["config"] = step_cfg_snapshot
-                    job_state.set_step_status(step_id, "done", output=output)
-                    if not self.emit_json:
-                        console.print(f"[bold green][✓] {step_id} completed successfully.[/bold green]")
-                    self._log(step_id, f"Hoàn thành {step_id} thành công", "success")
-                    self._step_status(step_id, "done", 1.0)
-
-                    # Trigger dual-track background tasks if dependencies are now met
-                    _try_dispatch_dual_track()
-                except Exception as e:
-                    error_msg = f"Step '{step_id}' failed: {str(e)}"
-                    if not self.emit_json:
-                        logger.exception(error_msg)
-                    self._log(step_id, error_msg, "error")
-                    self._step_status(step_id, "failed")
-                    job_state.set_step_status(step_id, "failed", error=error_msg)
-                    job_state.mark_failed(error_msg)
-                    return False
-
-            job_state.mark_completed()
-            if not self.emit_json:
-                console.print(f"[bold green]🎉 Pipeline completed for job {job_state.job_id}![/bold green]")
-            self._log("pipeline", f"Hoàn tất toàn bộ pipeline cho job {job_state.job_id}!", "success")
-            return True
-        finally:
-            bg_executor.shutdown(wait=False)
+                    console.print(f"[bold green]🎉 Pipeline completed for job {job_state.job_id}![/bold green]")
+                self._log("pipeline", f"Hoàn tất toàn bộ pipeline cho job {job_state.job_id}!", "success")
+                return True
+            except JobCancelledError:
+                job_state.mark_failed("Cancelled")
+                self._log("pipeline", f"Đã hủy job {job_state.job_id}", "warning")
+                raise
+            finally:
+                if effective_token is not None and hasattr(effective_token, "remove_cancel_callback"):
+                    effective_token.remove_cancel_callback(bg_cancel_token.cancel)
+                if any(not fut.done() for fut in bg_futures.values()):
+                    bg_cancel_token.cancel()
+                bg_executor.shutdown(wait=True)
+                if ctx_tok is not None:
+                    set_active_cancel_token(None)
+                self.event_callback = prev_event_cb
+                self.log_callback = prev_log_cb

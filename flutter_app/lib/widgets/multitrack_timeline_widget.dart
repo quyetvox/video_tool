@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
-import '../core/app_colors.dart';
 import '../core/providers.dart';
 import '../core/studio_state_notifier.dart';
 import '../core/thumbnail_service.dart';
 import '../models/studio_state.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/time_format_utils.dart';
 import 'app_kit.dart';
 
@@ -58,78 +59,79 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
     final isCompositeMode = toolMode == StudioToolMode.composite;
     final effectiveDuration = widget.duration > 0 ? widget.duration : 100.0;
     final isMergeMode = toolMode == StudioToolMode.merge;
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
       decoration: BoxDecoration(
-        color: c.surfaceDark,
+        color: c.inset,
         border: Border(top: BorderSide(color: c.border, width: 1)),
       ),
       child: Column(
         children: [
           // ── Toolbar: Modes, Presets, Zoom Controls ───────────────────────
           Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            height: AppSize.bar,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             decoration: BoxDecoration(
               color: c.surface,
-              border: Border(bottom: BorderSide(color: c.borderSubtle)),
+              border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
                 // Mode Switchers using Global AppSegmentButton
                 AppSegmentButton(
-                  icon: Icons.content_cut,
+                  icon: Icons.content_cut_outlined,
                   label: 'Cắt bỏ rác',
                   shortcutKey: '(C)',
                   isSelected: toolMode == StudioToolMode.cut,
-                  activeColor: c.statusFailed,
+                  activeColor: c.trackCut,
                   onTap: () => ref.read(studioToolModeProvider.notifier).state = StudioToolMode.cut,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
                 AppSegmentButton(
-                  icon: Icons.splitscreen,
+                  icon: Icons.splitscreen_outlined,
                   label: 'Chia clip',
                   shortcutKey: '(S)',
                   isSelected: toolMode == StudioToolMode.split,
-                  activeColor: c.primary,
+                  activeColor: c.accent,
                   onTap: () => ref.read(studioToolModeProvider.notifier).state = StudioToolMode.split,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
                 AppSegmentButton(
-                  icon: Icons.layers,
+                  icon: Icons.layers_outlined,
                   label: 'Ghép video',
                   shortcutKey: '(M)',
                   isSelected: toolMode == StudioToolMode.merge,
-                  activeColor: c.statusCompleted,
+                  activeColor: c.success,
                   onTap: () => ref.read(studioToolModeProvider.notifier).state = StudioToolMode.merge,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
                 AppSegmentButton(
                   icon: Icons.movie_edit,
                   label: 'Biên tập đa lớp',
                   isSelected: toolMode == StudioToolMode.composite,
-                  activeColor: const Color(0xFFA855F7),
+                  activeColor: c.ai,
                   onTap: () => ref.read(studioToolModeProvider.notifier).state = StudioToolMode.composite,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
 
                 if (isCompositeMode) ...[
                   VerticalDivider(width: 1, indent: 8, endIndent: 8, color: c.border),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   AppActionButton(
                     icon: Icons.add_photo_alternate_outlined,
                     label: '+ Track Lớp Phủ',
                     color: c.info,
-                    fontSize: 10.5,
+                    fontSize: 11,
                     onPressed: () => studioNotifier.addOverlayTrack(),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
                   AppActionButton(
-                    icon: Icons.blur_on,
+                    icon: Icons.blur_on_outlined,
                     label: '+ Che Mờ',
-                    color: const Color(0xFFEF4444),
-                    fontSize: 10.5,
+                    color: c.trackCut,
+                    fontSize: 11,
                     onPressed: () {
                       final start = widget.currentTime.clamp(0.0, effectiveDuration - 2.0);
                       final end = (start + 5.0).clamp(start + 0.5, effectiveDuration);
@@ -139,12 +141,12 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                       );
                     },
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
                   AppActionButton(
                     icon: Icons.library_music_outlined,
                     label: '+ Track Âm Thanh',
-                    color: const Color(0xFF34D399),
-                    fontSize: 10.5,
+                    color: c.trackAudio,
+                    fontSize: 11,
                     onPressed: () => studioNotifier.addAudioTrack(),
                   ),
                 ],
@@ -153,59 +155,68 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
 
                 // Global AppIconButton for Undo / Redo
                 AppIconButton(
-                  icon: Icons.undo,
+                  icon: Icons.undo_outlined,
                   tooltip: 'Hoàn tác (Ctrl+Z)',
-                  color: studioNotifier.canUndo ? c.textPrimary : c.textMuted,
+                  color: studioNotifier.canUndo ? c.text : c.textMuted,
                   onPressed: studioNotifier.canUndo ? () => studioNotifier.undo() : null,
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: AppSpace.xxs),
                 AppIconButton(
-                  icon: Icons.redo,
+                  icon: Icons.redo_outlined,
                   tooltip: 'Làm lại (Ctrl+Shift+Z)',
-                  color: studioNotifier.canRedo ? c.textPrimary : c.textMuted,
+                  color: studioNotifier.canRedo ? c.text : c.textMuted,
                   onPressed: studioNotifier.canRedo ? () => studioNotifier.redo() : null,
                 ),
 
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 VerticalDivider(width: 1, indent: 8, endIndent: 8, color: c.border),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
 
                 // Zoom controls
                 IconButton(
-                  icon: Icon(Icons.remove, size: 12, color: c.textSecondary),
+                  icon: Icon(Icons.remove_outlined, size: 14, color: c.textSecondary),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                  constraints: const BoxConstraints(minWidth: AppSize.compact, minHeight: AppSize.compact),
                   tooltip: 'Thu nhỏ timeline (-)',
                   onPressed: () => _handleZoomChange(_zoomLevel - 0.5),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
-                    color: c.surfaceLight,
-                    borderRadius: BorderRadius.circular(4),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                   child: Text(
                     '${(_zoomLevel * 100).toInt()}%',
-                    style: TextStyle(color: c.primary, fontSize: 9.5, fontWeight: FontWeight.w600),
+                    style: t.mono(size: 10, color: c.accentText, weight: FontWeight.w600),
                   ),
                 ),
                 IconButton(
-                  icon: Icon(Icons.add, size: 12, color: c.textSecondary),
+                  icon: Icon(Icons.add_outlined, size: 14, color: c.textSecondary),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                  constraints: const BoxConstraints(minWidth: AppSize.compact, minHeight: AppSize.compact),
                   tooltip: 'Phóng to timeline (+)',
                   onPressed: () => _handleZoomChange(_zoomLevel + 0.5),
                 ),
-                const SizedBox(width: 4),
-                TextButton(
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                    minimumSize: Size.zero,
-                    backgroundColor: _zoomLevel == 1.0 ? c.primary.withOpacity(0.15) : c.surfaceLight,
-                    foregroundColor: _zoomLevel == 1.0 ? c.primary : c.textSecondary,
+                const SizedBox(width: AppSpace.xs),
+                InkWell(
+                  onTap: () => _handleZoomChange(1.0),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+                    decoration: BoxDecoration(
+                      color: _zoomLevel == 1.0 ? c.accent.tint() : c.surfaceRaised,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: _zoomLevel == 1.0 ? c.accent.tint(0.28) : c.border),
+                    ),
+                    child: Text(
+                      'Fit',
+                      style: t.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: _zoomLevel == 1.0 ? c.accentText : c.textSecondary,
+                      ),
+                    ),
                   ),
-                  onPressed: () => _handleZoomChange(1.0),
-                  child: const Text('Fit', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -228,12 +239,12 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                       Container(
                         height: 22,
                         decoration: BoxDecoration(
-                          color: c.surfaceDark,
+                          color: c.inset,
                           border: Border(bottom: BorderSide(color: c.border)),
                         ),
                         alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text('Tracks', style: TextStyle(color: c.textMuted, fontSize: 9.5, fontWeight: FontWeight.w600)),
+                        padding: const EdgeInsets.only(left: AppSpace.sm),
+                        child: Text('Tracks', style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600)),
                       ),
 
                       // Track 1: Video gốc
@@ -241,7 +252,7 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                         height: 48,
                         title: isMergeMode ? 'Chuỗi video' : 'Video gốc',
                         icon: Icons.movie_outlined,
-                        color: AppColors.primary,
+                        color: c.trackVideo,
                         hasMute: true,
                         isMuted: studioState.mixState.origMuted,
                         onToggleMute: () => studioNotifier.toggleMuteVideo(),
@@ -255,10 +266,10 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                             height: 36,
                             title: track.name,
                             icon: Icons.image_outlined,
-                            color: const Color(0xFF38BDF8),
+                            color: c.info,
                             tag: '+ Ảnh',
                             secondaryTag: '+ Mờ',
-                            secondaryTagColor: const Color(0xFFEF4444),
+                            secondaryTagColor: c.trackCut,
                             isSelected: isTrackSelected,
                             onHeaderTap: () => studioNotifier.selectTrack(track.id),
                             onTagTap: () => _pickAndAddOverlayImage(context, track.id, effectiveDuration),
@@ -288,7 +299,7 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                             height: 36,
                             title: track.name,
                             icon: Icons.music_note_outlined,
-                            color: const Color(0xFF34D399),
+                            color: c.trackAudio,
                             tag: '+ Âm thanh',
                             isSelected: isTrackSelected,
                             hasMute: true,
@@ -307,7 +318,7 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                           height: 34,
                           title: 'Subtitle',
                           icon: Icons.subtitles_outlined,
-                          color: const Color(0xFFFACC15),
+                          color: c.trackSubtitle,
                           tag: '+ Sub',
                           onTagTap: () => _addQuickSubtitle(effectiveDuration),
                         ),
@@ -379,25 +390,27 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                         },
                                         child: Container(
                                           height: 22,
-                                          decoration: const BoxDecoration(
-                                            color: AppColors.surfaceDark,
-                                            border: Border(bottom: BorderSide(color: AppColors.border)),
+                                          decoration: BoxDecoration(
+                                            color: c.inset,
+                                            border: Border(bottom: BorderSide(color: c.border)),
                                           ),
                                           child: CustomPaint(
                                             size: Size(canvasWidth, 22),
                                             painter: _TimelineRulerPainter(
                                               duration: effectiveDuration,
                                               canvasWidth: canvasWidth,
+                                              borderColor: c.border,
+                                              textStyle: t.mono(size: 10, color: c.textMuted),
                                             ),
                                           ),
                                         ),
                                       ),
 
-                                        // Track 1: Video Track with Thumbnail Strip & Split/Merge Blocks
+                                        // Track 1: Video gốc with Thumbnail Strip & Split/Merge Blocks
                                         Container(
                                           height: 48,
                                           decoration: BoxDecoration(
-                                            border: Border(bottom: BorderSide(color: c.borderSubtle)),
+                                            border: Border(bottom: BorderSide(color: c.border)),
                                           ),
                                           child: Stack(
                                             children: [
@@ -415,9 +428,9 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                     child: Container(
                                                       margin: const EdgeInsets.symmetric(horizontal: 1),
                                                       decoration: BoxDecoration(
-                                                        color: const Color(0xFF8B5CF6).withOpacity(0.2),
-                                                        borderRadius: BorderRadius.circular(4),
-                                                        border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.8), width: 1.2),
+                                                        color: c.trackVideo.tint(0.2),
+                                                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                                                        border: Border.all(color: c.trackVideo.tint(0.8), width: 1),
                                                       ),
                                                       clipBehavior: Clip.antiAlias,
                                                       child: Stack(
@@ -426,12 +439,15 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                           if (selectedVideo != null)
                                                             _buildThumbnailStrip(selectedVideo.fullPath, seg.end - seg.start, segW, startSec: seg.start),
                                                           Container(
-                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                                                             alignment: Alignment.topLeft,
-                                                            color: Colors.black38,
+                                                            color: c.canvasBg.tint(0.4),
                                                             child: Text(
                                                               '🎬 ${seg.name}',
-                                                              style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
+                                                              style: t.caption.copyWith(
+                                                                color: Colors.white, // ui-exempt: video strip label over thumbnail
+                                                                fontWeight: FontWeight.w600,
+                                                              ),
                                                             ),
                                                           ),
                                                         ],
@@ -448,9 +464,9 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                   child: Container(
                                                     margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 1),
                                                     decoration: BoxDecoration(
-                                                      color: const Color(0xFF8B5CF6).withOpacity(0.2),
-                                                      borderRadius: BorderRadius.circular(4),
-                                                      border: Border.all(color: const Color(0xFF8B5CF6).withOpacity(0.6)),
+                                                      color: c.trackVideo.tint(0.2),
+                                                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                                                      border: Border.all(color: c.trackVideo.tint(0.6)),
                                                     ),
                                                     clipBehavior: Clip.antiAlias,
                                                     child: Stack(
@@ -458,12 +474,15 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                       children: [
                                                         _buildThumbnailStrip(selectedVideo.fullPath, effectiveDuration, canvasWidth),
                                                         Container(
-                                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                                                           alignment: Alignment.topLeft,
-                                                          color: Colors.black26,
+                                                          color: c.canvasBg.tint(0.35),
                                                           child: Text(
                                                             '🎬 Video gốc (${TimeFormatUtils.formatShortTime(effectiveDuration)})',
-                                                            style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.bold),
+                                                            style: t.label.copyWith(
+                                                              color: Colors.white, // ui-exempt: video strip label over thumbnail
+                                                              fontWeight: FontWeight.w600,
+                                                            ),
                                                           ),
                                                         ),
                                                       ],
@@ -502,25 +521,22 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                       onHorizontalDragCancel: () => _junkDragStartX = null,
                                                       child: Container(
                                                         decoration: BoxDecoration(
-                                                          color: const Color(0xFFEF4444).withOpacity(0.35),
-                                                          borderRadius: BorderRadius.circular(4),
-                                                          border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
-                                                          boxShadow: [
-                                                            BoxShadow(
-                                                              color: const Color(0xFFEF4444).withOpacity(0.3),
-                                                              blurRadius: 6,
-                                                            ),
-                                                          ],
+                                                          color: c.trackCut.tint(0.35),
+                                                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                                                          border: Border.all(color: c.trackCut, width: 1.5),
                                                         ),
-                                                        child: const Center(
+                                                        child: Center(
                                                           child: Row(
                                                             mainAxisSize: MainAxisSize.min,
                                                             children: [
-                                                              Icon(Icons.content_cut, size: 12, color: Colors.white),
-                                                              SizedBox(width: 4),
+                                                              const Icon(Icons.content_cut_outlined, size: 12, color: Colors.white), // ui-exempt: timeline cut slice label
+                                                              const SizedBox(width: AppSpace.xs),
                                                               Text(
                                                                 'Đoạn rác',
-                                                                style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                                                style: t.caption.copyWith(
+                                                                  color: Colors.white, // ui-exempt: timeline cut slice label
+                                                                  fontWeight: FontWeight.w600,
+                                                                ),
                                                               ),
                                                             ],
                                                           ),
@@ -553,12 +569,12 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                           onHorizontalDragEnd: (_) => _junkDragStartX = null,
                                                           onHorizontalDragCancel: () => _junkDragStartX = null,
                                                           child: Container(
-                                                            decoration: const BoxDecoration(
-                                                              color: Color(0xFFEF4444),
-                                                              borderRadius: BorderRadius.horizontal(left: Radius.circular(3)),
+                                                            decoration: BoxDecoration(
+                                                              color: c.trackCut,
+                                                              borderRadius: const BorderRadius.horizontal(left: Radius.circular(AppRadius.chip)),
                                                             ),
                                                             child: const Center(
-                                                              child: Icon(Icons.drag_indicator, size: 8, color: Colors.white),
+                                                              child: Icon(Icons.drag_indicator, size: 8, color: Colors.white), // ui-exempt: timeline resize handle icon
                                                             ),
                                                           ),
                                                         ),
@@ -590,12 +606,12 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                           onHorizontalDragEnd: (_) => _junkDragStartX = null,
                                                           onHorizontalDragCancel: () => _junkDragStartX = null,
                                                           child: Container(
-                                                            decoration: const BoxDecoration(
-                                                              color: Color(0xFFEF4444),
-                                                              borderRadius: BorderRadius.horizontal(right: Radius.circular(3)),
+                                                            decoration: BoxDecoration(
+                                                              color: c.trackCut,
+                                                              borderRadius: const BorderRadius.horizontal(right: Radius.circular(AppRadius.chip)),
                                                             ),
                                                             child: const Center(
-                                                              child: Icon(Icons.drag_indicator, size: 8, color: Colors.white),
+                                                              child: Icon(Icons.drag_indicator, size: 8, color: Colors.white), // ui-exempt: timeline resize handle icon
                                                             ),
                                                           ),
                                                         ),
@@ -615,7 +631,7 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                   bottom: 0,
                                                   child: Container(
                                                     width: 2,
-                                                    color: const Color(0xFF38BDF8),
+                                                    color: c.info,
                                                   ),
                                                 );
                                               }),
@@ -640,8 +656,8 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                 final clipW = (endX - startX).clamp(12.0, canvasWidth - startX);
                                                 final isSelected = studioState.selectedClipId == cClip.id;
                                                 final isClipInpaint = cClip.isInpaint;
-                                                final clipColor = isClipInpaint ? const Color(0xFF7F1D1D) : const Color(0xFF0369A1);
-                                                final accentColor = isClipInpaint ? const Color(0xFFEF4444) : const Color(0xFF38BDF8);
+                                                final clipColor = isClipInpaint ? c.trackCut : c.info;
+                                                final accentColor = isClipInpaint ? c.trackCut : c.info;
                                                 final title = isClipInpaint
                                                     ? (cClip.inpaintEngine == 'box_color'
                                                         ? '🧹 Hộp màu'
@@ -682,8 +698,8 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                             canvasWidth: canvasWidth,
                                             effectiveDuration: effectiveDuration,
                                             selectedClipId: studioState.selectedClipId,
-                                            color: const Color(0xFF065F46),
-                                            accentColor: const Color(0xFF34D399),
+                                            color: c.trackAudio,
+                                            accentColor: c.trackAudio,
                                             icon: '🎵',
                                             onSelect: (id) => studioNotifier.selectClip(id),
                                             onMove: (id, start) => studioNotifier.moveAudioClip(id, start, effectiveDuration),
@@ -713,8 +729,8 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                                 startX: startX,
                                                 width: subW,
                                                 trackHeight: 30,
-                                                color: const Color(0xFFCA8A04),
-                                                accentColor: const Color(0xFFFACC15),
+                                                color: c.trackSubtitle,
+                                                accentColor: c.trackSubtitle,
                                                 title: sub.textTrans.isNotEmpty ? sub.textTrans : (sub.textOrig.isNotEmpty ? sub.textOrig : 'Phụ đề'),
                                                 isSelected: isSelected,
                                                 canvasWidth: canvasWidth,
@@ -754,17 +770,14 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                                           children: [
                                             Container(
                                               width: 2,
-                                              color: const Color(0xFFEF4444),
+                                              color: c.danger,
                                             ),
                                             Container(
                                               width: 12,
                                               height: 12,
-                                              decoration: const BoxDecoration(
-                                                color: Color(0xFFEF4444),
+                                              decoration: BoxDecoration(
+                                                color: c.danger,
                                                 shape: BoxShape.circle,
-                                                boxShadow: [
-                                                  BoxShadow(color: Colors.black45, blurRadius: 4),
-                                                ],
                                               ),
                                             ),
                                           ],
@@ -795,7 +808,7 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
       valueListenable: notifier,
       builder: (context, thumbs, child) {
         if (thumbs.isEmpty) {
-          return Container(color: Colors.black26);
+          return Container(color: context.colors.canvasBg);
         }
         return Row(
           children: thumbs.map((path) {
@@ -807,7 +820,7 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                       height: double.infinity,
                       errorBuilder: (ctx, err, stack) => const SizedBox.shrink(),
                     )
-                  : Container(color: const Color(0xFF1E293B).withOpacity(0.5)),
+                  : Container(color: context.colors.canvasBg.tint(0.6)),
             );
           }).toList(),
         );
@@ -821,6 +834,8 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
     double effectiveDuration,
     double canvasWidth,
   ) {
+    final c = context.colors;
+    final t = context.text;
     final playlist = studioState.mergePlaylist;
     final widgets = <Widget>[];
     double accumulatedSec = 0.0;
@@ -852,21 +867,12 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
             child: Container(
               margin: const EdgeInsets.symmetric(horizontal: 1.5),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF10B981).withOpacity(0.35) : const Color(0xFF10B981).withOpacity(0.2),
-                borderRadius: BorderRadius.circular(4),
+                color: isSelected ? c.success.tint(0.35) : c.success.tint(0.2),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
                 border: Border.all(
-                  color: isSelected ? const Color(0xFFFACC15) : const Color(0xFF10B981).withOpacity(0.8),
-                  width: isSelected ? 2.0 : 1.2,
+                  color: isSelected ? c.accent : c.success.tint(0.8),
+                  width: isSelected ? 2.0 : 1.0,
                 ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFFFACC15).withOpacity(0.4),
-                          blurRadius: 6,
-                          spreadRadius: 1,
-                        )
-                      ]
-                    : null,
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(
@@ -874,9 +880,9 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                 children: [
                   _buildThumbnailStrip(item.fullPath, itemDur, segW),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                     alignment: Alignment.topLeft,
-                    color: Colors.black54,
+                    color: c.canvasBg.tint(0.55),
                     child: Row(
                       children: [
                         Expanded(
@@ -884,10 +890,9 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                             '${i + 1}. ${item.name} (${TimeFormatUtils.formatShortTime(itemDur)})',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: isSelected ? const Color(0xFFFACC15) : Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.bold,
+                            style: t.caption.copyWith(
+                              color: isSelected ? c.accent : Colors.white, // ui-exempt: timeline merge block label
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -898,8 +903,8 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                               child: Container(
                                 padding: const EdgeInsets.all(2),
                                 margin: const EdgeInsets.symmetric(horizontal: 1),
-                                decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(2)),
-                                child: const Icon(Icons.arrow_back, size: 10, color: Color(0xFF38BDF8)),
+                                decoration: BoxDecoration(color: c.canvasBg.tint(0.85), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                                child: Icon(Icons.arrow_back, size: 10, color: c.info),
                               ),
                             ),
                           if (i < playlist.length - 1)
@@ -908,8 +913,8 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                               child: Container(
                                 padding: const EdgeInsets.all(2),
                                 margin: const EdgeInsets.symmetric(horizontal: 1),
-                                decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(2)),
-                                child: const Icon(Icons.arrow_forward, size: 10, color: Color(0xFF38BDF8)),
+                                decoration: BoxDecoration(color: c.canvasBg.tint(0.85), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                                child: Icon(Icons.arrow_forward, size: 10, color: c.info),
                               ),
                             ),
                           InkWell(
@@ -917,8 +922,8 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                             child: Container(
                               padding: const EdgeInsets.all(2),
                               margin: const EdgeInsets.only(left: 2),
-                              decoration: BoxDecoration(color: Colors.red.withOpacity(0.8), borderRadius: BorderRadius.circular(2)),
-                              child: const Icon(Icons.close, size: 10, color: Colors.white),
+                              decoration: BoxDecoration(color: c.danger.tint(0.85), borderRadius: BorderRadius.circular(AppRadius.chip)),
+                              child: const Icon(Icons.close, size: 10, color: Colors.white), // ui-exempt: timeline merge block close icon
                             ),
                           ),
                         ],
@@ -951,8 +956,8 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
   }) {
     return Container(
       height: 36,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppColors.borderSubtle)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: context.colors.border)),
       ),
       child: Stack(
         clipBehavior: Clip.none,
@@ -1008,65 +1013,67 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
     VoidCallback? onToggleMute,
     VoidCallback? onDelete,
   }) {
+    final c = context.colors;
+    final t = context.text;
     return InkWell(
       onTap: onHeaderTap,
       child: Container(
         height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.12) : Colors.transparent,
+          color: isSelected ? color.tint() : Colors.transparent,
           border: Border(
-            bottom: const BorderSide(color: AppColors.borderSubtle),
+            bottom: BorderSide(color: c.border),
             left: isSelected ? BorderSide(color: color, width: 3) : BorderSide.none,
           ),
         ),
         child: Row(
           children: [
             Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpace.xs),
             Expanded(
               child: Text(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                style: t.caption.copyWith(color: c.text, fontWeight: FontWeight.w600),
               ),
             ),
             if (tag != null) ...[
               InkWell(
                 onTap: onTagTap,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(3),
-                    border: Border.all(color: color.withOpacity(0.6), width: 0.8),
+                    color: color.tint(0.18),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: color.tint(0.5), width: 1),
                   ),
                   child: Text(
                     tag,
-                    style: TextStyle(color: color, fontSize: 8.5, fontWeight: FontWeight.bold),
+                    style: t.caption.copyWith(color: color, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpace.xs),
             ],
             if (secondaryTag != null) ...[
               InkWell(
                 onTap: onSecondaryTagTap,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                   decoration: BoxDecoration(
-                    color: (secondaryTagColor ?? color).withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(3),
-                    border: Border.all(color: (secondaryTagColor ?? color).withOpacity(0.6), width: 0.8),
+                    color: (secondaryTagColor ?? color).tint(0.18),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: (secondaryTagColor ?? color).tint(0.5), width: 1),
                   ),
                   child: Text(
                     secondaryTag,
-                    style: TextStyle(color: secondaryTagColor ?? color, fontSize: 8.5, fontWeight: FontWeight.bold),
+                    style: t.caption.copyWith(color: secondaryTagColor ?? color, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpace.xs),
             ],
             if (hasMute)
               InkWell(
@@ -1074,9 +1081,9 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                 child: Padding(
                   padding: const EdgeInsets.all(2),
                   child: Icon(
-                    isMuted ? Icons.volume_off : Icons.volume_up,
-                    size: 11,
-                    color: isMuted ? const Color(0xFFEF4444) : const Color(0xFF94A3B8),
+                    isMuted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+                    size: 12,
+                    color: isMuted ? c.danger : c.textSecondary,
                   ),
                 ),
               ),
@@ -1086,9 +1093,9 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                 child: Padding(
                   padding: const EdgeInsets.all(2),
                   child: Icon(
-                    isVisible ? Icons.visibility : Icons.visibility_off,
-                    size: 11,
-                    color: isVisible ? const Color(0xFF94A3B8) : const Color(0xFFEF4444),
+                    isVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    size: 12,
+                    color: isVisible ? c.textSecondary : c.danger,
                   ),
                 ),
               ),
@@ -1098,18 +1105,18 @@ class _MultitrackTimelineWidgetState extends ConsumerState<MultitrackTimelineWid
                 child: Padding(
                   padding: const EdgeInsets.all(2),
                   child: Icon(
-                    isLocked ? Icons.lock : Icons.lock_open,
-                    size: 11,
-                    color: isLocked ? const Color(0xFFF59E0B) : const Color(0xFF475569),
+                    isLocked ? Icons.lock_outlined : Icons.lock_open_outlined,
+                    size: 12,
+                    color: isLocked ? c.warning : c.textMuted,
                   ),
                 ),
               ),
             if (onDelete != null)
               InkWell(
                 onTap: onDelete,
-                child: const Padding(
-                  padding: EdgeInsets.all(2),
-                  child: Icon(Icons.delete_outline, size: 11, color: Color(0xFFEF4444)),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(Icons.delete_outline, size: 12, color: c.danger),
                 ),
               ),
           ],
@@ -1275,26 +1282,17 @@ class _InteractiveTimelineClipState extends State<_InteractiveTimelineClip> {
               if (mounted) setState(() => _dragType = _TimelineClipDragType.none);
             },
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
               decoration: BoxDecoration(
                 color: Color.alphaBlend(
                   widget.color.withOpacity(widget.isSelected ? 0.4 : 0.22),
-                  const Color(0xFF090A0D),
+                  context.colors.canvasBg,
                 ),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
                 border: Border.all(
-                  color: widget.isSelected ? Colors.white : widget.accentColor.withOpacity(0.85),
+                  color: widget.isSelected ? context.colors.text : widget.accentColor.tint(0.85),
                   width: widget.isSelected ? 1.5 : 1.0,
                 ),
-                boxShadow: widget.isSelected
-                    ? [
-                        BoxShadow(
-                          color: widget.accentColor.withOpacity(0.4),
-                          blurRadius: 6,
-                          spreadRadius: 1,
-                        )
-                      ]
-                    : null,
               ),
               alignment: Alignment.centerLeft,
               child: Row(
@@ -1304,14 +1302,21 @@ class _InteractiveTimelineClipState extends State<_InteractiveTimelineClip> {
                       widget.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w600),
+                      style: context.text.caption.copyWith(
+                        color: Colors.white, // ui-exempt: timeline clip label on dark canvasBg
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   if (widget.width > 90) ...[
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpace.xs),
                     Text(
                       timeRangeText,
-                      style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 8.5, fontWeight: FontWeight.w500),
+                      style: context.text.mono(
+                        size: 10,
+                        color: Colors.white.withOpacity(0.75), // ui-exempt: timeline clip timecode on dark canvasBg
+                        weight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ],
@@ -1354,11 +1359,11 @@ class _InteractiveTimelineClipState extends State<_InteractiveTimelineClip> {
                   },
                   child: Container(
                     decoration: BoxDecoration(
-                      color: widget.isSelected ? Colors.white : widget.accentColor.withOpacity(0.8),
-                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(3)),
+                      color: widget.isSelected ? context.colors.text : widget.accentColor.tint(0.8),
+                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(AppRadius.chip)),
                     ),
-                    child: const Center(
-                      child: Icon(Icons.drag_indicator, size: 8, color: Colors.black87),
+                    child: Center(
+                      child: Icon(Icons.drag_indicator, size: 8, color: context.colors.canvasBg),
                     ),
                   ),
                 ),
@@ -1399,11 +1404,11 @@ class _InteractiveTimelineClipState extends State<_InteractiveTimelineClip> {
                 },
                 child: Container(
                   decoration: BoxDecoration(
-                    color: widget.isSelected ? Colors.white : widget.accentColor.withOpacity(0.8),
-                    borderRadius: const BorderRadius.horizontal(right: Radius.circular(3)),
+                    color: widget.isSelected ? context.colors.text : widget.accentColor.tint(0.8),
+                    borderRadius: const BorderRadius.horizontal(right: Radius.circular(AppRadius.chip)),
                   ),
-                  child: const Center(
-                    child: Icon(Icons.drag_indicator, size: 8, color: Colors.black87),
+                  child: Center(
+                    child: Icon(Icons.drag_indicator, size: 8, color: context.colors.canvasBg),
                   ),
                 ),
               ),
@@ -1420,11 +1425,11 @@ class _InteractiveTimelineClipState extends State<_InteractiveTimelineClip> {
                 child: Container(
                   width: 16,
                   height: 16,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFEF4444),
+                  decoration: BoxDecoration(
+                    color: context.colors.danger,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.close, size: 10, color: Colors.white),
+                  child: const Icon(Icons.close, size: 10, color: Colors.white), // ui-exempt: timeline clip delete icon
                 ),
               ),
             ),
@@ -1435,18 +1440,15 @@ class _InteractiveTimelineClipState extends State<_InteractiveTimelineClip> {
               top: -24,
               left: 0,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: widget.accentColor, width: 1.2),
-                  boxShadow: const [
-                    BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2)),
-                  ],
+                  color: context.colors.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: widget.accentColor, width: 1),
                 ),
                 child: Text(
                   '$timeRangeText ($durationText)',
-                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                  style: context.text.mono(size: 10, color: context.colors.text, weight: FontWeight.w600),
                 ),
               ),
             ),
@@ -1459,20 +1461,21 @@ class _InteractiveTimelineClipState extends State<_InteractiveTimelineClip> {
 class _TimelineRulerPainter extends CustomPainter {
   final double duration;
   final double canvasWidth;
+  final Color borderColor;
+  final TextStyle textStyle;
 
-  _TimelineRulerPainter({required this.duration, required this.canvasWidth});
+  _TimelineRulerPainter({
+    required this.duration,
+    required this.canvasWidth,
+    required this.borderColor,
+    required this.textStyle,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = AppColors.border
+      ..color = borderColor
       ..strokeWidth = 1;
-
-    const textStyle = TextStyle(
-      color: AppColors.textMuted,
-      fontSize: 8.5,
-      fontFamily: 'monospace',
-    );
 
     const stepSec = 10; // 10s tick interval
     final totalTicks = (duration / stepSec).ceil();

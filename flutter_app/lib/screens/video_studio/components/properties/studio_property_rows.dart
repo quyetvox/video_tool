@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/compact_switch.dart';
 
 /// Section header with primary brand accent for Studio Properties.
@@ -10,16 +10,16 @@ class StudioSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: Text(
         title,
-        style: TextStyle(
-          color: c.primary,
-          fontSize: 10.5,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.3,
+        style: t.caption.copyWith(
+          color: c.textSecondary,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.6,
         ),
       ),
     );
@@ -43,9 +43,10 @@ class StudioToggleRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -55,11 +56,11 @@ class StudioToggleRow extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: TextStyle(color: c.textPrimary, fontSize: 10.5, fontWeight: FontWeight.w500),
+                  style: t.label.copyWith(color: c.text),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 1),
-                  Text(subtitle!, style: TextStyle(color: c.textMuted, fontSize: 9)),
+                  Text(subtitle!, style: t.caption.copyWith(color: c.textMuted)),
                 ],
               ],
             ),
@@ -95,20 +96,21 @@ class StudioSliderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final clampedVal = value.clamp(min, max);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label, style: TextStyle(color: c.textSecondary, fontSize: 10)),
+              Text(label, style: t.caption.copyWith(color: c.textSecondary)),
               Text(
                 format != null ? format!(clampedVal) : clampedVal.toStringAsFixed(1),
-                style: TextStyle(color: c.primary, fontSize: 10, fontWeight: FontWeight.bold),
+                style: t.num(size: 10, weight: FontWeight.w600, color: c.accentText),
               ),
             ],
           ),
@@ -122,8 +124,8 @@ class StudioSliderRow extends StatelessWidget {
               value: clampedVal,
               min: min,
               max: max,
-              activeColor: c.primary,
-              inactiveColor: c.surfaceDark,
+              activeColor: c.accent,
+              inactiveColor: c.inset,
               onChanged: onChanged,
             ),
           ),
@@ -150,20 +152,21 @@ class StudioDropdownRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 10)),
-          const SizedBox(height: 3),
+          Text(label, style: t.caption.copyWith(color: c.textSecondary)),
+          const SizedBox(height: AppSpace.xxs),
           Container(
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            height: AppSize.control,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
-              borderRadius: BorderRadius.circular(4),
+              color: c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.chip),
               border: Border.all(color: c.border),
             ),
             child: DropdownButtonHideUnderline(
@@ -171,7 +174,7 @@ class StudioDropdownRow<T> extends StatelessWidget {
                 value: value,
                 isExpanded: true,
                 dropdownColor: c.surface,
-                style: TextStyle(color: c.textPrimary, fontSize: 10.5),
+                style: t.label.copyWith(color: c.text),
                 items: items,
                 onChanged: onChanged,
               ),

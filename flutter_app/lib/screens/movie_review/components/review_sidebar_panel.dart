@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../models/video_file.dart';
 import '../../../../widgets/app_kit.dart';
 import '../controllers/movie_review_controller.dart';
@@ -63,7 +63,8 @@ class _ReviewSidebarPanelState extends State<ReviewSidebarPanel> with SingleTick
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final state = widget.state;
     final controller = widget.controller;
 
@@ -73,31 +74,31 @@ class _ReviewSidebarPanelState extends State<ReviewSidebarPanel> with SingleTick
         children: [
           // ── 1. SIDEBAR HEADER WITH PROJECT CHIP ──
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: c.border)),
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.auto_stories_outlined, size: 17, color: AppColors.primary),
-                const SizedBox(width: 8),
-                const Expanded(
+                Icon(Icons.auto_stories_outlined, size: 16, color: c.accentText),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
                   child: Text(
                     'Cấu Hình Review Phim',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white),
+                    style: t.subtitle,
                   ),
                 ),
                 if (widget.activeProject != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                      color: c.accent.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: c.accent.tint(0.28), width: 1),
                     ),
                     child: Text(
                       widget.activeProject!,
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.primaryHover),
+                      style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                     ),
                   ),
               ],
@@ -106,20 +107,20 @@ class _ReviewSidebarPanelState extends State<ReviewSidebarPanel> with SingleTick
 
           // ── 2. TABBAR HEADER (5 TABS) ──
           Container(
-            height: 36,
+            height: AppSize.form,
             decoration: BoxDecoration(
-              color: c.surfaceLight,
-              border: Border(bottom: BorderSide(color: c.border)),
+              color: c.surfaceRaised,
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: TabBar(
               controller: _tabController,
-              indicatorColor: AppColors.primary,
-              indicatorWeight: 2.5,
-              labelColor: AppColors.primary,
+              indicatorColor: c.accent,
+              indicatorWeight: 2,
+              labelColor: c.text,
               unselectedLabelColor: c.textSecondary,
-              labelStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-              unselectedLabelStyle: const TextStyle(fontSize: 10),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              labelStyle: t.caption.copyWith(fontWeight: FontWeight.w600),
+              unselectedLabelStyle: t.caption,
+              labelPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
               onTap: (index) => widget.onTabChanged?.call(index),
               tabs: const [
                 Tab(
@@ -224,47 +225,41 @@ class _ReviewSidebarPanelState extends State<ReviewSidebarPanel> with SingleTick
 
           // ── 4. BOTTOM ACTION BUTTONS (CỐ ĐỊNH Ở CHÂN) ──
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpace.md),
             decoration: BoxDecoration(
-              color: c.surfaceLight,
-              border: Border(top: BorderSide(color: c.border)),
+              color: c.surfaceRaised,
+              border: Border(top: BorderSide(color: c.border, width: 1)),
             ),
             child: Column(
               children: [
                 if (state.hasCachedData) ...[
-                  SizedBox(
+                  AppButton.primary(
                     width: double.infinity,
-                    height: 38,
-                    child: AppButton.primary(
-                      icon: Icons.movie_filter,
-                      label: '🎬 DỰNG & XUẤT VIDEO NGAY',
-                      isLoading: state.isRendering,
-                      onPressed: state.isRendering ? null : () => controller.startRender(),
-                    ),
+                    height: AppSize.form,
+                    icon: Icons.movie_filter_outlined,
+                    label: '🎬 DỰNG & XUẤT VIDEO NGAY',
+                    isLoading: state.isRendering,
+                    onPressed: state.isRendering ? null : () => controller.startRender(),
                   ),
-                  const SizedBox(height: 6),
-                  SizedBox(
+                  const SizedBox(height: AppSpace.sm),
+                  AppButton.secondary(
                     width: double.infinity,
-                    height: 30,
-                    child: AppButton.secondary(
-                      icon: Icons.refresh,
-                      label: 'Phân tích lại từ đầu (Gọi lại AI)',
-                      isLoading: state.isAnalyzing,
-                      onPressed: state.isAnalyzing ? null : () => controller.startAnalysis(),
-                    ),
+                    height: AppSize.control,
+                    icon: Icons.refresh_rounded,
+                    label: 'Phân tích lại từ đầu (Gọi lại AI)',
+                    isLoading: state.isAnalyzing,
+                    onPressed: state.isAnalyzing ? null : () => controller.startAnalysis(),
                   ),
                 ] else ...[
-                  SizedBox(
+                  AppButton.primary(
                     width: double.infinity,
-                    height: 38,
-                    child: AppButton.primary(
-                      icon: Icons.rocket_launch,
-                      label: '🚀 PHÂN TÍCH & TẠO KỊCH BẢN',
-                      isLoading: state.isAnalyzing,
-                      onPressed: state.videoPath == null || state.isAnalyzing
-                          ? null
-                          : () => controller.startAnalysis(),
-                    ),
+                    height: AppSize.form,
+                    icon: Icons.rocket_launch_outlined,
+                    label: '🚀 PHÂN TÍCH & TẠO KỊCH BẢN',
+                    isLoading: state.isAnalyzing,
+                    onPressed: state.videoPath == null || state.isAnalyzing
+                        ? null
+                        : () => controller.startAnalysis(),
                   ),
                 ],
               ],

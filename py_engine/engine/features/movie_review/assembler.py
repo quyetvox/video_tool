@@ -24,6 +24,7 @@ from .common import (
     emit_progress,
     load_project_config,
 )
+from .stream_resolver import RemoteStreamContext
 from .subtitles import (
     build_inpaint_filter,
     generate_review_ass_subtitles,
@@ -48,10 +49,10 @@ class VoiceoverSynthesizer:
     def synthesize_single(
         text: str,
         out_file: Path,
-        voice: str = "hoai_my",
+        voice: str = "ban_mai",
         speed_factor: float = 1.15
     ) -> float:
-        """Tổng hợp giọng đọc cho 1 câu văn bản kèm fallback chéo và trả về thời lượng thực tế."""
+        """Tổng hợp giọng đọc cho 1 câu văn bản (khóa cứng 1 giọng đồng nhất) và trả về thời lượng thực tế."""
         return MovieReviewTTS.synthesize_single(
             text=text,
             out_file=out_file,
@@ -64,10 +65,11 @@ class VoiceoverSynthesizer:
     def synthesize_script(
         script_items: List[Dict[str, Any]],
         output_dir: Path,
-        voice: str = "hoai_my",
+        voice: str = "ban_mai",
         speed_factor: float = 1.15,
         start_progress: float = 0.0,
-        end_progress: float = 0.30
+        end_progress: float = 0.30,
+        max_concurrency: int = 5,
     ) -> List[Dict[str, Any]]:
         """Tổng hợp giọng đọc cho toàn bộ kịch bản phân đoạn Storyboard."""
         return MovieReviewTTS.synthesize_script(
@@ -78,16 +80,60 @@ class VoiceoverSynthesizer:
             log_callback=emit_log,
             progress_callback=emit_progress,
             start_progress=start_progress,
-            end_progress=end_progress
+            end_progress=end_progress,
+            max_concurrency=max_concurrency,
         )
 
 
 class MovieReviewAssembler:
-    """Cắt ghép video thô, điều chỉnh tốc độ khớp Audio-Anchor và xuất video."""
+    """Cắt ghép video thô, điều chỉnh tốc độ khớp Audio-Anchor và xuất video (Zero-Loop, Zero-Rewind)."""
+
+    @staticmethod
+    def _resolve_non_overlapping_start(
+        s_val: float,
+        dur: float,
+        playhead_state: Dict[str, Any],
+    ) -> float:
+        """
+        Đảm bảo khoảng [s_val, s_val + dur] KHÔNG BAO GIỜ trùng lặp hoặc tua ngược vào các khoảng
+        hình ảnh đã phát trước đó (Zero-Rewind / Monotonic Playhead Guard).
+        """
+        used_intervals: List[List[float]] = playhead_state.setdefault("used_intervals", [])
+        movie_dur = float(playhead_state.get("movie_duration_sec", 0.0) or 0.0)
+        candidate_s = max(0.0, float(s_val))
+
+        # Sắp xếp các khoảng đã dùng và đẩy candidate_s qua khỏi mọi khoảng bị chồng lấn
+        used_intervals.sort(key=lambda iv: iv[0])
+        changed = True
+        while changed:
+            changed = False
+            for iv_s, iv_e in used_intervals:
+                # Nếu [candidate_s, candidate_s + dur] giao với [iv_s, iv_e] (với biên an toàn 0.15s)
+                if candidate_s < iv_e - 0.05 and (candidate_s + dur) > iv_s + 0.05:
+                    candidate_s = round(iv_e, 3)
+                    changed = True
+
+        # Nếu vượt quá thời lượng phim gốc, tìm khoảng trống (gap) chưa từng phát lớn nhất trong phim
+        if movie_dur > 10.0 and (candidate_s + dur) > movie_dur - 0.5:
+            prev_end = 0.0
+            found_gap = False
+            for iv_s, iv_e in used_intervals:
+                if iv_s - prev_end >= dur + 0.2:
+                    candidate_s = round(prev_end, 3)
+                    found_gap = True
+                    break
+                prev_end = max(prev_end, iv_e)
+            if not found_gap:
+                candidate_s = max(0.0, round(movie_dur - dur - 0.5, 3))
+
+        actual_end = round(candidate_s + dur, 3)
+        used_intervals.append([candidate_s, actual_end])
+        playhead_state["cursor_sec"] = max(float(playhead_state.get("cursor_sec", 0.0)), actual_end)
+        return candidate_s
 
     @staticmethod
     def assemble_segment(
-        video_path: Path,
+        video_path: Path | str,
         scenes_to_use: List[Dict[str, Any]],
         audio_duration: float,
         out_segment_video: Path,
@@ -97,12 +143,16 @@ class MovieReviewAssembler:
         extract_bg_audio: bool = True,
         enable_breathing_room: bool = True,
         max_breathing_room: float = 1.5,
-        target_duration_out: Optional[List[float]] = None
+        target_duration_out: Optional[List[float]] = None,
+        stream_ctx: Optional[RemoteStreamContext] = None,
+        playhead_state: Optional[Dict[str, Any]] = None,
     ) -> Path:
-        """Ghép các scene và khớp chuẩn theo audio_duration, hỗ trợ Cinematic Breathing Room."""
+        """Ghép các scene và khớp chuẩn theo audio_duration, hỗ trợ Cinematic Breathing Room, Remote Stream Seek & Zero-Rewind."""
         temp_dir = temp_dir or out_segment_video.parent
         clip_paths = []
         clip_audio_paths = []
+        active_state = playhead_state if playhead_state is not None else {"cursor_sec": 0.0, "used_intervals": []}
+
         total_assigned_dur = sum(
             max(0.5, float(sc.get("end_sec", 0)) - float(sc.get("start_sec", 0)))
             for sc in scenes_to_use
@@ -119,37 +169,63 @@ class MovieReviewAssembler:
 
         needed_extra = max(0.0, target_segment_dur - total_assigned_dur)
 
-        # 1. Cắt từng cảnh nhỏ
+        # 1. Cắt từng cảnh nhỏ (tịnh tiến con trỏ thời gian để tuyệt đối không tua ngược lặp cảnh)
         num_scenes = max(1, len(scenes_to_use))
         per_scene_target = target_segment_dur / float(num_scenes)
 
         for j, sc in enumerate(scenes_to_use):
-            s_val = float(sc.get("start_sec", 0))
-            e_val = float(sc.get("end_sec", s_val + 2.0))
-            dur = max(0.5, e_val - s_val)
+            if "_pre_resolved_start" in sc and "_pre_resolved_dur" in sc:
+                s_val = float(sc["_pre_resolved_start"])
+                dur = float(sc["_pre_resolved_dur"])
+                sc.pop("_pre_resolved_start", None)
+                sc.pop("_pre_resolved_dur", None)
+            else:
+                raw_s_val = float(sc.get("start_sec", 0))
+                e_val = float(sc.get("end_sec", raw_s_val + 2.0))
+                dur = max(0.5, e_val - raw_s_val)
 
-            # Auto-Extend trực tiếp từ phim gốc: Đảm bảo thời lượng cảnh luôn >= per_scene_target
-            # Triệt tiêu hoàn toàn tình trạng shot ngắn phải loop -stream_loop -1
-            if dur < per_scene_target:
-                dur = round(per_scene_target + 0.1, 3)
+                # Auto-Extend trực tiếp từ phim gốc: Đảm bảo thời lượng cảnh luôn >= per_scene_target
+                if dur < per_scene_target:
+                    dur = round(per_scene_target + 0.25, 3)
 
-            # Auto-Extend cảnh cuối cùng ở tốc độ 1.0x bình thường để đủ khớp target_segment_dur
-            if j == len(scenes_to_use) - 1 and needed_extra > 0:
-                dur += needed_extra + 0.5
+                # Auto-Extend cảnh cuối cùng ở tốc độ 1.0x bình thường để đủ khớp target_segment_dur
+                if j == len(scenes_to_use) - 1 and needed_extra > 0:
+                    dur = max(dur, round(per_scene_target + needed_extra + 0.4, 3))
+
+                # Kiểm tra và tịnh tiến mốc bắt đầu nếu cảnh trước đã auto-extend lấn qua mốc này
+                s_val = MovieReviewAssembler._resolve_non_overlapping_start(
+                    s_val=raw_s_val,
+                    dur=dur,
+                    playhead_state=active_state,
+                )
+            sc["actual_start_sec"] = round(s_val, 2)
+            sc["actual_end_sec"] = round(s_val + dur, 2)
 
             clip_file = temp_dir / f"clip_{out_segment_video.stem}_{j:02d}.mp4"
 
-            # Cắt nhanh video
-            cmd = [
-                "ffmpeg", "-y",
-                "-ss", f"{s_val:.3f}",
-                "-i", str(video_path),
-                "-t", f"{dur:.3f}",
-                "-an",
-                "-c:v", "libx264", "-preset", "ultrafast",
-                "-pix_fmt", "yuv420p",
-                str(clip_file)
-            ]
+            # Cắt nhanh video (tự động dùng HTTP Range Seek nếu là stream_ctx)
+            if stream_ctx is not None:
+                v_in_args = stream_ctx.build_ffmpeg_input_args(use_audio_stream=False, seek_sec=s_val)
+                cmd = [
+                    "ffmpeg", "-y",
+                    *v_in_args,
+                    "-t", f"{dur:.3f}",
+                    "-an",
+                    "-c:v", "libx264", "-preset", "ultrafast",
+                    "-pix_fmt", "yuv420p",
+                    str(clip_file)
+                ]
+            else:
+                cmd = [
+                    "ffmpeg", "-y",
+                    "-ss", f"{s_val:.3f}",
+                    "-i", str(video_path),
+                    "-t", f"{dur:.3f}",
+                    "-an",
+                    "-c:v", "libx264", "-preset", "ultrafast",
+                    "-pix_fmt", "yuv420p",
+                    str(clip_file)
+                ]
             subprocess.run(cmd, capture_output=True)
             if clip_file.exists() and clip_file.stat().st_size > 0:
                 clip_paths.append(clip_file)
@@ -157,35 +233,64 @@ class MovieReviewAssembler:
             # Cắt audio gốc của cảnh nếu cần hòa âm
             if extract_bg_audio and out_segment_bg_audio:
                 clip_a_file = temp_dir / f"clip_a_{out_segment_video.stem}_{j:02d}.wav"
-                cmd_a = [
-                    "ffmpeg", "-y",
-                    "-ss", f"{s_val:.3f}",
-                    "-i", str(video_path),
-                    "-t", f"{dur:.3f}",
-                    "-vn",
-                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
-                    str(clip_a_file)
-                ]
+                if stream_ctx is not None:
+                    a_in_args = stream_ctx.build_ffmpeg_input_args(use_audio_stream=True, seek_sec=s_val)
+                    cmd_a = [
+                        "ffmpeg", "-y",
+                        *a_in_args,
+                        "-t", f"{dur:.3f}",
+                        "-vn",
+                        "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
+                        str(clip_a_file)
+                    ]
+                else:
+                    cmd_a = [
+                        "ffmpeg", "-y",
+                        "-ss", f"{s_val:.3f}",
+                        "-i", str(video_path),
+                        "-t", f"{dur:.3f}",
+                        "-vn",
+                        "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
+                        str(clip_a_file)
+                    ]
                 subprocess.run(cmd_a, capture_output=True)
                 if clip_a_file.exists() and clip_a_file.stat().st_size > 0:
                     clip_audio_paths.append(clip_a_file)
 
         if not clip_paths:
             # Cắt tạm 1 đoạn an toàn từ 0s
-            cmd = [
-                "ffmpeg", "-y", "-i", str(video_path),
-                "-t", f"{target_segment_dur:.3f}", "-an",
-                "-c:v", "libx264", "-preset", "ultrafast",
-                str(out_segment_video)
-            ]
+            if stream_ctx is not None:
+                v_in_args = stream_ctx.build_ffmpeg_input_args(use_audio_stream=False, seek_sec=0.0)
+                cmd = [
+                    "ffmpeg", "-y", *v_in_args,
+                    "-t", f"{target_segment_dur:.3f}", "-an",
+                    "-c:v", "libx264", "-preset", "ultrafast",
+                    str(out_segment_video)
+                ]
+            else:
+                cmd = [
+                    "ffmpeg", "-y", "-i", str(video_path),
+                    "-t", f"{target_segment_dur:.3f}", "-an",
+                    "-c:v", "libx264", "-preset", "ultrafast",
+                    str(out_segment_video)
+                ]
             subprocess.run(cmd, capture_output=True)
             if out_segment_bg_audio:
-                cmd_a = [
-                    "ffmpeg", "-y", "-i", str(video_path),
-                    "-t", f"{target_segment_dur:.3f}", "-vn",
-                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
-                    str(out_segment_bg_audio)
-                ]
+                if stream_ctx is not None:
+                    a_in_args = stream_ctx.build_ffmpeg_input_args(use_audio_stream=True, seek_sec=0.0)
+                    cmd_a = [
+                        "ffmpeg", "-y", *a_in_args,
+                        "-t", f"{target_segment_dur:.3f}", "-vn",
+                        "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
+                        str(out_segment_bg_audio)
+                    ]
+                else:
+                    cmd_a = [
+                        "ffmpeg", "-y", "-i", str(video_path),
+                        "-t", f"{target_segment_dur:.3f}", "-vn",
+                        "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
+                        str(out_segment_bg_audio)
+                    ]
                 subprocess.run(cmd_a, capture_output=True)
             return out_segment_video
 
@@ -243,52 +348,30 @@ class MovieReviewAssembler:
             # 16:9 ngang 1080p
             vf_base = "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2"
 
-        if video_dur >= target_segment_dur:
-            # Trim đuôi chính xác video ở tốc độ 1.0x
-            cmd_fix = [
+        # ZERO-LOOP & ZERO SLOW-MOTION: Giữ nguyên tốc độ 1.0x bình thường, tuyệt đối KHÔNG dùng -stream_loop -1
+        effective_trim_dur = min(video_dur, target_segment_dur) if video_dur > 0.5 else target_segment_dur
+        if target_duration_out is not None and len(target_duration_out) >= 1 and video_dur > 0.5 and video_dur < target_segment_dur:
+            target_duration_out[0] = effective_trim_dur
+
+        cmd_fix = [
+            "ffmpeg", "-y",
+            "-i", str(raw_video),
+            "-t", f"{effective_trim_dur:.3f}",
+            "-vf", vf_base,
+            "-c:v", hw_enc if hw_enc != "libx264" else "libx264",
+            "-preset", "ultrafast",
+            "-pix_fmt", "yuv420p",
+            str(out_segment_video)
+        ]
+        if raw_audio and out_segment_bg_audio:
+            cmd_fix_a = [
                 "ffmpeg", "-y",
-                "-i", str(raw_video),
-                "-t", f"{target_segment_dur:.3f}",
-                "-vf", vf_base,
-                "-c:v", hw_enc if hw_enc != "libx264" else "libx264",
-                "-preset", "ultrafast",
-                "-pix_fmt", "yuv420p",
-                str(out_segment_video)
+                "-i", str(raw_audio),
+                "-t", f"{effective_trim_dur:.3f}",
+                "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
+                str(out_segment_bg_audio)
             ]
-            # Trim đuôi audio gốc
-            if raw_audio and out_segment_bg_audio:
-                cmd_fix_a = [
-                    "ffmpeg", "-y",
-                    "-i", str(raw_audio),
-                    "-t", f"{target_segment_dur:.3f}",
-                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
-                    str(out_segment_bg_audio)
-                ]
-                subprocess.run(cmd_fix_a, capture_output=True)
-        else:
-            # ZERO SLOW-MOTION: Giữ nguyên 100% tốc độ 1.0x bình thường
-            # Dùng -stream_loop -1 lặp lại video/audio ở 1.0x thay vì kéo chậm giật cục
-            cmd_fix = [
-                "ffmpeg", "-y",
-                "-stream_loop", "-1",
-                "-i", str(raw_video),
-                "-t", f"{target_segment_dur:.3f}",
-                "-vf", vf_base,
-                "-c:v", hw_enc if hw_enc != "libx264" else "libx264",
-                "-preset", "ultrafast",
-                "-pix_fmt", "yuv420p",
-                str(out_segment_video)
-            ]
-            if raw_audio and out_segment_bg_audio:
-                cmd_fix_a = [
-                    "ffmpeg", "-y",
-                    "-stream_loop", "-1",
-                    "-i", str(raw_audio),
-                    "-t", f"{target_segment_dur:.3f}",
-                    "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2",
-                    str(out_segment_bg_audio)
-                ]
-                subprocess.run(cmd_fix_a, capture_output=True)
+            subprocess.run(cmd_fix_a, capture_output=True)
 
         subprocess.run(cmd_fix, capture_output=True)
 
@@ -312,7 +395,7 @@ class MovieReviewAssembler:
 
     @staticmethod
     def render_full_review(
-        video_path: Path,
+        video_path: Path | str,
         script_data: Dict[str, Any],
         workspace_dir: Path,
         output_mp4: Path,
@@ -326,9 +409,16 @@ class MovieReviewAssembler:
         crop_zoom: bool = False,
         mute_movie_audio: bool = False,
         from_step: Optional[str] = None,
-        config_path: Optional[Path] = None
+        config_path: Optional[Path] = None,
+        stream_ctx: Optional[RemoteStreamContext] = None,
+        sources: Optional[Dict[int, Dict[str, Any]]] = None,
+        num_workers: int = 1,
     ) -> Path:
-        """Dựng toàn bộ các segments và ghép lại thành MP4 hoàn thiện."""
+        """
+        Dựng toàn bộ các segments và ghép lại thành MP4 hoàn thiện.
+        `sources` (phim bộ nhiều tập): {episode: {"video_path": ..., "stream_ctx": ...}} — mỗi câu thoại
+        mang khóa `episode` sẽ được cắt từ đúng nguồn của tập đó, với con trỏ playhead riêng từng tập.
+        """
         segments = script_data.get("script", [])
         if not segments:
             raise ValueError("Kịch bản không có câu thoại nào.")
@@ -343,6 +433,24 @@ class MovieReviewAssembler:
 
         segment_files = []
         total_segs = len(segments)
+
+        # Khởi tạo trạng thái con trỏ thời gian toàn cục để chống lặp/tua ngược cảnh giữa các câu liên tiếp
+        movie_dur_total = 0.0
+        if stream_ctx is not None and stream_ctx.duration > 0:
+            movie_dur_total = float(stream_ctx.duration)
+        else:
+            try:
+                p_src = FFmpegUtils.probe(Path(str(video_path)))
+                movie_dur_total = float(p_src.get("format", {}).get("duration", 0.0))
+            except Exception:
+                movie_dur_total = 0.0
+
+        playhead_state: Dict[str, Any] = {
+            "cursor_sec": 0.0,
+            "used_intervals": [],
+            "movie_duration_sec": movie_dur_total,
+        }
+        episode_playheads: Dict[int, Dict[str, Any]] = {}
 
         skip_assembly = False
         if from_step in ["mr06_subtitle", "mr07_encode"]:
@@ -359,11 +467,15 @@ class MovieReviewAssembler:
                     emit_log("info", f"Tái sử dụng {len(segment_files)} phân đoạn video đã dựng từ rendered_segments...")
 
         if not skip_assembly:
+            workers = max(1, min(16, int(num_workers or 1)))
             emit_log(
                 "info",
-                f"Bắt đầu cắt ghép {total_segs} phân đoạn theo kịch bản (TTS: {effective_tts*100:.0f}%, Tiếng gốc: {effective_orig*100:.0f}%, BGM: {effective_bgm*100:.0f}%)..."
+                f"Bắt đầu cắt ghép {total_segs} phân đoạn theo kịch bản (num_workers={workers}, TTS: {effective_tts*100:.0f}%, Tiếng gốc: {effective_orig*100:.0f}%, BGM: {effective_bgm*100:.0f}%)..."
             )
 
+            # Bước 1: Chuẩn bị tuần tự siêu nhanh (Adaptive Speedup + Pre-resolve Monotonic Playhead)
+            # Đảm bảo thứ tự không trùng lặp / không tua ngược trước khi đẩy việc cắt FFmpeg vào ThreadPool
+            prepared_jobs: List[Dict[str, Any]] = []
             for idx, seg in enumerate(segments):
                 seg_id = seg.get("id", idx + 1)
                 audio_file = seg.get("audio_file")
@@ -371,7 +483,6 @@ class MovieReviewAssembler:
                 audio_dur = float(seg.get("audio_duration", 5.0))
                 scenes = seg.get("scenes_to_use", [])
 
-                # Adaptive Voice Speedup: Nếu cảnh ngắn hơn giọng đọc và không kéo dài được, tự động tăng nhẹ tốc độ đọc
                 total_assigned_dur = sum(
                     max(0.5, float(sc.get("end_sec", 0)) - float(sc.get("start_sec", 0)))
                     for sc in scenes
@@ -394,34 +505,144 @@ class MovieReviewAssembler:
                             audio_dur = total_assigned_dur
                             seg["audio_duration"] = audio_dur
 
+                seg_video_path, seg_stream_ctx, seg_playhead = video_path, stream_ctx, playhead_state
+                ep_key = seg.get("episode")
+                if sources and ep_key in sources:
+                    seg_video_path = sources[ep_key]["video_path"]
+                    seg_stream_ctx = sources[ep_key].get("stream_ctx")
+                    if ep_key not in episode_playheads:
+                        ep_dur = 0.0
+                        if seg_stream_ctx is not None and seg_stream_ctx.duration > 0:
+                            ep_dur = float(seg_stream_ctx.duration)
+                        else:
+                            try:
+                                p_ep = FFmpegUtils.probe(Path(str(seg_video_path)))
+                                ep_dur = float(p_ep.get("format", {}).get("duration", 0.0))
+                            except Exception:
+                                ep_dur = 0.0
+                        episode_playheads[ep_key] = {
+                            "cursor_sec": 0.0,
+                            "used_intervals": [],
+                            "movie_duration_sec": ep_dur,
+                        }
+                    seg_playhead = episode_playheads[ep_key]
+
                 out_v = segments_dir / f"seg_v_{seg_id:03d}.mp4"
                 out_bg_a = segments_dir / f"seg_bga_{seg_id:03d}.wav"
                 out_final_seg = segments_dir / f"seg_final_{seg_id:03d}.mp4"
+                seg_meta_file = segments_dir / f"seg_meta_{seg_id:03d}.json"
 
-                # 1. Cắt ghép hình ảnh và audio nền khớp nhịp (hỗ trợ Cinematic Breathing Room)
+                # Chữ ký kiểm tra tính hợp lệ của phân đoạn (Scene & Audio Duration Cache Guard)
+                curr_sig = {
+                    "scenes": [
+                        {"id": sc.get("scene_id"), "s": round(float(sc.get("start_sec", 0)), 2), "e": round(float(sc.get("end_sec", 0)), 2)}
+                        for sc in scenes
+                    ],
+                    "audio_dur": round(audio_dur, 2),
+                    "audio_file": str(audio_file or "")
+                }
+
+                cache_valid = False
+                if out_final_seg.is_file() and out_final_seg.stat().st_size > 1000 and seg_meta_file.is_file():
+                    try:
+                        import json as _json
+                        saved_sig = _json.loads(seg_meta_file.read_text(encoding="utf-8"))
+                        if saved_sig == curr_sig:
+                            cache_valid = True
+                    except Exception:
+                        cache_valid = False
+
+                if cache_valid:
+                    num_sc = max(1, len(scenes))
+                    per_sc_t = audio_dur / float(num_sc)
+                    for sc in scenes:
+                        rs = float(sc.get("start_sec", 0.0))
+                        re = float(sc.get("end_sec", rs + 2.0))
+                        d_sc = max(0.5, re - rs, per_sc_t + 0.25)
+                        MovieReviewAssembler._resolve_non_overlapping_start(rs, d_sc, seg_playhead)
+                    try:
+                        p_seg = FFmpegUtils.probe(out_final_seg)
+                        seg["segment_duration"] = float(p_seg.get("format", {}).get("duration", audio_dur))
+                    except Exception:
+                        seg["segment_duration"] = audio_dur
+                    seg["breathing_room"] = 0.0
+                    prepared_jobs.append({
+                        "idx": idx,
+                        "seg": seg,
+                        "cached_file": out_final_seg,
+                    })
+                    continue
+                else:
+                    # Cache không hợp lệ hoặc scenes đã thay đổi -> xóa segment cũ để render lại chính xác
+                    out_final_seg.unlink(missing_ok=True)
+                    seg_meta_file.unlink(missing_ok=True)
+
+                if workers > 1 and total_segs > 1:
+                    breathing_room = min(1.5, total_assigned_dur - audio_dur) if total_assigned_dur > audio_dur + 0.4 else 0.0
+                    target_seg_dur = audio_dur + breathing_room
+                    needed_extra = max(0.0, target_seg_dur - total_assigned_dur)
+                    num_sc = max(1, len(scenes))
+                    per_sc_t = target_seg_dur / float(num_sc)
+                    for j, sc in enumerate(scenes):
+                        raw_s = float(sc.get("start_sec", 0.0))
+                        e_v = float(sc.get("end_sec", raw_s + 2.0))
+                        d_sc = max(0.5, e_v - raw_s)
+                        if d_sc < per_sc_t:
+                            d_sc = round(per_sc_t + 0.25, 3)
+                        if j == len(scenes) - 1 and needed_extra > 0:
+                            d_sc = max(d_sc, round(per_sc_t + needed_extra + 0.4, 3))
+                        resolved_s = MovieReviewAssembler._resolve_non_overlapping_start(raw_s, d_sc, seg_playhead)
+                        sc["_pre_resolved_start"] = resolved_s
+                        sc["_pre_resolved_dur"] = d_sc
+
+                prepared_jobs.append({
+                    "idx": idx,
+                    "seg": seg,
+                    "cached_file": None,
+                    "seg_video_path": seg_video_path,
+                    "seg_stream_ctx": seg_stream_ctx,
+                    "seg_playhead": seg_playhead,
+                    "scenes": scenes,
+                    "audio_path": audio_path,
+                    "audio_dur": audio_dur,
+                    "out_v": out_v,
+                    "out_bg_a": out_bg_a,
+                    "out_final_seg": out_final_seg,
+                })
+
+            def _execute_segment_job(job: Dict[str, Any]) -> Path:
+                if job.get("cached_file") is not None:
+                    return job["cached_file"]
+                seg = job["seg"]
+                audio_dur = job["audio_dur"]
+                audio_path = job["audio_path"]
+                out_v = job["out_v"]
+                out_bg_a = job["out_bg_a"]
+                out_final_seg = job["out_final_seg"]
+
                 dur_info: List[float] = []
                 MovieReviewAssembler.assemble_segment(
-                    video_path=video_path,
-                    scenes_to_use=scenes,
+                    video_path=job["seg_video_path"],
+                    scenes_to_use=job["scenes"],
                     audio_duration=audio_dur,
                     out_segment_video=out_v,
                     aspect_ratio=aspect_ratio,
                     temp_dir=segments_dir,
                     out_segment_bg_audio=out_bg_a,
                     extract_bg_audio=(effective_orig > 0),
-                    target_duration_out=dur_info
+                    target_duration_out=dur_info,
+                    stream_ctx=job["seg_stream_ctx"],
+                    playhead_state=job["seg_playhead"],
                 )
                 actual_seg_dur = dur_info[0] if dur_info else audio_dur
                 breathing_room = dur_info[1] if len(dur_info) > 1 else 0.0
                 seg["segment_duration"] = actual_seg_dur
                 seg["breathing_room"] = breathing_room
 
-                # 2. Ghép audio: Hòa âm Ducking (TTS effective_tts + Movie Audio effective_orig) hoặc chỉ TTS
                 has_tts = bool(audio_path and audio_path.exists() and audio_path.stat().st_size > 0 and effective_tts > 0)
                 has_orig = bool(effective_orig > 0 and out_bg_a.exists() and out_bg_a.stat().st_size > 0)
 
                 if has_tts and has_orig:
-                    # Nếu có breathing room: Nhả ducking (đẩy tiếng phim lên) khi dứt giọng đọc
                     boost_vol = min(1.0, max(0.50, effective_orig * 2.5))
                     if breathing_room > 0.1:
                         filter_str = (
@@ -454,7 +675,6 @@ class MovieReviewAssembler:
                         str(out_final_seg)
                     ]
                 elif has_tts:
-                    # Chỉ có giọng đọc TTS
                     cmd_filter = f"[1:a]volume={effective_tts:.2f}"
                     if breathing_room > 0.1:
                         cmd_filter += ",apad[aout]"
@@ -476,7 +696,6 @@ class MovieReviewAssembler:
                         str(out_final_seg)
                     ]
                 elif has_orig:
-                    # Chỉ có tiếng phim
                     cmd_merge = [
                         "ffmpeg", "-y",
                         "-i", str(out_v),
@@ -493,7 +712,6 @@ class MovieReviewAssembler:
                         str(out_final_seg)
                     ]
                 else:
-                    # Tạo audio câm nhưng chuẩn hóa AAC stereo 48k để concat không bao giờ bị lỗi
                     cmd_merge = [
                         "ffmpeg", "-y",
                         "-i", str(out_v),
@@ -512,14 +730,49 @@ class MovieReviewAssembler:
                 out_bg_a.unlink(missing_ok=True)
 
                 if out_final_seg.exists() and out_final_seg.stat().st_size > 0:
-                    segment_files.append(out_final_seg)
-                else:
-                    segment_files.append(out_v)
+                    try:
+                        import json as _json
+                        seg_meta_f = segments_dir / f"seg_meta_{seg.get('id', 1):03d}.json"
+                        sig_data = {
+                            "scenes": [
+                                {"id": sc.get("scene_id"), "s": round(float(sc.get("start_sec", 0)), 2), "e": round(float(sc.get("end_sec", 0)), 2)}
+                                for sc in job["scenes"]
+                            ],
+                            "audio_dur": round(audio_dur, 2),
+                            "audio_file": str(seg.get("audio_file") or "")
+                        }
+                        seg_meta_f.write_text(_json.dumps(sig_data, indent=2, ensure_ascii=False), encoding="utf-8")
+                    except Exception:
+                        pass
+                    return out_final_seg
+                return out_v
 
-                emit_progress(
-                    0.30 + 0.50 * ((idx + 1) / max(1, total_segs)),
-                    f"Đang dựng video phân đoạn ({idx+1}/{total_segs})..."
-                )
+            if workers > 1 and len(prepared_jobs) > 1:
+                from concurrent.futures import ThreadPoolExecutor, as_completed
+                ordered_results: Dict[int, Path] = {}
+                done_cnt = 0
+                with ThreadPoolExecutor(max_workers=min(workers, len(prepared_jobs))) as pool:
+                    fut_map = {
+                        pool.submit(_execute_segment_job, job): job["idx"]
+                        for job in prepared_jobs
+                    }
+                    for fut in as_completed(fut_map):
+                        j_idx = fut_map[fut]
+                        ordered_results[j_idx] = fut.result()
+                        done_cnt += 1
+                        emit_progress(
+                            0.30 + 0.50 * (done_cnt / max(1, total_segs)),
+                            f"⚡ Đang dựng video đa luồng ({done_cnt}/{total_segs})..."
+                        )
+                segment_files = [ordered_results[i] for i in range(len(prepared_jobs))]
+            else:
+                for idx, job in enumerate(prepared_jobs):
+                    res_path = _execute_segment_job(job)
+                    segment_files.append(res_path)
+                    emit_progress(
+                        0.30 + 0.50 * ((idx + 1) / max(1, total_segs)),
+                        f"Đang dựng video phân đoạn ({idx+1}/{total_segs})..."
+                    )
 
         # 3. Concat toàn bộ segments thành video cuối
         output_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -549,6 +802,7 @@ class MovieReviewAssembler:
             "-f", "concat", "-safe", "0",
             "-i", str(concat_txt),
             "-c", "copy",
+            "-movflags", "+faststart",
             str(temp_concat)
         ]
         subprocess.run(cmd_final, capture_output=True, check=True)
@@ -626,13 +880,22 @@ class MovieReviewAssembler:
 
             if filter_complex_steps:
                 full_fc = ";".join(filter_complex_steps)
+                hw_enc = FFmpegUtils.get_hardware_h264_encoder()
+                v_codec_args = FFmpegUtils.get_video_encode_args(
+                    hw_enc,
+                    bitrate="crf",
+                    preset="veryfast",
+                    pix_fmt=None,
+                )
+
                 cmd_filter = [
                     "ffmpeg", "-y",
                     *inputs,
                     "-filter_complex", full_fc,
                     "-map", current_stream,
                     *audio_map,
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                    *v_codec_args,
+                    "-movflags", "+faststart",
                     *audio_codec,
                     str(output_mp4)
                 ]
@@ -646,6 +909,14 @@ class MovieReviewAssembler:
                 temp_concat.unlink(missing_ok=True)
             else:
                 shutil.move(str(temp_concat), str(output_mp4))
+
+        # Dọn dẹp cờ com.apple.quarantine trên macOS để tránh bị Gatekeeper/QuickTime chặn mở
+        try:
+            import sys
+            if sys.platform == "darwin":
+                subprocess.run(["xattr", "-d", "com.apple.quarantine", str(output_mp4)], capture_output=True)
+        except Exception:
+            pass
 
         emit_progress(1.0, "Hoàn thành dựng video Review Phim!")
         emit_log("success", f"Xuất video thành công: {output_mp4.resolve()}")

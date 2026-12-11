@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
 import '../../../core/gcp_connection_tester.dart';
+import '../../../theme/app_palette.dart';
+import '../../../theme/tokens.dart';
 import '../../../widgets/app_kit.dart';
+import '../../../widgets/settings_section_card.dart';
 
 class SetupGcsCard extends StatelessWidget {
   final TextEditingController gcsKeyPathController;
@@ -43,40 +45,17 @@ class SetupGcsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final isLoadingGcs = isTestingGcp || isDiscoveringGcs;
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: c.border, width: 0.8),
-      ),
-      color: c.surface,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 3. Google Cloud Storage Service Account Key JSON
-            Row(
-              children: [
-                Icon(Icons.cloud_sync_outlined, size: 15, color: c.primary),
-                const SizedBox(width: 6),
-                Text(
-                  '3. Cấu hình Google Cloud Storage (gcp-key.json / gcs-key.json):',
-                  style: TextStyle(fontSize: 11.5, color: c.textSecondary, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'Khi trỏ đến file Service Account JSON, hệ thống sẽ tự động quét danh sách Bucket và Base Prefix để bạn chọn nhanh.',
-              style: TextStyle(fontSize: 10.5, color: c.textMuted),
-            ),
-            const SizedBox(height: 8),
-
-            // Key file picker row
+    return SettingsSectionCard(
+      icon: Icons.cloud_sync_outlined,
+      title: '3. Cấu hình Google Cloud Storage (gcp-key.json / gcs-key.json)',
+      subtitle: 'Khi trỏ đến file Service Account JSON, hệ thống sẽ tự động quét danh sách Bucket và Base Prefix để bạn chọn nhanh.',
+      padding: const EdgeInsets.all(AppSpace.lg),
+      children: [
+        // Key file picker row
             Row(
               children: [
                 Expanded(
@@ -91,18 +70,18 @@ class SetupGcsCard extends StatelessWidget {
                     },
                   ),
                 ),
-                const SizedBox(width: 8),
-                AppButton.outlined(
+                const SizedBox(width: AppSpace.sm),
+                AppButton.secondary(
                   label: 'Chọn file JSON',
                   icon: Icons.folder_open,
-                  height: 34,
+                  height: AppSize.form,
                   onPressed: onPickGcsKeyFile,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 AppButton.secondary(
                   label: isLoadingGcs ? 'Đang quét...' : 'Quét & Kiểm Tra GCS',
                   icon: Icons.network_check_rounded,
-                  height: 34,
+                  height: AppSize.form,
                   isLoading: isLoadingGcs,
                   onPressed: isLoadingGcs
                       ? null
@@ -110,7 +89,7 @@ class SetupGcsCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
 
             // Row: Bucket Name & Base Prefix
             Row(
@@ -125,38 +104,38 @@ class SetupGcsCard extends StatelessWidget {
                         children: [
                           Text(
                             'Tên GCS Bucket:',
-                            style: TextStyle(fontSize: 11, color: c.textSecondary, fontWeight: FontWeight.w500),
+                            style: t.label.copyWith(color: c.textSecondary),
                           ),
                           if (availableBuckets.isNotEmpty) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSpace.sm),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                               decoration: BoxDecoration(
-                                color: c.primary.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(4),
+                                color: c.accent.tint(),
+                                borderRadius: BorderRadius.circular(AppRadius.chip),
                               ),
                               child: Text(
                                 '${availableBuckets.length} buckets',
-                                style: TextStyle(fontSize: 9.5, color: c.primary, fontWeight: FontWeight.w600),
+                                style: t.caption.copyWith(color: c.accentText, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ] else if (!canListBuckets) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSpace.sm),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                               decoration: BoxDecoration(
-                                color: AppColors.statusProcessingBg,
-                                borderRadius: BorderRadius.circular(4),
+                                color: c.warning.tint(),
+                                borderRadius: BorderRadius.circular(AppRadius.chip),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Nhập tay bucket',
-                                style: TextStyle(fontSize: 9.5, color: AppColors.statusProcessing, fontWeight: FontWeight.w600),
+                                style: t.caption.copyWith(color: c.warning, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpace.xs),
                       Row(
                         children: [
                           Expanded(
@@ -172,15 +151,15 @@ class SetupGcsCard extends StatelessWidget {
                             ),
                           ),
                           if (availableBuckets.isNotEmpty) ...[
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppSpace.xs),
                             PopupMenuButton<String>(
                               tooltip: 'Chọn từ danh sách Bucket trên GCP',
-                              icon: Icon(Icons.arrow_drop_down_circle_outlined, size: 20, color: c.primary),
+                              icon: Icon(Icons.arrow_drop_down_circle_outlined, size: 20, color: c.accentText),
                               onSelected: onBucketSelected,
                               itemBuilder: (ctx) => availableBuckets
                                   .map((b) => PopupMenuItem(
                                         value: b,
-                                        child: Text(b, style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+                                        child: Text(b, style: t.mono()),
                                       ))
                                   .toList(),
                             ),
@@ -190,7 +169,7 @@ class SetupGcsCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: AppSpace.md),
 
                 // 3.2 Base Prefix (Editable Combobox)
                 Expanded(
@@ -201,25 +180,25 @@ class SetupGcsCard extends StatelessWidget {
                         children: [
                           Text(
                             'Prefix Thư Mục Gốc (Base Prefix):',
-                            style: TextStyle(fontSize: 11, color: c.textSecondary, fontWeight: FontWeight.w500),
+                            style: t.label.copyWith(color: c.textSecondary),
                           ),
                           if (availablePrefixes.isNotEmpty) ...[
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSpace.sm),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                               decoration: BoxDecoration(
-                                color: c.statusCompleted.withOpacity(0.15),
-                                borderRadius: BorderRadius.circular(4),
+                                color: c.success.tint(),
+                                borderRadius: BorderRadius.circular(AppRadius.chip),
                               ),
                               child: Text(
                                 '${availablePrefixes.length} folders',
-                                style: TextStyle(fontSize: 9.5, color: c.statusCompleted, fontWeight: FontWeight.w600),
+                                style: t.caption.copyWith(color: c.success, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpace.xs),
                       Row(
                         children: [
                           Expanded(
@@ -230,15 +209,15 @@ class SetupGcsCard extends StatelessWidget {
                             ),
                           ),
                           if (availablePrefixes.isNotEmpty) ...[
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppSpace.xs),
                             PopupMenuButton<String>(
                               tooltip: 'Chọn từ các thư mục có sẵn trong Bucket',
-                              icon: Icon(Icons.folder_shared_outlined, size: 20, color: c.statusCompleted),
+                              icon: Icon(Icons.folder_shared_outlined, size: 20, color: c.success),
                               onSelected: onPrefixSelected,
                               itemBuilder: (ctx) => availablePrefixes
                                   .map((p) => PopupMenuItem(
                                         value: p,
-                                        child: Text(p, style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+                                        child: Text(p, style: t.mono()),
                                       ))
                                   .toList(),
                             ),
@@ -251,34 +230,32 @@ class SetupGcsCard extends StatelessWidget {
               ],
             ),
             if (gcpTestResult != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.md),
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(AppSpace.md),
                 decoration: BoxDecoration(
-                  color: gcpTestResult!.success ? c.statusCompletedBg : c.statusFailedBg,
-                  borderRadius: BorderRadius.circular(5),
+                  color: gcpTestResult!.success ? c.success.tint() : c.danger.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
                   border: Border.all(
-                    color: gcpTestResult!.success ? c.statusCompleted : c.statusFailed,
-                    width: 0.8,
+                    color: (gcpTestResult!.success ? c.success : c.danger).tint(0.28),
+                    width: 1,
                   ),
                 ),
                 child: Row(
                   children: [
                     Icon(
-                      gcpTestResult!.success ? Icons.check_circle : Icons.error_outline,
-                      color: gcpTestResult!.success ? c.statusCompleted : c.statusFailed,
+                      gcpTestResult!.success ? Icons.check_circle_outline : Icons.error_outline,
+                      color: gcpTestResult!.success ? c.success : c.danger,
                       size: 16,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Text(
                         gcpTestResult!.success
                             ? '✅ Hợp lệ! Project: ${gcpTestResult!.projectId} | ${gcpTestResult!.clientEmail}'
                             : '❌ ${gcpTestResult!.message}',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: gcpTestResult!.success ? c.statusCompleted : c.statusFailed,
+                        style: t.bodyStrong.copyWith(
+                          color: gcpTestResult!.success ? c.success : c.danger,
                         ),
                       ),
                     ),
@@ -286,30 +263,28 @@ class SetupGcsCard extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpace.lg),
 
             // Action Buttons
             Row(
               children: [
-                AppButton.outlined(
+                AppButton.secondary(
                   label: 'Quét lại từ đĩa',
                   icon: Icons.refresh,
-                  height: 34,
+                  height: AppSize.form,
                   onPressed: onReloadSettings,
                 ),
                 const Spacer(),
                 AppButton.primary(
                   label: isSaving ? 'Đang lưu...' : 'Lưu Cấu Hình & Áp Dụng Toàn Hệ Thống',
-                  icon: isSaving ? Icons.sync : Icons.save,
-                  height: 34,
+                  icon: isSaving ? Icons.sync : Icons.save_outlined,
+                  height: AppSize.form,
                   isLoading: isSaving,
                   onPressed: isSaving ? null : onSaveSettings,
                 ),
               ],
             ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }

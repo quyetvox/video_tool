@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../core/providers.dart';
 import '../../../core/file_service.dart';
 import '../../../core/python_bridge.dart';
@@ -69,16 +69,17 @@ class _LectureIllustratorScreenState
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Đổi tên tệp tài sản bài giảng'),
-        content: TextField(
+        content: AppTextField(
+          label: 'Tên file mới',
           controller: _renameController,
           autofocus: true,
-          decoration: InputDecoration(
-            labelText: 'Tên file mới',
-            hintText: 'Nhập tên file (giữ đuôi $ext)',
-          ),
+          hint: 'Nhập tên file (giữ đuôi $ext)',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          AppButton.ghost(
+            label: 'Hủy',
+            onPressed: () => Navigator.pop(ctx),
+          ),
           AppButton.primary(
             label: 'Lưu',
             onPressed: () => Navigator.pop(ctx, _renameController.text.trim()),
@@ -108,7 +109,7 @@ class _LectureIllustratorScreenState
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
     final state = ref.watch(lectureIllustratorProvider);
     final controller = ref.read(lectureIllustratorProvider.notifier);
     final activeProject = ref.watch(activeProjectProvider);
@@ -147,7 +148,7 @@ class _LectureIllustratorScreenState
     final isFocusMode = ref.watch(appFocusModeProvider);
 
     return Scaffold(
-      backgroundColor: c.background,
+      backgroundColor: c.bg,
       body: Column(
         children: [
           // ── 1. SUB-HEADER TOOLBAR (44px) ──
@@ -177,7 +178,7 @@ class _LectureIllustratorScreenState
                 expandTooltip: 'Mở rộng nhật ký',
                 panel: Container(
                   decoration: BoxDecoration(
-                    color: c.surfaceDark,
+                    color: c.inset,
                     border: Border(
                       top: BorderSide(color: c.border),
                       left: BorderSide(color: c.border),
@@ -226,7 +227,7 @@ class _LectureIllustratorScreenState
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('📥 Đã nhập tệp: ${p.basename(copied.path)} vào dự án!'),
-                              backgroundColor: AppColors.statusCompleted,
+                              backgroundColor: context.colors.success,
                               duration: const Duration(seconds: 2),
                             ),
                           );

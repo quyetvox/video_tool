@@ -42,6 +42,50 @@ RESOURCES_DIR="$APP_SRC/Contents/Resources"
 mkdir -p "$RESOURCES_DIR/py_engine"
 rsync -av --delete "$PROJECT_ROOT/dist/engine_patch/py_engine/" "$RESOURCES_DIR/py_engine/"
 
+# Build and bundle Rust PyO3 native extension (sub_video_rust) for macOS arm64
+if [ -f "$PROJECT_ROOT/rust_core/Cargo.toml" ] && command -v cargo >/dev/null 2>&1; then
+  echo "🦀 [2.1/4] Kiểm thử và biên dịch Rust PyO3 Core (sub_video_rust)..."
+  PYO3_PY="${PYO3_PYTHON:-}"
+  if [ -z "$PYO3_PY" ] && [ -x "$PROJECT_ROOT/.venv/bin/python" ]; then
+    PYO3_PY="$PROJECT_ROOT/.venv/bin/python"
+  elif [ -z "$PYO3_PY" ] && command -v python3.11 >/dev/null 2>&1; then
+    PYO3_PY="$(command -v python3.11)"
+  elif [ -z "$PYO3_PY" ] && command -v python3 >/dev/null 2>&1; then
+    PYO3_PY="$(command -v python3)"
+  fi
+
+  if [ -n "$PYO3_PY" ]; then
+    export PYO3_PYTHON="$PYO3_PY"
+  fi
+
+  cargo test --manifest-path "$PROJECT_ROOT/rust_core/Cargo.toml"
+  RUSTFLAGS="-C link-arg=-undefined -C link-arg=dynamic_lookup" \
+    cargo build --manifest-path "$PROJECT_ROOT/rust_core/Cargo.toml" --release --features python-ext
+
+  RUST_DYLIB=""
+  if [ -f "$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib" ]; then
+    RUST_DYLIB="$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib"
+  elif [ -f "$PROJECT_ROOT/rust_core/target/aarch64-apple-darwin/release/libsub_video_rust.dylib" ]; then
+    RUST_DYLIB="$PROJECT_ROOT/rust_core/target/aarch64-apple-darwin/release/libsub_video_rust.dylib"
+  fi
+
+  if [ -n "$RUST_DYLIB" ]; then
+    cp "$RUST_DYLIB" "$RESOURCES_DIR/py_engine/sub_video_rust.cpython-311-darwin.so"
+    ln -sf "sub_video_rust.cpython-311-darwin.so" "$RESOURCES_DIR/py_engine/sub_video_rust.so"
+    cp "$RUST_DYLIB" "$PROJECT_ROOT/py_engine/sub_video_rust.cpython-311-darwin.so"
+    echo "✅ Bundled Rust native extension: $RESOURCES_DIR/py_engine/sub_video_rust.cpython-311-darwin.so"
+  else
+    echo "⚠️ [WARN] libsub_video_rust.dylib not found after cargo build."
+  fi
+elif [ -f "$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib" ]; then
+  cp "$PROJECT_ROOT/rust_core/target/release/libsub_video_rust.dylib" "$RESOURCES_DIR/py_engine/sub_video_rust.cpython-311-darwin.so"
+  ln -sf "sub_video_rust.cpython-311-darwin.so" "$RESOURCES_DIR/py_engine/sub_video_rust.so"
+  echo "✅ Bundled pre-built Rust native extension into Resources/py_engine/"
+fi
+
+# Ensure rust_core/target and poc_tauri are never left inside .app Resources
+rm -rf "$RESOURCES_DIR/poc_tauri" "$RESOURCES_DIR/rust_core" "$RESOURCES_DIR/py_engine/poc_tauri" "$RESOURCES_DIR/py_engine/rust_core" "$RESOURCES_DIR/py_engine/target"
+
 if [ -f "$PROJECT_ROOT/releases/core/engine_manifest.json" ]; then
   cp "$PROJECT_ROOT/releases/core/engine_manifest.json" "$RESOURCES_DIR/engine_manifest.json"
 elif [ -f "$PROJECT_ROOT/dist/engine_patch/engine_manifest.json" ]; then

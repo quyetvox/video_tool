@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// ═══════════════════════════════════════════════════════════════════════════
 /// ── 🏷️ APP SECTION HEADER ──────────────────────────────────────────────────
@@ -16,27 +16,13 @@ class AppSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final t = context.text;
     return Row(
       children: [
-        Container(
-          width: 3,
-          height: 13,
-          decoration: BoxDecoration(
-            color: c.primary,
-            borderRadius: BorderRadius.circular(1.5),
-          ),
-        ),
-        const SizedBox(width: 6),
         Expanded(
           child: Text(
             title,
-            style: TextStyle(
-              color: c.primary,
-              fontSize: 11.5,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.5,
-            ),
+            style: t.subtitle,
           ),
         ),
         if (trailing != null) trailing!,
@@ -46,7 +32,7 @@ class AppSectionHeader extends StatelessWidget {
 }
 
 /// ═══════════════════════════════════════════════════════════════════════════
-/// ── 📝 APP TEXT FIELD (UNIFIED 34PX / 28PX) ────────────────────────────────
+/// ── 📝 APP TEXT FIELD (UNIFIED 32PX / 28PX) ────────────────────────────────
 /// ═══════════════════════════════════════════════════════════════════════════
 class AppTextField extends StatefulWidget {
   final String? label;
@@ -84,7 +70,7 @@ class AppTextField extends StatefulWidget {
     this.keyboardType,
     this.style,
     this.labelStyle,
-    this.height = 34,
+    this.height = AppSize.form,
     this.maxLines = 1,
     this.autofocus = false,
     this.focusNode,
@@ -150,22 +136,33 @@ class _AppTextFieldState extends State<AppTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final isSingleLine = (widget.maxLines ?? 1) == 1;
+    final baseStyle = widget.isMonospace
+        ? t.mono(
+            size: 12,
+            height: 1.2,
+            color: widget.enabled ? c.text : c.textMuted,
+          )
+        : t.body.copyWith(
+            height: 1.2,
+            color: widget.enabled ? c.text : c.textMuted,
+          );
 
     final inputWidget = Container(
       height: isSingleLine ? widget.height : null,
       constraints: !isSingleLine ? BoxConstraints(minHeight: widget.height) : null,
       alignment: isSingleLine ? Alignment.center : Alignment.topLeft,
       decoration: BoxDecoration(
-        color: widget.enabled ? c.surfaceDark : c.surfaceDark.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(6),
+        color: widget.enabled ? c.inset : c.inset.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(
-          color: _isFocused ? c.primary : c.border,
-          width: _isFocused ? 1.0 : 0.8,
+          color: _isFocused ? c.accent : c.border,
+          width: _isFocused ? 1.5 : 1.0,
         ),
       ),
-      child: TextField(
+      child: TextField( // ui-exempt: base AppTextField Material wrapper
         controller: _effectiveCtrl,
         focusNode: _effectiveFocusNode,
         readOnly: widget.readOnly,
@@ -174,48 +171,38 @@ class _AppTextFieldState extends State<AppTextField> {
         maxLines: widget.maxLines,
         keyboardType: widget.keyboardType,
         textAlignVertical: isSingleLine ? TextAlignVertical.center : TextAlignVertical.top,
-        cursorColor: c.primary,
+        cursorColor: c.accent,
         cursorHeight: 14,
-        style: widget.style ??
-            TextStyle(
-              fontSize: 11.5,
-              color: widget.enabled ? c.textPrimary : c.textMuted,
-              fontWeight: FontWeight.w400,
-              fontFamily: widget.isMonospace ? 'monospace' : null,
-              height: 1.0,
-            ),
-        strutStyle: const StrutStyle(
-          fontSize: 11.5,
-          height: 1.0,
+        style: widget.style ?? baseStyle,
+        strutStyle: StrutStyle(
+          fontSize: widget.style?.fontSize ?? 12,
+          height: 1.2,
           forceStrutHeight: true,
         ),
         decoration: InputDecoration(
           isDense: true,
           filled: false,
           hintText: widget.hint,
-          hintStyle: TextStyle(
-            color: c.textMuted,
-            fontSize: 11,
-            height: 1.0,
-            fontFamily: widget.isMonospace ? 'monospace' : null,
-          ),
+          hintStyle: (widget.isMonospace
+                  ? t.mono(size: 11, height: 1.2, color: c.textMuted)
+                  : t.label.copyWith(color: c.textMuted, height: 1.2)),
           contentPadding: EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: isSingleLine ? 0 : 8,
+            horizontal: AppSpace.sm + AppSpace.xxs,
+            vertical: isSingleLine ? 0 : AppSpace.sm,
           ),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
           prefixIcon: widget.prefixIcon != null
               ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                   child: widget.prefixIcon,
                 )
               : null,
           prefixIconConstraints: BoxConstraints(minWidth: 30, minHeight: widget.height),
           suffixIcon: widget.suffixIcon != null
               ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                   child: widget.suffixIcon,
                 )
               : null,
@@ -236,14 +223,9 @@ class _AppTextFieldState extends State<AppTextField> {
       children: [
         Text(
           widget.label!,
-          style: widget.labelStyle ??
-              TextStyle(
-                fontSize: 11,
-                color: c.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
+          style: widget.labelStyle ?? t.label.copyWith(color: c.textSecondary),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppSpace.xs),
         inputWidget,
       ],
     );
@@ -265,13 +247,14 @@ class AppInputGroup extends StatelessWidget {
     this.label,
     required this.field,
     required this.button,
-    this.spacing = 8,
+    this.spacing = AppSpace.sm,
     this.labelStyle,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final row = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -291,14 +274,9 @@ class AppInputGroup extends StatelessWidget {
       children: [
         Text(
           label!,
-          style: labelStyle ??
-              TextStyle(
-                fontSize: 11,
-                color: c.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
+          style: labelStyle ?? t.label.copyWith(color: c.textSecondary),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppSpace.xs),
         row,
       ],
     );
@@ -323,7 +301,7 @@ class AppPasswordField extends StatefulWidget {
     required this.onChanged,
     this.hint = 'Nhập API key...',
     this.labelStyle,
-    this.height = 34,
+    this.height = AppSize.form,
   });
 
   @override
@@ -368,54 +346,55 @@ class _AppPasswordFieldState extends State<AppPasswordField> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final inputWidget = Container(
       height: widget.height,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: c.surfaceDark,
-        borderRadius: BorderRadius.circular(6),
+        color: c.inset,
+        borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(
-          color: _isFocused ? c.primary : c.border,
-          width: _isFocused ? 1.0 : 0.8,
+          color: _isFocused ? c.accent : c.border,
+          width: _isFocused ? 1.5 : 1.0,
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: TextField(
+            child: TextField( // ui-exempt: base AppPasswordField Material wrapper
               controller: _ctrl,
               focusNode: _focusNode,
               obscureText: _obscured,
               textAlignVertical: TextAlignVertical.center,
-              cursorColor: c.primary,
+              cursorColor: c.accent,
               cursorHeight: 14,
-              style: TextStyle(
-                fontSize: 11.5,
-                color: c.textPrimary,
-                fontWeight: FontWeight.w400,
+              style: t.body.copyWith(
+                color: c.text,
                 letterSpacing: _obscured ? 2.0 : 0.0,
-                height: 1.0,
+                height: 1.2,
               ),
               strutStyle: const StrutStyle(
-                fontSize: 11.5,
-                height: 1.0,
+                fontSize: 12,
+                height: 1.2,
                 forceStrutHeight: true,
               ),
               decoration: InputDecoration(
                 isDense: true,
                 filled: false,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.sm + AppSpace.xxs,
+                  vertical: 0,
+                ),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 hintText: widget.hint,
-                hintStyle: TextStyle(
+                hintStyle: t.label.copyWith(
                   color: c.textMuted,
-                  fontSize: 11,
                   letterSpacing: 0.0,
-                  height: 1.0,
+                  height: 1.2,
                 ),
               ),
               onChanged: widget.onChanged,
@@ -428,8 +407,8 @@ class _AppPasswordFieldState extends State<AppPasswordField> {
               padding: EdgeInsets.zero,
               splashRadius: 14,
               icon: Icon(
-                _obscured ? Icons.visibility : Icons.visibility_off,
-                size: 15,
+                _obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                size: 14,
                 color: c.textSecondary,
               ),
               tooltip: _obscured ? 'Hiện API Key' : 'Ẩn API Key',
@@ -450,14 +429,9 @@ class _AppPasswordFieldState extends State<AppPasswordField> {
       children: [
         Text(
           widget.label!,
-          style: widget.labelStyle ??
-              TextStyle(
-                fontSize: 11,
-                color: c.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
+          style: widget.labelStyle ?? t.label.copyWith(color: c.textSecondary),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppSpace.xs),
         inputWidget,
       ],
     );
@@ -465,7 +439,7 @@ class _AppPasswordFieldState extends State<AppPasswordField> {
 }
 
 /// ═══════════════════════════════════════════════════════════════════════════
-/// ── 🔽 APP DROPDOWN (UNIFIED 34PX / 28PX) ──────────────────────────────────
+/// ── 🔽 APP DROPDOWN (UNIFIED 32PX / 28PX) ──────────────────────────────────
 /// ═══════════════════════════════════════════════════════════════════════════
 class AppDropdown<T> extends StatelessWidget {
   final String? label;
@@ -482,28 +456,29 @@ class AppDropdown<T> extends StatelessWidget {
     required this.items,
     required this.onChanged,
     this.labelStyle,
-    this.height = 34,
+    this.height = AppSize.form,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final dropdownWidget = Container(
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm + AppSpace.xxs),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: c.surfaceDark,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: c.border, width: 0.8),
+        color: c.inset,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        border: Border.all(color: c.border, width: 1),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: value,
           isExpanded: true,
           dropdownColor: c.surface,
-          style: TextStyle(fontSize: 11.5, color: c.textPrimary),
-          icon: Icon(Icons.arrow_drop_down, size: 16, color: c.textSecondary),
+          style: t.body,
+          icon: Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: c.textSecondary),
           items: items,
           onChanged: onChanged,
         ),
@@ -520,14 +495,9 @@ class AppDropdown<T> extends StatelessWidget {
       children: [
         Text(
           label!,
-          style: labelStyle ??
-              TextStyle(
-                fontSize: 11,
-                color: c.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
+          style: labelStyle ?? t.label.copyWith(color: c.textSecondary),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppSpace.xs),
         dropdownWidget,
       ],
     );
@@ -550,26 +520,26 @@ class AppCheckbox extends StatelessWidget {
     required this.onChanged,
     this.activeColor,
     this.checkColor,
-    this.size = 18,
+    this.size = 16,
   });
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final effectiveActiveColor = activeColor ?? c.primary;
-    final effectiveCheckColor = checkColor ?? c.primaryText;
+    final c = context.colors;
+    final effectiveActiveColor = activeColor ?? c.accent;
+    final effectiveCheckColor = checkColor ?? c.onAccent;
 
     return MouseRegion(
       cursor: onChanged != null ? SystemMouseCursors.click : SystemMouseCursors.basic,
       child: GestureDetector(
         onTap: onChanged != null ? () => onChanged!(!value) : null,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: AppMotion.fast,
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: value ? effectiveActiveColor : c.surfaceDark,
-            borderRadius: BorderRadius.circular(4),
+            color: value ? effectiveActiveColor : c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
             border: Border.all(
               color: value ? effectiveActiveColor : c.border,
               width: 1.0,
@@ -578,7 +548,7 @@ class AppCheckbox extends StatelessWidget {
           alignment: Alignment.center,
           child: value
               ? Icon(
-                  Icons.check,
+                  Icons.check_rounded,
                   size: size - 4,
                   color: effectiveCheckColor,
                 )
@@ -609,9 +579,10 @@ class AppCheckboxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
       child: MouseRegion(
         cursor: onChanged != null ? SystemMouseCursors.click : SystemMouseCursors.basic,
         child: GestureDetector(
@@ -625,7 +596,7 @@ class AppCheckboxRow extends StatelessWidget {
                 onChanged: onChanged,
                 activeColor: activeColor,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -634,17 +605,16 @@ class AppCheckboxRow extends StatelessWidget {
                     Text(
                       label,
                       style: labelStyle ??
-                          TextStyle(
-                            color: value ? c.textPrimary : c.textSecondary,
-                            fontSize: 11.5,
+                          t.body.copyWith(
+                            color: value ? c.text : c.textSecondary,
                             fontWeight: value ? FontWeight.w600 : FontWeight.w400,
                           ),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 1),
+                      const SizedBox(height: AppSpace.xxs),
                       Text(
                         subtitle!,
-                        style: TextStyle(color: c.textMuted, fontSize: 10),
+                        style: t.caption.copyWith(color: c.textMuted),
                       ),
                     ],
                   ],
@@ -675,7 +645,7 @@ class AppSearchField extends StatefulWidget {
     this.initialValue,
     required this.onChanged,
     this.onClear,
-    this.height = 28,
+    this.height = AppSize.control,
     this.width,
   });
 
@@ -706,7 +676,8 @@ class _AppSearchFieldState extends State<AppSearchField> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final hasText = _ctrl.text.isNotEmpty;
 
     return Container(
@@ -714,35 +685,40 @@ class _AppSearchFieldState extends State<AppSearchField> {
       height: widget.height,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: c.surfaceDark,
-        borderRadius: BorderRadius.circular(6),
+        color: c.inset,
+        borderRadius: BorderRadius.circular(AppRadius.control),
         border: Border.all(
-          color: _isFocused ? c.primary : c.border,
-          width: _isFocused ? 1.0 : 0.8,
+          color: _isFocused ? c.accent : c.border,
+          width: _isFocused ? 1.5 : 1.0,
         ),
       ),
-      child: TextField(
+      child: TextField( // ui-exempt: base AppSearchField Material wrapper
         controller: _ctrl,
         focusNode: _focusNode,
         textAlignVertical: TextAlignVertical.center,
-        cursorColor: c.primary,
+        cursorColor: c.accent,
         cursorHeight: 13,
-        style: TextStyle(fontSize: 11, color: c.textPrimary, height: 1.0),
-        strutStyle: const StrutStyle(fontSize: 11, height: 1.0, forceStrutHeight: true),
+        style: t.body.copyWith(height: 1.2),
+        strutStyle: const StrutStyle(fontSize: 12, height: 1.2, forceStrutHeight: true),
         decoration: InputDecoration(
           isDense: true,
           filled: false,
           hintText: widget.hint,
-          hintStyle: TextStyle(color: c.textMuted, fontSize: 10.5, height: 1.0),
-          prefixIcon: Icon(Icons.search, size: 13, color: _isFocused ? c.primary : c.textMuted),
+          hintStyle: t.label.copyWith(color: c.textMuted, height: 1.2),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            size: 14,
+            color: _isFocused ? c.accentText : c.textMuted,
+          ),
           prefixIconConstraints: BoxConstraints(minWidth: 26, minHeight: widget.height),
           suffixIcon: hasText
               ? SizedBox(
-                  width: 24,
+                  width: AppSize.compact,
                   height: widget.height,
                   child: IconButton(
                     padding: EdgeInsets.zero,
-                    icon: Icon(Icons.close, size: 12, color: c.textMuted),
+                    tooltip: 'Xóa',
+                    icon: Icon(Icons.close_rounded, size: 14, color: c.textMuted),
                     onPressed: () {
                       _ctrl.clear();
                       widget.onChanged('');
@@ -752,8 +728,8 @@ class _AppSearchFieldState extends State<AppSearchField> {
                   ),
                 )
               : null,
-          suffixIconConstraints: BoxConstraints(minWidth: 24, minHeight: widget.height),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+          suffixIconConstraints: BoxConstraints(minWidth: AppSize.compact, minHeight: widget.height),
+          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 0),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,

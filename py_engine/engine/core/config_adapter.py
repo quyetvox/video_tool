@@ -11,6 +11,8 @@ FLAT_TO_NESTED_MAP = {
     "secondary_lang": "app.secondary_lang",
     "ocr_only": "app.ocr_only",
     "video_bitrate": "app.video_bitrate",
+    "video_codec": "app.video_codec",
+    "video_denoise": "app.video_denoise",
     "output_suffix": "app.output_suffix",
     "batch_cooldown_sec": "app.batch_cooldown_sec",
     "workspace_dir": "app.workspace_dir",

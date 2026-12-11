@@ -14,10 +14,29 @@ class StepInpaint(StepBase):
     depends_on = ["s02_demux", "s03_subtitle_detect"]
     STEP_CONFIG_KEYS = [
         "show_subtitle", "inpaint", "inpaint_show_box", "inpaint_method", "inpaint_region", "inpaint_color", "blur_radius", 
-        "video_bitrate", "blur_box_padding_y", "watermark_enable", "watermark_region", 
+        "video_bitrate", "video_codec", "blur_box_padding_y", "watermark_enable", "watermark_region", 
         "watermark_image", "watermark_text", "watermark_font_name", "watermark_blur_bg", 
-        "watermark_opacity", "watermark_font_color"
+        "watermark_opacity", "watermark_font_color", "enable_one_pass_encode"
     ]
+
+    def can_skip(self, workspace: Path) -> bool:
+        """Check if inpaint completed and clean_video.mp4 (or deferred source video) is valid."""
+        marker = workspace / f"{self.step_id}.done"
+        if not marker.exists():
+            return False
+        clean_video = workspace / "clean_video.mp4"
+        if clean_video.exists():
+            return FFmpegUtils.is_valid_video(clean_video)
+        plan_file = workspace / "s10_inpaint_plan.json"
+        if plan_file.exists():
+            try:
+                plan = json.loads(plan_file.read_text(encoding="utf-8"))
+                src = plan.get("source_video")
+                if src:
+                    return FFmpegUtils.is_valid_video(Path(src))
+            except Exception:
+                return False
+        return False
 
     def run(self, workspace: Path, config: Dict[str, Any], job_state: Any) -> Dict[str, Any]:
         detect_info = job_state.get_step_output("s03_subtitle_detect") or {}
@@ -40,6 +59,10 @@ class StepInpaint(StepBase):
 
         clean_video = workspace / "clean_video.mp4"
         temp_inpainted = workspace / "temp_inpainted.mp4"
+        plan_file = workspace / "s10_inpaint_plan.json"
+
+        enable_one_pass = bool(config.get("enable_one_pass_encode", True))
+        is_standalone = bool(config.get("_standalone_run_step")) or ("run-step" in sys.argv)
 
         inpaint_cfg = config.get("inpaint") if isinstance(config.get("inpaint"), dict) else {}
         ocr_only = config.get("ocr_only", False)
@@ -118,7 +141,50 @@ class StepInpaint(StepBase):
             # Validate watermark config strictly before processing
             wm_cfg = FFmpegUtils.validate_watermark_config(config, workspace=workspace)
 
-            # 1-Pass Video Filtergraph: ffmpeg_blur merges inpaint boxblur + watermark into single encode
+            if enable_one_pass and not is_standalone and inpaint_plugin_name == "ffmpeg_blur":
+                video_width = int(probe_info.get("width") or 0)
+                video_height = int(probe_info.get("height") or 0)
+                if (not video_width or not video_height) and input_video.exists() and input_video.stat().st_size > 0:
+                    try:
+                        p_data = FFmpegUtils.probe(input_video)
+                        v_s = next((s for s in p_data.get("streams", []) if s.get("codec_type") == "video"), {})
+                        video_width = int(v_s.get("width") or 0)
+                        video_height = int(v_s.get("height") or 0)
+                    except Exception:
+                        pass
+
+                inpaint_plan = {
+                    "deferred": True,
+                    "inpaint_needed": True,
+                    "plugin": inpaint_plugin_name,
+                    "source_video": str(input_video),
+                    "region": region,
+                    "segments": inpaint_segments,
+                    "width": video_width or None,
+                    "height": video_height or None,
+                    "config": {
+                        "inpaint": merged_config.get("inpaint"),
+                        "inpaint_color": merged_config.get("inpaint_color"),
+                        "inpaint_method": merged_config.get("inpaint_method"),
+                        "blur_radius": merged_config.get("blur_radius"),
+                        "inpaint_box": merged_config.get("inpaint_box"),
+                    },
+                    "watermark_config": wm_cfg,
+                }
+                clean_video.unlink(missing_ok=True)
+                plan_file.write_text(json.dumps(inpaint_plan, ensure_ascii=False, indent=2), encoding="utf-8")
+                return {
+                    "inpaint_applied": True,
+                    "watermark_applied": bool(wm_cfg and wm_cfg.get("enabled")),
+                    "clean_video": str(input_video),
+                    "source_video": str(input_video),
+                    "deferred_inpaint": True,
+                    "inpaint_plan": inpaint_plan,
+                }
+
+            plan_file.unlink(missing_ok=True)
+
+            # Non-deferred encode (Apple Vision / OpenCV / standalone run-step / 1-pass disabled)
             try:
                 inpaint_plugin.remove_subtitles(
                     input_video,
@@ -137,7 +203,25 @@ class StepInpaint(StepBase):
                     inpaint_plugin.remove_subtitles(input_video, region, temp_inpainted)
                 inpaint_applied = True
 
-                if wm_cfg:
+                if wm_cfg and enable_one_pass and not is_standalone:
+                    shutil.move(str(temp_inpainted), str(clean_video))
+                    inpaint_plan = {
+                        "deferred": True,
+                        "inpaint_needed": False,
+                        "plugin": inpaint_plugin_name,
+                        "source_video": str(clean_video),
+                        "watermark_config": wm_cfg,
+                    }
+                    plan_file.write_text(json.dumps(inpaint_plan, ensure_ascii=False, indent=2), encoding="utf-8")
+                    return {
+                        "inpaint_applied": True,
+                        "watermark_applied": True,
+                        "clean_video": str(clean_video),
+                        "source_video": str(clean_video),
+                        "deferred_inpaint": True,
+                        "inpaint_plan": inpaint_plan,
+                    }
+                elif wm_cfg:
                     video_width = int(probe_info.get("width") or 1920)
                     video_height = int(probe_info.get("height") or 1080)
                     config_ctx = config.copy() if hasattr(config, "copy") else dict(config)
@@ -147,15 +231,36 @@ class StepInpaint(StepBase):
                         clean_video,
                         config_ctx,
                         width=video_width,
-                        height=video_height
+                        height=video_height,
+                        reference_video=input_video,
                     )
                 else:
-                    shutil.copy(str(temp_inpainted), str(clean_video))
+                    shutil.move(str(temp_inpainted), str(clean_video))
                     wm_applied = False
         else:
             inpaint_applied = False
             # Check if watermark is permitted and requested even when inpaint is skipped
             wm_cfg = FFmpegUtils.validate_watermark_config(config, workspace=workspace)
+            if enable_one_pass and not is_standalone:
+                inpaint_plan = {
+                    "deferred": True,
+                    "inpaint_needed": False,
+                    "plugin": "none",
+                    "source_video": str(input_video),
+                    "watermark_config": wm_cfg,
+                }
+                clean_video.unlink(missing_ok=True)
+                plan_file.write_text(json.dumps(inpaint_plan, ensure_ascii=False, indent=2), encoding="utf-8")
+                return {
+                    "inpaint_applied": False,
+                    "watermark_applied": bool(wm_cfg and wm_cfg.get("enabled")),
+                    "clean_video": str(input_video),
+                    "source_video": str(input_video),
+                    "deferred_inpaint": True,
+                    "inpaint_plan": inpaint_plan,
+                }
+
+            plan_file.unlink(missing_ok=True)
             if wm_cfg:
                 video_width = int(probe_info.get("width") or 1920)
                 video_height = int(probe_info.get("height") or 1080)
@@ -166,7 +271,8 @@ class StepInpaint(StepBase):
                     clean_video,
                     config_ctx,
                     width=video_width,
-                    height=video_height
+                    height=video_height,
+                    reference_video=input_video,
                 )
             else:
                 shutil.copy(str(input_video), str(clean_video))

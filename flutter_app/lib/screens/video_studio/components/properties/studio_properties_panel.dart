@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/studio_state_notifier.dart';
 import '../../../../models/studio_state.dart';
 import '../../../../models/video_file.dart';
@@ -73,7 +73,7 @@ class _StudioPropertiesPanelState extends State<StudioPropertiesPanel> {
     }
   }
 
-  Widget _buildPropsTab(String tabKey, String label, AppColorTokens c) {
+  Widget _buildPropsTab(String tabKey, String label, AppThemeColors c, AppText t) {
     final isSelected = _activeTab == tabKey;
     return Expanded(
       child: InkWell(
@@ -82,7 +82,7 @@ class _StudioPropertiesPanelState extends State<StudioPropertiesPanel> {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected ? c.primary : Colors.transparent,
+                color: isSelected ? c.accent : Colors.transparent,
                 width: 2,
               ),
             ),
@@ -90,10 +90,9 @@ class _StudioPropertiesPanelState extends State<StudioPropertiesPanel> {
           alignment: Alignment.center,
           child: Text(
             label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              color: isSelected ? c.primary : c.textSecondary,
+            style: t.caption.copyWith(
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              color: isSelected ? c.accentText : c.textSecondary,
             ),
           ),
         ),
@@ -103,7 +102,8 @@ class _StudioPropertiesPanelState extends State<StudioPropertiesPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
       decoration: BoxDecoration(color: c.surface),
@@ -111,18 +111,18 @@ class _StudioPropertiesPanelState extends State<StudioPropertiesPanel> {
         children: [
           // 5 Tab Selector Header
           Container(
-            height: 32,
+            height: AppSize.form,
             decoration: BoxDecoration(
-              color: c.surfaceDark,
+              color: c.inset,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
-                _buildPropsTab('props', 'Thuộc tính', c),
-                _buildPropsTab('sub', 'Phụ đề', c),
-                _buildPropsTab('style', 'Kiểu dáng', c),
-                _buildPropsTab('inpaint', 'Xóa Sub Cũ', c),
-                _buildPropsTab('info', 'Info', c),
+                _buildPropsTab('props', 'Thuộc tính', c, t),
+                _buildPropsTab('sub', 'Phụ đề', c, t),
+                _buildPropsTab('style', 'Kiểu dáng', c, t),
+                _buildPropsTab('inpaint', 'Xóa Sub Cũ', c, t),
+                _buildPropsTab('info', 'Info', c, t),
               ],
             ),
           ),

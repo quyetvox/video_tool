@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/app_kit.dart';
 import '../controllers/movie_review_controller.dart';
 import '../models/movie_review_model.dart';
@@ -19,16 +19,21 @@ class ReviewStoryboardPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
 
     final hookCount = state.segments.where((s) => s.section == 'hook').length;
-    final storyCount = state.segments.where((s) => s.section == 'storytelling').length;
+    final storyCount = state.segments.where((s) => s.section == 'storytelling' || s.section == 'story').length;
     final reviewCount = state.segments.where((s) => s.section == 'review').length;
     final outroCount = state.segments.where((s) => s.section == 'outro').length;
 
     final filteredSegments = state.activeSectionTab == 'all'
         ? state.segments
-        : state.segments.where((s) => s.section == state.activeSectionTab).toList();
+        : state.segments.where((s) {
+            if (state.activeSectionTab == 'storytelling') {
+              return s.section == 'storytelling' || s.section == 'story';
+            }
+            return s.section == state.activeSectionTab;
+          }).toList();
 
     return Column(
       children: [
@@ -37,27 +42,27 @@ class ReviewStoryboardPanel extends StatelessWidget {
 
         // 2. Section Navigation Tabs
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
           decoration: BoxDecoration(
             color: c.surface,
-            border: Border(bottom: BorderSide(color: c.border)),
+            border: Border(bottom: BorderSide(color: c.border, width: 1)),
           ),
           child: Row(
             children: [
               _buildTabButton(context, 'all', 'Tất cả (${state.segments.length})'),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               _buildTabButton(context, 'hook', '🪝 Hook ($hookCount)'),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               _buildTabButton(context, 'storytelling', '📖 Story ($storyCount)'),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               _buildTabButton(context, 'review', '🔍 Review ($reviewCount)'),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               _buildTabButton(context, 'outro', '🎬 Outro ($outroCount)'),
               const Spacer(),
               if (state.segments.isNotEmpty)
                 AppButton.secondary(
-                  height: 26,
-                  icon: Icons.add,
+                  height: AppSize.control,
+                  icon: Icons.add_rounded,
                   label: 'Thêm câu thoại',
                   onPressed: () {
                     final section = state.activeSectionTab == 'all' ? 'storytelling' : state.activeSectionTab;
@@ -71,7 +76,7 @@ class ReviewStoryboardPanel extends StatelessWidget {
         // 3. Body Workspace
         Expanded(
           child: Container(
-            color: c.background,
+            color: c.bg,
             child: state.isAnalyzing
                 ? _buildAnalyzingState(context)
                 : (state.segments.isEmpty
@@ -88,6 +93,7 @@ class ReviewStoryboardPanel extends StatelessWidget {
                             segment: seg,
                             projectName: state.projectName ?? 'default',
                             videoName: state.videoName ?? '',
+                            workspacePath: controller.workspacePath,
                             ttsSpeed: state.ttsSpeed,
                             availableScenes: state.availableScenes,
                             isPlayingTts: state.currentlyPlayingSegmentId == seg.id,
@@ -108,27 +114,28 @@ class ReviewStoryboardPanel extends StatelessWidget {
   }
 
   Widget _buildTabButton(BuildContext context, String tabId, String label) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final isActive = state.activeSectionTab == tabId;
 
     return InkWell(
       onTap: () => controller.setActiveTab(tabId),
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.primary.withOpacity(0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+          color: isActive ? c.accent.tint() : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.control),
           border: Border.all(
-            color: isActive ? AppColors.primary.withOpacity(0.4) : Colors.transparent,
+            color: isActive ? c.accent.tint(0.28) : Colors.transparent,
+            width: 1,
           ),
         ),
         child: Text(
           label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-            color: isActive ? AppColors.primary : c.textSecondary,
+          style: t.label.copyWith(
+            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+            color: isActive ? c.accentText : c.textSecondary,
           ),
         ),
       ),
@@ -136,57 +143,59 @@ class ReviewStoryboardPanel extends StatelessWidget {
   }
 
   Widget _buildAnalyzingState(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Center(
       child: Container(
         width: 480,
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpace.xl),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.border),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: c.border, width: 1),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
-              width: 42,
-              height: 42,
-              child: CircularProgressIndicator(strokeWidth: 3, color: AppColors.primary),
+            SizedBox(
+              width: 40,
+              height: 40,
+              child: CircularProgressIndicator(strokeWidth: 3, color: c.accent),
             ),
-            const SizedBox(height: 16),
-            const Text(
+            const SizedBox(height: AppSpace.lg),
+            Text(
               'AI Two-Stage Movie Review Engine',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+              style: t.title,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             Text(
               state.statusMessage,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: c.textSecondary),
+              style: t.body.copyWith(color: c.textSecondary),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
               child: LinearProgressIndicator(
                 value: state.progress > 0 ? state.progress : null,
-                minHeight: 6,
-                backgroundColor: c.surfaceLight,
-                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                minHeight: 2,
+                backgroundColor: c.border,
+                valueColor: AlwaysStoppedAnimation<Color>(c.accent),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   'Tiến độ: ${(state.progress * 100).toStringAsFixed(0)}%',
-                  style: TextStyle(fontSize: 11, color: c.textMuted),
+                  style: t.label.copyWith(color: c.textMuted),
                 ),
-                TextButton(
+                AppButton(
+                  label: 'Hủy bỏ',
+                  variant: AppButtonVariant.danger,
                   onPressed: controller.cancelProcess,
-                  child: const Text('Hủy bỏ', style: TextStyle(fontSize: 11, color: Colors.redAccent)),
                 ),
               ],
             ),
@@ -197,34 +206,35 @@ class ReviewStoryboardPanel extends StatelessWidget {
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Center(
       child: Container(
         width: 520,
-        padding: const EdgeInsets.all(28),
+        padding: const EdgeInsets.all(AppSpace.xl),
         decoration: BoxDecoration(
           color: c.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: c.border),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: c.border, width: 1),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpace.lg),
               decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.1),
+                color: c.accent.tint(),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.movie_creation_outlined, size: 36, color: AppColors.primary),
+              child: Icon(Icons.movie_creation_outlined, size: 20, color: c.accentText),
             ),
-            const SizedBox(height: 16),
-            const Text(
+            const SizedBox(height: AppSpace.lg),
+            Text(
               'Studio Review Phim Tự Động (AI SOP)',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+              style: t.heading,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             Text(
               'Hệ thống áp dụng công nghệ Two-Stage Hierarchical tiết kiệm 90% token, tự động bóc tách dàn ý 5 hồi và sinh kịch bản chuẩn tỷ lệ vàng 4 phần:\n'
               '• The Hook (5%) — Mở bài giật gân\n'
@@ -232,13 +242,13 @@ class ReviewStoryboardPanel extends StatelessWidget {
               '• The Review (20%) — Đánh giá & Nhặt sạn\n'
               '• The Outro (5%) — Chấm điểm & CTA',
               textAlign: TextAlign.left,
-              style: TextStyle(fontSize: 12, height: 1.5, color: c.textSecondary),
+              style: t.body.copyWith(height: 1.5, color: c.textSecondary),
             ),
-            const SizedBox(height: 20),
-            const Text(
+            const SizedBox(height: AppSpace.lg),
+            Text(
               '👈 Vui lòng chọn file phim ở thanh bên trái và bấm "🚀 PHÂN TÍCH & TẠO KỊCH BẢN"',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+              style: t.bodyStrong.copyWith(color: c.accentText),
             ),
           ],
         ),

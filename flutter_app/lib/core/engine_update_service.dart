@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app_constants.dart';
 import 'engine_resolver.dart';
 import 'license_service.dart';
+import 'python_bridge.dart';
 
 class EngineUpdateInfo {
   final String version;
@@ -236,6 +237,7 @@ class EngineUpdateService {
       onProgress?.call(1.0, 'Đã sao chép và nạp bản vá cục bộ thành công!');
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefInstalledVersionKey, updateInfo.version);
+      await PythonBridge.restartDaemon();
       return true;
     }
 
@@ -274,6 +276,7 @@ class EngineUpdateService {
     onProgress?.call(0.75, 'Đang giải nén và nạp bản vá...');
     await _applyZipBytes(bytes, version: updateInfo.version);
     onProgress?.call(1.0, 'Đã hoàn tất cài đặt bản vá!');
+    await PythonBridge.restartDaemon();
     return true;
   }
 
@@ -295,6 +298,7 @@ class EngineUpdateService {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_prefInstalledVersionKey);
+    await PythonBridge.restartDaemon();
   }
 
   static Future<bool> _applyZipBytes(List<int> bytes, {String? version}) async {
@@ -354,6 +358,7 @@ class EngineUpdateService {
       } catch (_) {}
     }
 
+    await PythonBridge.restartDaemon();
     return true;
   }
 

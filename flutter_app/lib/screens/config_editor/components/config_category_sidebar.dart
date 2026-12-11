@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_palette.dart';
+import '../../../theme/tokens.dart';
 
 class ConfigCategoryItem {
   final String id;
@@ -34,77 +35,66 @@ class ConfigCategorySidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        border: Border(right: BorderSide(color: c.border, width: 0.8)),
+        border: Border(right: BorderSide(color: c.border, width: 1)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.md),
             child: Text(
               'DANH MỤC CẤU HÌNH',
-              style: TextStyle(
+              style: t.caption.copyWith(
                 color: c.textMuted,
-                fontSize: 10,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
+                letterSpacing: 0.6,
               ),
             ),
           ),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
               itemCount: categories.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 3),
+              separatorBuilder: (_, __) => const SizedBox(height: AppSpace.xxs),
               itemBuilder: (context, idx) {
                 final cat = categories[idx];
                 final isSelected = selectedCategory == cat.id;
 
                 return InkWell(
                   onTap: () => onCategorySelected(cat.id),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
                     decoration: BoxDecoration(
-                      color: isSelected ? c.surfaceLight : Colors.transparent,
-                      borderRadius: BorderRadius.circular(6),
+                      color: isSelected ? c.surfaceRaised : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                       border: Border.all(
-                        color: isSelected ? c.primary.withOpacity(0.4) : Colors.transparent,
-                        width: 0.8,
+                        color: isSelected ? c.accent.tint(0.28) : Colors.transparent,
+                        width: 1,
                       ),
                     ),
                     child: Row(
                       children: [
                         Icon(
                           cat.icon,
-                          size: 15,
-                          color: isSelected ? c.primary : c.textSecondary,
+                          size: 16,
+                          color: isSelected ? c.accentText : c.textSecondary,
                         ),
-                        const SizedBox(width: 9),
+                        const SizedBox(width: AppSpace.sm),
                         Expanded(
                           child: Text(
                             cat.title,
-                            style: TextStyle(
-                              color: isSelected ? c.textPrimary : c.textSecondary,
-                              fontSize: 11.5,
-                              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                            style: (isSelected ? t.bodyStrong : t.body).copyWith(
+                              color: isSelected ? c.text : c.textSecondary,
                             ),
                           ),
                         ),
-                        if (isSelected)
-                          Container(
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: c.primary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
                       ],
                     ),
                   ),

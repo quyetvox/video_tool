@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../theme/app_theme.dart';
 import '../../../../core/app_colors.dart';
+import '../../../../widgets/app_kit.dart';
 import '../controllers/lecture_illustrator_controller.dart';
 import '../models/lecture_illustrator_model.dart';
 import 'lecture_scene_studio_dialog.dart';
@@ -96,7 +98,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                   ? '🌐 Đã nạp mã HTML & tạo video clip Scene ${batch.id} thành công!'
                   : failMsg,
             ),
-            backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+            backgroundColor: success ? context.colors.success : context.colors.danger,
             duration: Duration(seconds: success ? 3 : 5),
           ),
         );
@@ -114,10 +116,10 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
     final text = _textController.text.trim();
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng không để trống kịch bản phân cảnh.'),
-          backgroundColor: AppColors.statusFailed,
-          duration: Duration(seconds: 3),
+        SnackBar(
+          content: const Text('Vui lòng không để trống kịch bản phân cảnh.'),
+          backgroundColor: context.colors.danger,
+          duration: const Duration(seconds: 3),
         ),
       );
       return;
@@ -139,7 +141,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                     ? '❌ Thất bại: $lastErr'
                     : '❌ Lỗi đồng bộ giọng đọc cho ${batch.id}. Vui lòng thử lại.'),
           ),
-          backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+          backgroundColor: success ? context.colors.success : context.colors.danger,
           duration: Duration(seconds: success ? 3 : 5),
         ),
       );
@@ -175,7 +177,8 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final hasAsset = batch.activeAsset != null && batch.activeAsset!.filePath.isNotEmpty;
     final langUpper = targetLang.toUpperCase();
     final String displayIndex;
@@ -189,18 +192,18 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
 
     return InkWell(
       onTap: onSelect,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.only(bottom: AppSpace.sm),
         decoration: BoxDecoration(
-          color: isSelected ? c.surfaceLight : c.surface,
-          borderRadius: BorderRadius.circular(8),
+          color: isSelected ? c.surfaceRaised : c.surface,
+          borderRadius: BorderRadius.circular(AppRadius.control),
           border: Border.all(
-            color: isSelected ? c.primary : c.border.withOpacity(0.6),
+            color: isSelected ? c.accent : c.border.withOpacity(0.6),
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpace.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -236,12 +239,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                     ),
                     child: Text(
                       displayIndex,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.bold,
-                        color: c.textPrimary,
-                        letterSpacing: 0.3,
-                      ),
+                      style: t.num(size: 11, weight: FontWeight.w600, color: c.text).copyWith(letterSpacing: 0.3),
                     ),
                   ),
                 ),
@@ -279,10 +277,9 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                                         const SizedBox(width: 4),
                                         Text(
                                           'Đang nạp...',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: c.primary,
+                                          style: t.caption.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: c.accentText,
                                           ),
                                         ),
                                       ],
@@ -290,14 +287,13 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                                   : Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(Icons.file_upload_outlined, size: 11, color: c.primary),
-                                        const SizedBox(width: 3),
+                                        Icon(Icons.file_upload_outlined, size: 11, color: c.accentText),
+                                        const SizedBox(width: AppSpace.xxs),
                                         Text(
                                           'Import file HTML',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: c.primary,
+                                          style: t.caption.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: c.accentText,
                                           ),
                                         ),
                                       ],
@@ -313,8 +309,8 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                                 ? (batch.scene['quality_score'] as num).toInt()
                                 : 100;
                             final Color qColor = score >= 90
-                                ? const Color(0xFF10B981)
-                                : (score >= 75 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
+                                ? c.success
+                                : (score >= 75 ? c.warning : c.danger);
                             return Tooltip(
                               message: 'Chất lượng Playwright: $score/100. Bấm để xem chi tiết kiểm định & Auto-Calibration.',
                               child: InkWell(
@@ -334,7 +330,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                                       const SizedBox(width: 3),
                                       Text(
                                         '$score điểm',
-                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: qColor),
+                                        style: t.caption.copyWith(fontWeight: FontWeight.w600, color: qColor),
                                       ),
                                     ],
                                   ),
@@ -373,7 +369,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                             const SizedBox(width: 4),
                             Text(
                               'Gộp cảnh sau',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textSecondary),
+                              style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textSecondary),
                             ),
                           ],
                         ),
@@ -409,7 +405,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                           const SizedBox(width: 4),
                           Text(
                             'Scene Studio',
-                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.primary),
+                            style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                           ),
                         ],
                       ),
@@ -448,30 +444,19 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
             // ── NỘI DUNG THOẠI GỐC & BẢN DỊCH ──
             Text(
               batch.transcriptOriginal,
-              style: TextStyle(fontSize: 11.5, color: c.textMuted),
+              style: t.body.copyWith(color: c.textMuted),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: TextField(
+                  child: AppTextField(
                     controller: _textController,
-                    minLines: 2,
-                    maxLines: 6,
+                    maxLines: 4,
                     keyboardType: TextInputType.multiline,
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Colors.white, height: 1.35),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      filled: true,
-                      fillColor: c.surfaceDark,
-                      hintText: 'Bản dịch kịch bản ($langUpper)...',
-                      hintStyle: TextStyle(fontSize: 11, color: c.textMuted),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border.withOpacity(0.5))),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.primary, width: 1.2)),
-                    ),
+                    style: t.body.copyWith(fontWeight: FontWeight.w500, color: c.text, height: 1.35),
+                    hint: 'Bản dịch kịch bản ($langUpper)...',
                     onChanged: (text) => controller.updateBatchText(batch.id, translated: text),
                   ),
                 ),
@@ -510,10 +495,9 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                           const SizedBox(height: 3),
                           Text(
                             _isSyncingAudio ? 'Đang tạo...' : 'Đồng bộ TTS',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: _isSyncingAudio ? c.primary.withOpacity(0.7) : c.primary,
+                            style: t.label.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: _isSyncingAudio ? c.accentText.withOpacity(0.7) : c.accentText,
                             ),
                           ),
                         ],
@@ -540,7 +524,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                     children: [
                       Icon(Icons.auto_awesome, size: 12, color: c.primary),
                       const SizedBox(width: 4),
-                      Text('Gói Prompt Tạo Minh Họa:', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.textSecondary)),
+                      Text('Gói Prompt Tạo Minh Họa:', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textSecondary)),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -643,7 +627,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
           children: [
             Icon(icon, size: 12, color: c.primary),
             const SizedBox(width: 4),
-            Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: c.textPrimary)),
+            Text(label, style: context.text.label.copyWith(color: c.text)),
           ],
         ),
       ),
@@ -654,7 +638,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
     return btn;
   }
 
-  Widget _buildAssetZone(BuildContext context, AppFallbackPalette c, bool hasAsset) {
+  Widget _buildAssetZone(BuildContext context, AppThemeColors c, bool hasAsset) {
     if (hasAsset) {
       final file = File(batch.activeAsset!.filePath);
       final isImage = ['png', 'jpg', 'jpeg', 'webp'].contains(file.path.split('.').last.toLowerCase());
@@ -694,7 +678,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
                     file.uri.pathSegments.last,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                    style: context.text.label.copyWith(fontWeight: FontWeight.w600, color: c.text),
                   ),
                   Text(
                     'Bố cục: ${batch.activeAsset!.layout.toUpperCase()}',
@@ -704,7 +688,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.close_rounded, size: 15, color: Colors.redAccent),
+              icon: Icon(Icons.close_rounded, size: 15, color: c.danger),
               onPressed: () => controller.clearBatchAsset(batch.id),
               tooltip: 'Gỡ asset khỏi phân đoạn này',
             ),
@@ -743,7 +727,7 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
             const SizedBox(width: 6),
             Text(
               'Bấm chọn hoặc kéo thả ảnh/sơ đồ minh họa vào đây',
-              style: TextStyle(fontSize: 10.5, color: c.textMuted),
+              style: context.text.label.copyWith(color: c.textMuted),
             ),
           ],
         ),
@@ -752,16 +736,17 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
   }
 
   void _confirmAndMergeWithNext(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: c.surface,
         title: Row(
           children: [
-            Icon(Icons.merge_type_rounded, color: c.primary, size: 20),
-            const SizedBox(width: 8),
-            const Text('Gộp với phân cảnh sau?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            Icon(Icons.merge_type_rounded, color: c.accentText, size: 20),
+            const SizedBox(width: AppSpace.sm),
+            Text('Gộp với phân cảnh sau?', style: t.title.copyWith(color: c.text)),
           ],
         ),
         content: Text(
@@ -769,23 +754,19 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
           '• Tự động vá các câu kết thúc dở dang (dấu phẩy, liên từ).\n'
           '• Tính toán lại mốc thời gian (timeline).\n'
           '• Yêu cầu AI tái tạo mã HTML động và render lại clip xem trước.',
-          style: TextStyle(fontSize: 13, color: c.textSecondary, height: 1.4),
+          style: t.body.copyWith(color: c.textSecondary, height: 1.4),
         ),
         actions: [
-          TextButton(
+          AppButton.ghost(
+            label: 'Hủy',
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: Text('Hủy', style: TextStyle(color: c.textMuted)),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: c.primary,
-              foregroundColor: Colors.white,
-            ),
+          AppButton.primary(
+            label: 'Đồng ý gộp',
             onPressed: () {
               Navigator.of(dialogCtx).pop();
               controller.mergeBatchWithNext(batchId: batch.id);
             },
-            child: const Text('Đồng ý gộp', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -793,38 +774,35 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
   }
 
   void _confirmDeleteThisBatch(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: c.surface,
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
-            SizedBox(width: 8),
-            Text('Xóa phân cảnh này?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+            Icon(Icons.delete_outline_rounded, color: c.danger, size: 20),
+            const SizedBox(width: AppSpace.sm),
+            Text('Xóa phân cảnh này?', style: t.title.copyWith(color: c.text)),
           ],
         ),
         content: Text(
           'Bạn có chắc chắn muốn xóa phân cảnh ${batch.id}?\n\n'
           'Hệ thống sẽ xóa phân cảnh, thu dọn các tệp liên quan và tự động dồn lại mốc thời gian (timeline).',
-          style: TextStyle(fontSize: 13, color: c.textSecondary, height: 1.4),
+          style: t.body.copyWith(color: c.textSecondary, height: 1.4),
         ),
         actions: [
-          TextButton(
+          AppButton.ghost(
+            label: 'Hủy',
             onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: Text('Hủy', style: TextStyle(color: c.textMuted)),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
-              foregroundColor: Colors.white,
-            ),
+          AppButton.danger(
+            label: 'Xóa ngay',
             onPressed: () {
               Navigator.of(dialogCtx).pop();
               controller.deleteBatch(batch.id);
             },
-            child: const Text('Xóa ngay', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -832,36 +810,37 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
   }
 
   void _showQualityDetailsDialog(BuildContext context, Map<String, dynamic> scene) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final int score = (scene['quality_score'] is num) ? (scene['quality_score'] as num).toInt() : 100;
     final List<dynamic> calibrations = (scene['calibrations'] is List) ? (scene['calibrations'] as List) : [];
     final Map<String, dynamic> evalDetails = (scene['eval_details'] is Map) ? (scene['eval_details'] as Map<String, dynamic>) : {};
 
     final Color scoreColor = score >= 90
-        ? const Color(0xFF10B981)
-        : (score >= 75 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
+        ? c.success
+        : (score >= 75 ? c.warning : c.danger);
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: c.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: c.border)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card), side: BorderSide(color: c.border)),
         title: Row(
           children: [
             Icon(Icons.verified_rounded, color: scoreColor, size: 22),
-            const SizedBox(width: 8),
-            Text('Kiểm Định Chất Lượng HTML/SVG', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
+            const SizedBox(width: AppSpace.sm),
+            Text('Kiểm Định Chất Lượng HTML/SVG', style: t.heading.copyWith(color: c.text)),
             const Spacer(),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
               decoration: BoxDecoration(
-                color: scoreColor.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(6),
+                color: scoreColor.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 border: Border.all(color: scoreColor.withOpacity(0.6)),
               ),
               child: Text(
                 '$score / 100đ',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: scoreColor),
+                style: t.subtitle.copyWith(color: scoreColor),
               ),
             ),
           ],
@@ -874,36 +853,36 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
             children: [
               Text(
                 'Playwright Headless Quality Gate tự động kiểm chứng 4 tiêu chuẩn sư phạm:',
-                style: TextStyle(fontSize: 12, color: c.textSecondary),
+                style: t.body.copyWith(color: c.textSecondary),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               _buildQualityCriteriaRow('Đồng bộ nhịp điệu (Timing)', evalDetails['timing_passed'] != false, 'Các mốc thời gian tăng dần và khớp với thoại', c),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               _buildQualityCriteriaRow('Vùng an toàn phụ đề (Exclusion Zone)', evalDetails['subtitle_safe'] != false, 'Không có phần tử đồ họa/chữ lấn vào vùng phụ đề', c),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               _buildQualityCriteriaRow('Kích thước chữ (Min-Font Gate)', evalDetails['font_passed'] != false, 'Đảm bảo cỡ chữ font Patrick Hand đạt chuẩn đọc rõ (≥ 22px)', c),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
               _buildQualityCriteriaRow('Chống chồng chéo (AABB Collision)', evalDetails['collision_passed'] != false, 'Các khối đối tượng cách nhau tối thiểu, không đè lên nhau', c),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.md),
               const Divider(height: 1),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
               Text(
                 'Tự Động Nắn Chỉnh (Auto-Calibration):',
-                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: c.textPrimary),
+                style: t.bodyStrong.copyWith(color: c.text),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
               if (calibrations.isNotEmpty) ...[
                 ...calibrations.map((calib) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2.0),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.check_circle_outline_rounded, size: 14, color: Color(0xFF10B981)),
-                      const SizedBox(width: 6),
+                      Icon(Icons.check_circle_outline_rounded, size: 14, color: c.success),
+                      const SizedBox(width: AppSpace.xs),
                       Expanded(
                         child: Text(
                           calib.toString(),
-                          style: TextStyle(fontSize: 11.5, color: c.textSecondary),
+                          style: t.body.copyWith(color: c.textSecondary),
                         ),
                       ),
                     ],
@@ -912,24 +891,24 @@ class _LectureBatchStoryboardCardState extends State<LectureBatchStoryboardCard>
               ] else ...[
                 Text(
                   'Mã SVG đạt chuẩn trực tiếp từ AI, không cần can thiệp nắn chỉnh.',
-                  style: TextStyle(fontSize: 11.5, fontStyle: FontStyle.italic, color: c.textSecondary),
+                  style: t.body.copyWith(fontStyle: FontStyle.italic, color: c.textSecondary),
                 ),
               ],
             ],
           ),
         ),
         actions: [
-          TextButton(
+          AppButton.ghost(
+            label: 'Đóng',
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Đóng'),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildQualityCriteriaRow(String title, bool passed, String desc, dynamic c) {
-    final color = passed ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+  Widget _buildQualityCriteriaRow(String title, bool passed, String desc, AppThemeColors c) {
+    final color = passed ? c.success : c.danger;
     final icon = passed ? Icons.check_circle_rounded : Icons.cancel_rounded;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -11,6 +11,7 @@ class VideoFile {
   final String name;
   final String basename;
   final String relPath;
+  final String folderRelPath;
   final String fullPath;
   final int sizeBytes;
   final double mtime;
@@ -29,6 +30,7 @@ class VideoFile {
     required this.name,
     required this.basename,
     required this.relPath,
+    this.folderRelPath = '',
     required this.fullPath,
     required this.sizeBytes,
     required this.mtime,
@@ -44,6 +46,9 @@ class VideoFile {
     this.cloudUrl,
   });
 
+  String get displayFolder =>
+      folderRelPath.isEmpty || folderRelPath == '.' ? 'root' : folderRelPath;
+
   String get stem {
     final clean = basename.replaceAll(RegExp(r'\.[^/.]+$'), '');
     return clean.replaceAll(RegExp(r'_vi$'), '');
@@ -57,6 +62,18 @@ class VideoFile {
   factory VideoFile.fromJson(Map<String, dynamic> json, {String rootDir = ''}) {
     final rel = json['relPath'] as String? ?? json['name'] as String? ?? '';
     final base = json['basename'] as String? ?? (rel.split('/').isNotEmpty ? rel.split('/').last : rel);
+
+    String derivedFolder = '';
+    final rawFolder = json['folderRelPath'] as String?;
+    if (rawFolder != null) {
+      derivedFolder = rawFolder.replaceAll('\\', '/');
+    } else {
+      final normRel = rel.replaceAll('\\', '/');
+      final lastSlash = normRel.lastIndexOf('/');
+      if (lastSlash > 0) {
+        derivedFolder = normRel.substring(0, lastSlash);
+      }
+    }
     
     VideoCategory cat = VideoCategory.src;
     if (rel.contains('/src/') || rel.startsWith('src/')) {
@@ -75,6 +92,7 @@ class VideoFile {
       name: json['name'] as String? ?? base,
       basename: base,
       relPath: rel,
+      folderRelPath: derivedFolder,
       fullPath: json['fullPath'] as String? ?? (rootDir.isNotEmpty ? '$rootDir/$rel' : rel),
       sizeBytes: json['sizeBytes'] as int? ?? (json['size'] as int? ?? 0),
       mtime: (json['mtime'] as num?)?.toDouble() ?? 0.0,

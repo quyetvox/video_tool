@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/video_player_widget.dart';
 import '../controllers/lecture_illustrator_controller.dart';
@@ -99,7 +99,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('📋 Đã sao chép Master Prompt của Scene ${_currentBatch.id}! Bạn có thể dán vào ChatGPT / Gemini.'),
-        backgroundColor: AppColors.statusCompleted,
+        backgroundColor: context.colors.success,
         duration: const Duration(seconds: 3),
       ),
     );
@@ -154,7 +154,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                   ? '🌐 Đã nạp mã HTML thô & tạo video clip Scene ${widget.batch.id} thành công!'
                   : failMsg,
             ),
-            backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+            backgroundColor: success ? context.colors.success : context.colors.danger,
             duration: Duration(seconds: success ? 3 : 5),
           ),
         );
@@ -166,77 +166,69 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
     final codeController = TextEditingController();
     final htmlCode = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Row(
-          children: [
-            const Icon(Icons.code_rounded, color: AppColors.primary, size: 20),
-            const SizedBox(width: 8),
-            Text('Dán Mã HTML cho Scene ${widget.batch.id}',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: SizedBox(
-          width: 650,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      builder: (ctx) {
+        final c = ctx.colors;
+        final t = ctx.text;
+        return AlertDialog(
+          backgroundColor: c.surface,
+          title: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Dán mã HTML (<!DOCTYPE html>... hoặc SVG):',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
-                  TextButton.icon(
-                    icon: const Icon(Icons.content_paste_rounded, size: 14),
-                    label: const Text('Dán từ Clipboard', style: TextStyle(fontSize: 11)),
-                    onPressed: () async {
-                      final data = await Clipboard.getData(Clipboard.kTextPlain);
-                      if (data?.text != null && data!.text!.isNotEmpty) {
-                        codeController.text = data.text!;
-                      }
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.of(context).surfaceDark,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.of(context).border),
-                ),
-                child: TextField(
-                  controller: codeController,
-                  maxLines: 14,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
-                  decoration: const InputDecoration(
-                    hintText:
-                        '<!DOCTYPE html>\n<html>\n<head>...\n<body>\n  <svg id="svg" viewBox="0 0 1920 1080">...\n  <script>\n    window.__renderAt = function(t, stepStarts) { ... }\n  </script>\n</body>\n</html>',
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.all(10),
-                  ),
-                ),
-              ),
+              Icon(Icons.code_rounded, color: c.accentText, size: 20),
+              const SizedBox(width: AppSpace.sm),
+              Text('Dán Mã HTML cho Scene ${widget.batch.id}', style: t.title.copyWith(color: c.text)),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, null),
-            child: const Text('Hủy'),
+          content: SizedBox(
+            width: 650,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Dán mã HTML (<!DOCTYPE html>... hoặc SVG):', style: t.body.copyWith(color: c.textSecondary)),
+                    AppButton.ghost(
+                      icon: Icons.content_paste_rounded,
+                      label: 'Dán từ Clipboard',
+                      onPressed: () async {
+                        final data = await Clipboard.getData(Clipboard.kTextPlain);
+                        if (data?.text != null && data!.text!.isNotEmpty) {
+                          codeController.text = data.text!;
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.xs),
+                AppTextField(
+                  controller: codeController,
+                  maxLines: 14,
+                  isMonospace: true,
+                  hint:
+                      '<!DOCTYPE html>\n<html>\n<head>...\n<body>\n  <svg id="svg" viewBox="0 0 1920 1080">...\n  <script>\n    window.__renderAt = function(t, stepStarts) { ... }\n  </script>\n</body>\n</html>',
+                ),
+              ],
+            ),
           ),
-          AppButton.primary(
-            label: 'Xác Nhận Import Code',
-            icon: Icons.check_circle_outline_rounded,
-            onPressed: () {
-              final text = codeController.text.trim();
-              if (text.isNotEmpty) {
-                Navigator.pop(ctx, text);
-              }
-            },
-          ),
-        ],
-      ),
+          actions: [
+            AppButton.ghost(
+              label: 'Hủy',
+              onPressed: () => Navigator.pop(ctx, null),
+            ),
+            AppButton.primary(
+              label: 'Xác Nhận Import Code',
+              icon: Icons.check_circle_outline_rounded,
+              onPressed: () {
+                final text = codeController.text.trim();
+                if (text.isNotEmpty) {
+                  Navigator.pop(ctx, text);
+                }
+              },
+            ),
+          ],
+        );
+      },
     );
 
     if (htmlCode != null && htmlCode.isNotEmpty && mounted) {
@@ -262,7 +254,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                   ? '✨ Đã nạp mã HTML thô & tạo video clip Scene ${widget.batch.id} thành công!'
                   : failMsg,
             ),
-            backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+            backgroundColor: success ? context.colors.success : context.colors.danger,
             duration: Duration(seconds: success ? 3 : 5),
           ),
         );
@@ -291,7 +283,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
           content: Text(
             success ? '✨ Đã tái tạo Scene ${widget.batch.id} thành công!' : failMsg,
           ),
-          backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+          backgroundColor: success ? context.colors.success : context.colors.danger,
           duration: Duration(seconds: success ? 3 : 5),
         ),
       );
@@ -302,9 +294,9 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
     final feedback = _feedbackController.text.trim();
     if (feedback.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng nhập yêu cầu tinh chỉnh (feedback) để AI chỉnh sửa mã HTML hiện tại.'),
-          backgroundColor: AppColors.statusFailed,
+        SnackBar(
+          content: const Text('Vui lòng nhập yêu cầu tinh chỉnh (feedback) để AI chỉnh sửa mã HTML hiện tại.'),
+          backgroundColor: context.colors.danger,
         ),
       );
       return;
@@ -330,7 +322,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
           content: Text(
             success ? '✨ Đã tinh chỉnh HTML Scene ${widget.batch.id} thành công!' : failMsg,
           ),
-          backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+          backgroundColor: success ? context.colors.success : context.colors.danger,
           duration: Duration(seconds: success ? 3 : 5),
         ),
       );
@@ -344,31 +336,35 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.of(context).surface,
-        title: const Row(
-          children: [
-            Icon(Icons.history_rounded, color: AppColors.primary, size: 20),
-            SizedBox(width: 8),
-            Text('Khôi phục bản sao lưu (.bak)?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+      builder: (ctx) {
+        final c = ctx.colors;
+        final t = ctx.text;
+        return AlertDialog(
+          backgroundColor: c.surface,
+          title: Row(
+            children: [
+              Icon(Icons.history_rounded, color: c.accentText, size: 20),
+              const SizedBox(width: AppSpace.sm),
+              Text('Khôi phục bản sao lưu (.bak)?', style: t.title.copyWith(color: c.text)),
+            ],
+          ),
+          content: Text(
+            'Hệ thống sẽ nạp lại mã HTML từ bản sao lưu trước lần tinh chỉnh gần nhất và render lại video.',
+            style: t.body.copyWith(color: c.textSecondary),
+          ),
+          actions: [
+            AppButton.ghost(
+              label: 'Hủy',
+              onPressed: () => Navigator.pop(ctx, false),
+            ),
+            AppButton.primary(
+              label: 'Khôi phục ngay',
+              icon: Icons.check_circle_outline_rounded,
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
           ],
-        ),
-        content: Text(
-          'Hệ thống sẽ nạp lại mã HTML từ bản sao lưu trước lần tinh chỉnh gần nhất và render lại video.',
-          style: TextStyle(fontSize: 12.5, color: AppColors.of(context).textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Hủy'),
-          ),
-          AppButton.primary(
-            label: 'Khôi phục ngay',
-            icon: Icons.check_circle_outline_rounded,
-            onPressed: () => Navigator.pop(ctx, true),
-          ),
-        ],
-      ),
+        );
+      },
     );
 
     if (confirmed != true || !mounted) return;
@@ -390,7 +386,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                 ? '↺ Đã khôi phục mã HTML từ bản sao lưu (.bak) thành công!'
                 : '❌ Khôi phục bản sao thất bại.',
           ),
-          backgroundColor: success ? AppColors.statusCompleted : AppColors.statusFailed,
+          backgroundColor: success ? context.colors.success : context.colors.danger,
         ),
       );
     }
@@ -413,7 +409,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('📁 Đã gán tài sản ngoài: ${p.basename(pickedPath)}'),
-          backgroundColor: AppColors.statusCompleted,
+          backgroundColor: context.colors.success,
           duration: const Duration(seconds: 2),
         ),
       );
@@ -433,7 +429,8 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final b = _currentBatch;
     final previewVideo = _resolvePreviewVideo(b);
     final hasAsset = b.activeAsset != null && b.activeAsset!.filePath.isNotEmpty;
@@ -448,10 +445,10 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
     return Dialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         side: BorderSide(color: c.border, width: 1),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 30),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: AppSpace.xl),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 960, maxHeight: 660),
         child: Column(
@@ -459,31 +456,31 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
           children: [
             // ── 1. HEADER DIALOG ──
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
               decoration: BoxDecoration(
-                color: c.surfaceDark,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                border: Border(bottom: BorderSide(color: c.border, width: 0.8)),
+                color: c.inset,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+                border: Border(bottom: BorderSide(color: c.border, width: 1)),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.movie_creation_outlined, size: 18, color: c.primary),
-                  const SizedBox(width: 8),
+                  Icon(Icons.movie_creation_outlined, size: 18, color: c.accentText),
+                  const SizedBox(width: AppSpace.sm),
                   Text(
                     'Scene Studio — ${b.id}',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                    style: t.title.copyWith(color: c.text),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpace.sm),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
-                      color: c.surfaceLight,
-                      borderRadius: BorderRadius.circular(4),
+                      color: c.surfaceRaised,
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                       border: Border.all(color: c.border.withOpacity(0.5)),
                     ),
                     child: Text(
                       '${_formatSec(b.startSec)} → ${_formatSec(b.endSec)} (${(b.endSec - b.startSec).toStringAsFixed(1)}s)',
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: c.textSecondary),
+                      style: t.mono(size: 11, weight: FontWeight.w600, color: c.textSecondary),
                     ),
                   ),
                   const Spacer(),
@@ -505,7 +502,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                   Expanded(
                     flex: 58,
                     child: Container(
-                      color: Colors.black,
+                      color: c.canvasBg,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -528,15 +525,15 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                                           mainAxisAlignment: MainAxisAlignment.center,
                                           children: [
                                             Icon(Icons.video_library_outlined, size: 44, color: c.textMuted),
-                                            const SizedBox(height: 10),
+                                            const SizedBox(height: AppSpace.sm),
                                             Text(
                                               'Chưa có video clip xem trước',
-                                              style: TextStyle(color: c.textSecondary, fontSize: 12),
+                                              style: t.body.copyWith(color: c.textSecondary),
                                             ),
-                                            const SizedBox(height: 4),
+                                            const SizedBox(height: AppSpace.xs),
                                             Text(
                                               'Bấm nút "Gửi AI Thiết Kế Lại" bên phải để tạo clip độc lập',
-                                              style: TextStyle(color: c.textMuted, fontSize: 10.5),
+                                              style: t.label.copyWith(color: c.textMuted),
                                             ),
                                           ],
                                         ),
@@ -544,10 +541,10 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                           ),
                           // Dải thông tin kịch bản dưới chân video
                           Container(
-                            padding: const EdgeInsets.all(10),
+                            padding: const EdgeInsets.all(AppSpace.sm),
                             decoration: BoxDecoration(
-                              color: c.surfaceDark,
-                              border: Border(top: BorderSide(color: c.border, width: 0.8)),
+                              color: c.inset,
+                              border: Border(top: BorderSide(color: c.border, width: 1)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -556,14 +553,14 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                                   b.transcriptOriginal,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                                  style: t.label.copyWith(color: c.textMuted),
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: AppSpace.xs),
                                 Text(
                                   b.transcriptTranslated.isNotEmpty ? b.transcriptTranslated : '--',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white),
+                                  style: t.bodyStrong.copyWith(color: c.text),
                                 ),
                               ],
                             ),
@@ -579,39 +576,39 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                     child: Container(
                       decoration: BoxDecoration(
                         color: c.surface,
-                        border: Border(left: BorderSide(color: c.border, width: 0.8)),
+                        border: Border(left: BorderSide(color: c.border, width: 1)),
                       ),
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpace.lg),
                       child: ListView(
                         children: [
                           // ── THÔNG TIN CHẾ ĐỘ HIỆN TẠI ──
                           Row(
                             children: [
-                              Icon(Icons.tune_rounded, size: 14, color: c.primary),
-                              const SizedBox(width: 6),
-                              Text('THIẾT LẬP CẢNH MINH HỌA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textSecondary)),
+                              Icon(Icons.tune_rounded, size: 14, color: c.accentText),
+                              const SizedBox(width: AppSpace.xs),
+                              Text('THIẾT LẬP CẢNH MINH HỌA', style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.textSecondary, letterSpacing: 0.6)),
                               const Spacer(),
                               if (hasAsset)
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(color: Colors.orange.withOpacity(0.15), borderRadius: BorderRadius.circular(4), border: Border.all(color: Colors.orange.withOpacity(0.5))),
-                                  child: const Text('Asset Thủ Công', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.orange)),
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                                  decoration: BoxDecoration(color: c.warning.tint(), borderRadius: BorderRadius.circular(AppRadius.chip), border: Border.all(color: c.warning.tint(0.28))),
+                                  child: Text('Asset Thủ Công', style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.warning)),
                                 )
                               else if (b.scene['mode'] == 'authored')
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(color: const Color(0xFF10B981).withOpacity(0.15), borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFF10B981).withOpacity(0.5))),
-                                  child: const Text('AI-Authored', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF10B981))),
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                                  decoration: BoxDecoration(color: c.success.tint(), borderRadius: BorderRadius.circular(AppRadius.chip), border: Border.all(color: c.success.tint(0.28))),
+                                  child: Text('AI-Authored', style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.success)),
                                 )
                               else
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                  decoration: BoxDecoration(color: c.surfaceLight, borderRadius: BorderRadius.circular(4), border: Border.all(color: c.border)),
-                                  child: Text('AI Native SVG (${b.scene['template'] ?? 'authored'})', style: TextStyle(fontSize: 9.5, color: c.textSecondary)),
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                                  decoration: BoxDecoration(color: c.surfaceRaised, borderRadius: BorderRadius.circular(AppRadius.chip), border: Border.all(color: c.border)),
+                                  child: Text('AI Native SVG (${b.scene['template'] ?? 'authored'})', style: t.caption.copyWith(color: c.textSecondary)),
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: AppSpace.md),
 
                           // ── CÔNG CỤ NHANH: SAO CHÉP MASTER PROMPT BATCH ──
                           Row(
@@ -626,34 +623,25 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpace.xs),
                           Text(
                             'Sao chép prompt đầy đủ kèm danh sách câu thoại và mốc thời gian để dán vào ChatGPT / Gemini.',
-                            style: TextStyle(fontSize: 10, color: c.textMuted, height: 1.2),
+                            style: t.caption.copyWith(color: c.textMuted, height: 1.2),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpace.lg),
 
                           // ── KHỐI 1: YÊU CẦU AI VẼ LẠI HTML ──
                           Text(
                             'Yêu cầu AI Tinh chỉnh / Sinh lại HTML:',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textPrimary),
+                            style: t.bodyStrong.copyWith(color: c.text),
                           ),
-                          const SizedBox(height: 6),
-                          TextField(
+                          const SizedBox(height: AppSpace.xs),
+                          AppTextField(
                             controller: _feedbackController,
                             maxLines: 4,
-                            style: const TextStyle(fontSize: 12),
-                            decoration: InputDecoration(
-                              hintText: 'Ví dụ: Thiết kế dạng sơ đồ luồng 3 nhánh, tinh giản chữ ngắn gọn 2-3 từ, dùng màu nhấn đỏ gạch...',
-                              hintStyle: TextStyle(fontSize: 11, color: c.textMuted),
-                              filled: true,
-                              fillColor: c.surfaceDark,
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border.withOpacity(0.6))),
-                              contentPadding: const EdgeInsets.all(10),
-                            ),
+                            hint: 'Ví dụ: Thiết kế dạng sơ đồ luồng 3 nhánh, tinh giản chữ ngắn gọn 2-3 từ, dùng màu nhấn đỏ gạch...',
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: AppSpace.sm),
                           Row(
                             children: [
                               Expanded(
@@ -664,7 +652,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                                 ),
                               ),
                               if (hasHtml) ...[
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpace.sm),
                                 Expanded(
                                   child: AppButton(
                                     label: _isGenerating ? 'AI đang tinh chỉnh...' : 'AI Tinh Chỉnh HTML',
@@ -677,7 +665,7 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                             ],
                           ),
                           if (hasBak) ...[
-                            const SizedBox(height: 8),
+                            const SizedBox(height: AppSpace.sm),
                             AppButton(
                               label: 'Khôi phục bản sao trước tinh chỉnh (.bak)',
                               icon: Icons.history_rounded,
@@ -685,23 +673,23 @@ class _LectureSceneStudioDialogState extends State<LectureSceneStudioDialog> {
                               onPressed: _isGenerating ? null : _handleRestoreBackup,
                             ),
                           ],
-                          const SizedBox(height: 16),
+                          const SizedBox(height: AppSpace.lg),
                           Text(
                             'Mã HTML sinh ra tự chứa 100% thuần native SVG vẽ tay, khớp khung thời gian và bảo vệ vùng phụ đề đáy.',
-                            style: TextStyle(fontSize: 10, color: c.textMuted, height: 1.3),
+                            style: t.caption.copyWith(color: c.textMuted, height: 1.3),
                           ),
 
-                          const Divider(height: 32, color: AppColors.border),
+                          Divider(height: 32, color: c.border),
 
                           // ── KHỐI 2: IMPORT HTML HOẶC TƯ LIỆU NGOÀI (THỦ CÔNG) ──
                           Text(
                             'Import Tài Sản Ngoài (HTML / Media):',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textPrimary),
+                            style: t.bodyStrong.copyWith(color: c.text),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpace.xs),
                           Text(
                             'Dán code HTML hoặc import file sinh từ ChatGPT/Claude/Gemini, hoặc gán ảnh/video minh họa có sẵn.',
-                            style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                            style: t.label.copyWith(color: c.textMuted),
                           ),
                           const SizedBox(height: 10),
                           Wrap(

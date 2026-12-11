@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_palette.dart';
+import '../../../../theme/app_typography.dart';
+import '../../../../theme/tokens.dart';
+import '../../../../widgets/app_kit.dart';
 import '../controllers/vlog_story_controller.dart';
 import '../models/vlog_segment_model.dart';
 
@@ -68,7 +71,8 @@ class _VlogStoryboardPanelState extends State<VlogStoryboardPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final segments = widget.state.segments;
 
     return Container(
@@ -77,21 +81,21 @@ class _VlogStoryboardPanelState extends State<VlogStoryboardPanel> {
         children: [
           // 1. Header Bar
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.view_timeline_rounded, size: 18, color: AppColors.primary),
-                const SizedBox(width: 8),
+                Icon(Icons.view_timeline_outlined, size: 16, color: c.accentText),
+                const SizedBox(width: AppSpace.sm),
                 Text(
                   'Bảng Storyboard (${segments.length})',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  style: t.subtitle.copyWith(color: c.text),
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.add_circle_outline, size: 20, color: AppColors.primary),
+                  icon: Icon(Icons.add_circle_outline, size: 20, color: c.accentText),
                   tooltip: 'Thêm phân cảnh',
                   onPressed: () => widget.controller.addSegment(),
                 ),
@@ -104,33 +108,33 @@ class _VlogStoryboardPanelState extends State<VlogStoryboardPanel> {
             child: segments.isEmpty
                 ? Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(24.0),
+                      padding: const EdgeInsets.all(AppSpace.xl),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.auto_stories_outlined, size: 44, color: c.textMuted.withOpacity(0.4)),
-                          const SizedBox(height: 12),
+                          Icon(Icons.auto_stories_outlined, size: 20, color: c.textMuted),
+                          const SizedBox(height: AppSpace.md),
                           Text(
                             'Chưa có kịch bản phân cảnh',
-                            style: TextStyle(fontWeight: FontWeight.w600, color: c.textMuted, fontSize: 13),
+                            style: t.subtitle.copyWith(color: c.textMuted),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpace.xs),
                           Text(
                             'Nhấn "Tạo Kịch Bản AI" ở cột bên trái để AI xem video và phân cảnh tự động.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: c.textMuted.withOpacity(0.8), fontSize: 12),
+                            style: t.body.copyWith(color: c.textMuted),
                           ),
                         ],
                       ),
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     itemCount: segments.length,
                     itemBuilder: (ctx, index) {
                       final seg = segments[index];
                       final ctrl = _controllers[seg.id] ?? TextEditingController(text: seg.text);
-                      return _buildSegmentCard(seg, ctrl, c);
+                      return _buildSegmentCard(seg, ctrl, c, t);
                     },
                   ),
           ),
@@ -139,18 +143,19 @@ class _VlogStoryboardPanelState extends State<VlogStoryboardPanel> {
     );
   }
 
-  Widget _buildSegmentCard(VlogSegment seg, TextEditingController ctrl, dynamic c) {
+  Widget _buildSegmentCard(VlogSegment seg, TextEditingController ctrl, AppThemeColors c, AppText t) {
     final isPlaying = widget.state.currentlyPlayingSegmentId == seg.id;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: AppSpace.md),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: c.surfaceLight.withOpacity(0.25),
-        borderRadius: BorderRadius.circular(10),
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(
           color: isPlaying
-              ? AppColors.primary
-              : (seg.isOverBudget ? AppColors.statusFailed.withOpacity(0.5) : c.border),
+              ? c.accent
+              : (seg.isOverBudget ? c.danger.tint(0.5) : c.border),
           width: isPlaying ? 1.5 : 1.0,
         ),
       ),
@@ -159,62 +164,61 @@ class _VlogStoryboardPanelState extends State<VlogStoryboardPanel> {
         children: [
           // Header Card
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.surfaceLight.withOpacity(0.4),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+              color: c.surface,
+              border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(4),
+                    color: c.accent.tint(),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
-                  child: Text('#${seg.id}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  child: Text('#${seg.id}', style: t.mono(size: 11, weight: FontWeight.w600, color: c.accentText)),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 Text(
                   seg.formatTimeRange(),
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                  style: t.mono(size: 11, weight: FontWeight.w500, color: c.textSecondary),
                 ),
                 const Spacer(),
 
                 // Word count indicator
                 if (seg.isMusicBreak)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
-                      color: Colors.blueGrey.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(4),
+                      color: c.textMuted.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                     ),
-                    child: const Text('🎵 Khoảng thở', style: TextStyle(fontSize: 10, color: Colors.blueGrey)),
+                    child: Text('🎵 Khoảng thở', style: t.caption.copyWith(color: c.textMuted)),
                   )
                 else
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
                       color: seg.isOverBudget
-                          ? AppColors.statusFailed.withOpacity(0.2)
-                          : (seg.isWarningBudget ? Colors.orange.withOpacity(0.2) : Colors.green.withOpacity(0.15)),
-                      borderRadius: BorderRadius.circular(4),
+                          ? c.danger.tint()
+                          : (seg.isWarningBudget ? c.warning.tint() : c.success.tint()),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                     ),
                     child: Text(
                       '${seg.wordCount}/${seg.maxWords} từ',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                      style: t.caption.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: seg.isOverBudget
-                            ? AppColors.statusFailed
-                            : (seg.isWarningBudget ? Colors.orange : Colors.green),
+                            ? c.danger
+                            : (seg.isWarningBudget ? c.warning : c.success),
                       ),
                     ),
                   ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
                 InkWell(
                   onTap: () => widget.controller.removeSegment(seg.id),
-                  child: const Icon(Icons.close, size: 16, color: Colors.grey),
+                  child: Icon(Icons.close, size: 16, color: c.textMuted),
                 ),
               ],
             ),
@@ -223,15 +227,15 @@ class _VlogStoryboardPanelState extends State<VlogStoryboardPanel> {
           // Visual Description
           if (seg.visualDesc.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
+              padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.xs, AppSpace.sm, AppSpace.xxs),
               child: Row(
                 children: [
-                  const Icon(Icons.visibility_outlined, size: 13, color: Colors.grey),
-                  const SizedBox(width: 5),
+                  Icon(Icons.visibility_outlined, size: 14, color: c.textMuted),
+                  const SizedBox(width: AppSpace.xs),
                   Expanded(
                     child: Text(
                       seg.visualDesc,
-                      style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: c.textMuted),
+                      style: t.label.copyWith(fontStyle: FontStyle.italic, color: c.textMuted),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -242,17 +246,12 @@ class _VlogStoryboardPanelState extends State<VlogStoryboardPanel> {
 
           // Text Field Soạn Thảo (Không giật focus con trỏ)
           Padding(
-            padding: const EdgeInsets.all(10),
-            child: TextField(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            child: AppTextField(
               controller: ctrl,
               maxLines: 2,
-              style: const TextStyle(fontSize: 12),
-              decoration: InputDecoration(
-                hintText: 'Nhập lời thoại hoặc để trống làm khoảng thở...',
-                hintStyle: TextStyle(fontSize: 11, color: c.textMuted.withOpacity(0.5)),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
+              height: 48,
+              hint: 'Nhập lời thoại hoặc để trống làm khoảng thở...',
               onChanged: (newText) {
                 widget.controller.updateSegmentText(seg.id, newText);
               },
@@ -261,32 +260,25 @@ class _VlogStoryboardPanelState extends State<VlogStoryboardPanel> {
 
           // Footer Card: Nút Nghe Thử TTS
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            padding: const EdgeInsets.fromLTRB(AppSpace.sm, 0, AppSpace.sm, AppSpace.sm),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  icon: Icon(
-                    isPlaying ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
-                    size: 16,
-                    color: isPlaying ? AppColors.statusFailed : AppColors.primary,
-                  ),
-                  label: Text(
-                    isPlaying ? 'Dừng' : 'Nghe Thử TTS',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isPlaying ? AppColors.statusFailed : AppColors.primary,
-                    ),
-                  ),
-                  onPressed: seg.text.trim().isEmpty
-                      ? null
-                      : () => widget.controller.previewTts(seg.id, seg.text),
-                ),
+                isPlaying
+                    ? AppButton.danger(
+                        icon: Icons.stop_circle_outlined,
+                        label: 'Dừng',
+                        height: AppSize.compact,
+                        onPressed: () => widget.controller.previewTts(seg.id, seg.text),
+                      )
+                    : AppButton.ghost(
+                        icon: Icons.volume_up_outlined,
+                        label: 'Nghe Thử TTS',
+                        height: AppSize.compact,
+                        onPressed: seg.text.trim().isEmpty
+                            ? null
+                            : () => widget.controller.previewTts(seg.id, seg.text),
+                      ),
               ],
             ),
           ),

@@ -1,8 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
 import '../../../../core/python_bridge.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/app_kit.dart';
 import '../models/movie_review_model.dart';
 
@@ -10,6 +9,7 @@ class ScenePickerDialog extends StatelessWidget {
   final List<SceneMeta> availableScenes;
   final String videoName;
   final String projectName;
+  final String? workspacePath;
   final ValueChanged<SceneMeta> onSceneSelected;
 
   const ScenePickerDialog({
@@ -17,69 +17,75 @@ class ScenePickerDialog extends StatelessWidget {
     required this.availableScenes,
     required this.videoName,
     required this.projectName,
+    this.workspacePath,
     required this.onSceneSelected,
   });
 
-  String get _keyframesDirPath {
+  String get _resolvedWorkspacePath {
+    if (workspacePath != null && workspacePath!.isNotEmpty) {
+      return workspacePath!;
+    }
     final root = PythonBridge.resolveRootDir();
     final safeName = p.withoutExtension(videoName).replaceAll(RegExp(r'[^\w\-]+'), '_');
-    return p.join(root, 'resources', projectName, 'workspace', 'movie_review', safeName, 'keyframes');
+    return p.join(root, 'resources', projectName, 'workspace', 'movie_review', safeName);
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Dialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
       ),
       child: Container(
         width: 750,
         height: 520,
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Header
             Row(
               children: [
-                const Icon(Icons.collections_outlined, size: 20, color: AppColors.primary),
-                const SizedBox(width: 10),
-                const Text(
+                Icon(Icons.collections_outlined, size: 20, color: c.accentText),
+                const SizedBox(width: AppSpace.sm),
+                Text(
                   'Kho Cảnh Minh Họa Phim (Keyframes)',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: t.title,
                 ),
                 const Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
-                    color: c.surfaceLight,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: c.border),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    border: Border.all(color: c.border, width: 1),
                   ),
                   child: Text(
                     'Tổng: ${availableScenes.length} cảnh',
-                    style: TextStyle(fontSize: 11, color: c.textSecondary),
+                    style: t.label.copyWith(color: c.textSecondary),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 18),
+                const SizedBox(width: AppSpace.sm),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  size: 16,
                   color: c.textSecondary,
                   onPressed: () => Navigator.of(context).pop(),
                   tooltip: 'Đóng',
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.xs),
             Text(
               'Chọn phân cảnh bạn muốn gán làm B-roll minh họa cho câu thoại này:',
-              style: TextStyle(fontSize: 12, color: c.textSecondary),
+              style: t.body.copyWith(color: c.textSecondary),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
 
             // Grid Keyframes
             Expanded(
@@ -87,32 +93,32 @@ class ScenePickerDialog extends StatelessWidget {
                   ? Center(
                       child: Text(
                         'Chưa có cảnh nào được quét. Hãy chạy Phân tích video trước.',
-                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                        style: t.body.copyWith(color: c.textMuted),
                       ),
                     )
                   : GridView.builder(
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 4,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
+                        crossAxisSpacing: AppSpace.sm,
+                        mainAxisSpacing: AppSpace.sm,
                         childAspectRatio: 1.35,
                       ),
                       itemCount: availableScenes.length,
                       itemBuilder: (context, index) {
                         final sc = availableScenes[index];
-                        final imgFile = File(p.join(_keyframesDirPath, sc.imagePath));
+                        final imgFile = sc.resolveKeyframeFile(_resolvedWorkspacePath);
 
                         return InkWell(
                           onTap: () {
                             onSceneSelected(sc);
                             Navigator.of(context).pop();
                           },
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppRadius.control),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: c.surfaceLight,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: c.border),
+                              color: c.surfaceRaised,
+                              borderRadius: BorderRadius.circular(AppRadius.control),
+                              border: Border.all(color: c.border, width: 1),
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: Stack(
@@ -122,9 +128,9 @@ class ScenePickerDialog extends StatelessWidget {
                                   Image.file(imgFile, fit: BoxFit.cover)
                                 else
                                   Container(
-                                    color: Colors.black26,
-                                    child: const Center(
-                                      child: Icon(Icons.image_not_supported_outlined, size: 24, color: Colors.white30),
+                                    color: c.canvasBg,
+                                    child: Center(
+                                      child: Icon(Icons.image_not_supported_outlined, size: 20, color: c.textMuted),
                                     ),
                                   ),
 
@@ -134,24 +140,26 @@ class ScenePickerDialog extends StatelessWidget {
                                   right: 0,
                                   bottom: 0,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [Colors.transparent, Colors.black87],
-                                      ),
-                                    ),
+                                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                                    color: c.canvasBg.withOpacity(0.78),
                                     child: Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
-                                          'Scene #${sc.sceneId}',
-                                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
+                                          sc.episode != null
+                                              ? 'Tập ${sc.episode} • #${sc.sceneId}'
+                                              : 'Scene #${sc.sceneId}',
+                                          style: t.caption.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.white, // ui-exempt: text over dark video keyframe
+                                          ),
                                         ),
                                         Text(
                                           '${sc.startSec.toStringAsFixed(1)}s - ${sc.endSec.toStringAsFixed(1)}s',
-                                          style: const TextStyle(fontSize: 9, color: Colors.white70),
+                                          style: t.mono(
+                                            size: 10,
+                                            color: Colors.white70, // ui-exempt: text over dark video keyframe
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -164,7 +172,7 @@ class ScenePickerDialog extends StatelessWidget {
                       },
                     ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
 
             // Footer
             Row(

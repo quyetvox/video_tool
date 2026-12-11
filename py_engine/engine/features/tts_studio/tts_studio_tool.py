@@ -31,8 +31,14 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+
+try:
+    from engine.features.tts_studio.tts_cache_manager import TTS_CACHE_LOCK
+except Exception:
+    TTS_CACHE_LOCK = threading.RLock()
 
 ROOT_PY = _ENGINE_DIR
 if str(ROOT_PY) not in sys.path:
@@ -189,9 +195,10 @@ def get_cache_dir() -> Path:
     """Get persistent TTS cache directory with auto-pruning."""
     try:
         from engine.features.tts_studio.tts_cache_manager import get_tts_cache_dir, auto_clean_tts_cache
-        cache_dir = get_tts_cache_dir()
-        auto_clean_tts_cache(cache_dir=cache_dir)
-        return cache_dir
+        with TTS_CACHE_LOCK:
+            cache_dir = get_tts_cache_dir()
+            auto_clean_tts_cache(cache_dir=cache_dir)
+            return cache_dir
     except Exception:
         cache_dir = Path.home() / ".subvideo" / "tts_cache"
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -477,7 +484,7 @@ def fine_tune_audio_duration(
         return out_file, current_dur
 
     filter_str = ",".join(filters)
-    tmp_out = out_file.parent / f"_ft_{os.getpid()}_{out_file.name}"
+    tmp_out = out_file.parent / f"_ft_{os.getpid()}_{threading.get_ident()}_{out_file.name}"
     cmd = [
         "ffmpeg", "-y", "-loglevel", "error",
         "-i", str(audio_path),
@@ -528,30 +535,34 @@ async def synth_segment_async(
 
     target_out = output_path or cache_file
 
-    if cache_file.exists() and cache_file.stat().st_size > 500:
-        if target_out != cache_file:
-            try:
-                shutil.copy2(cache_file, target_out)
-            except Exception:
-                pass
-        dur = get_audio_duration_ffprobe(target_out)
-        return target_out, dur, True
+    with TTS_CACHE_LOCK:
+        if cache_file.exists() and cache_file.stat().st_size > 500:
+            if target_out != cache_file:
+                try:
+                    shutil.copy2(cache_file, target_out)
+                except Exception:
+                    pass
+            dur = get_audio_duration_ffprobe(target_out)
+            return target_out, dur, True
 
     async def _do_synth():
+        tid = threading.get_ident()
         # Case 0: Custom RVC Hybrid Voice
         try:
             from engine.features.voice_clone.hybrid_tts import HybridTTS
             if voice.startswith("custom:") or voice.startswith("rvc:") or HybridTTS.get_instance().is_custom_voice(voice):
-                temp_p = cache_file.with_suffix(f".tmp_{os.getpid()}.mp3")
+                temp_p = cache_file.with_suffix(f".tmp_{os.getpid()}_{tid}.mp3")
                 HybridTTS.get_instance().synthesize_segment(
                     norm_text, temp_p, voice=voice, speed_factor=speed, pitch_shift=pitch if pitch != 0 else None
                 )
                 if temp_p.exists() and temp_p.stat().st_size > 500:
-                    temp_p.replace(cache_file)
-                    if target_out != cache_file:
-                        shutil.copy2(cache_file, target_out)
+                    with TTS_CACHE_LOCK:
+                        temp_p.replace(cache_file)
+                        if target_out != cache_file:
+                            shutil.copy2(cache_file, target_out)
                     dur = get_audio_duration_ffprobe(target_out)
                     return target_out, dur, True
+                temp_p.unlink(missing_ok=True)
                 return Path(""), 0.0, False
         except Exception:
             return Path(""), 0.0, False
@@ -561,51 +572,60 @@ async def synth_segment_async(
             loop = asyncio.get_event_loop()
             def _run_gtts():
                 from gtts import gTTS
-                raw_temp = cache_file.with_suffix(f".raw_{os.getpid()}.mp3")
-                tts = gTTS(text=norm_text, lang="vi")
-                tts.save(str(raw_temp))
-                if raw_temp.exists() and raw_temp.stat().st_size > 500:
-                    temp_p = cache_file.with_suffix(".tmp.mp3")
-                    if abs(speed - 1.0) > 0.01:
-                        spd = max(0.5, min(2.5, speed))
-                        atempo_filter = f"atempo={spd:.3f}" if spd <= 2.0 else f"atempo=2.0,atempo={spd / 2.0:.3f}"
-                        cmd = [
-                            "ffmpeg", "-y", "-loglevel", "error",
-                            "-i", str(raw_temp),
-                            "-filter:a", atempo_filter,
-                            "-acodec", "libmp3lame", "-q:a", "2",
-                            str(temp_p),
-                        ]
-                        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                        raw_temp.unlink(missing_ok=True)
-                    else:
-                        raw_temp.replace(temp_p)
+                g_tid = threading.get_ident()
+                raw_temp = cache_file.with_suffix(f".raw_{os.getpid()}_{g_tid}.mp3")
+                temp_p = cache_file.with_suffix(f".tmp_{os.getpid()}_{g_tid}.mp3")
+                try:
+                    tts = gTTS(text=norm_text, lang="vi")
+                    tts.save(str(raw_temp))
+                    if raw_temp.exists() and raw_temp.stat().st_size > 500:
+                        if abs(speed - 1.0) > 0.01:
+                            spd = max(0.5, min(2.5, speed))
+                            atempo_filter = f"atempo={spd:.3f}" if spd <= 2.0 else f"atempo=2.0,atempo={spd / 2.0:.3f}"
+                            cmd = [
+                                "ffmpeg", "-y", "-loglevel", "error",
+                                "-i", str(raw_temp),
+                                "-filter:a", atempo_filter,
+                                "-acodec", "libmp3lame", "-q:a", "2",
+                                str(temp_p),
+                            ]
+                            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            raw_temp.unlink(missing_ok=True)
+                        else:
+                            raw_temp.replace(temp_p)
 
-                    if temp_p.exists() and temp_p.stat().st_size > 500:
-                        temp_p.replace(cache_file)
-                        return True
-                return False
+                        if temp_p.exists() and temp_p.stat().st_size > 500:
+                            with TTS_CACHE_LOCK:
+                                temp_p.replace(cache_file)
+                            return True
+                    return False
+                finally:
+                    raw_temp.unlink(missing_ok=True)
+                    temp_p.unlink(missing_ok=True)
 
             ok = await loop.run_in_executor(None, _run_gtts)
-            if ok and cache_file.exists():
-                if target_out != cache_file:
-                    shutil.copy2(cache_file, target_out)
-                dur = get_audio_duration_ffprobe(target_out)
-                return target_out, dur, True
+            if ok:
+                with TTS_CACHE_LOCK:
+                    if cache_file.exists():
+                        if target_out != cache_file:
+                            shutil.copy2(cache_file, target_out)
+                        dur = get_audio_duration_ffprobe(target_out)
+                        return target_out, dur, True
             return Path(""), 0.0, False
 
         # Case B: EdgeTTS
         import edge_tts
         last_err = ""
         for attempt in range(4):
-            temp_p = cache_file.with_suffix(f".tmp_{os.getpid()}_{attempt}.mp3")
+            temp_p = cache_file.with_suffix(f".tmp_{os.getpid()}_{tid}_{attempt}.mp3")
             try:
                 communicate = edge_tts.Communicate(norm_text, voice, rate=rate_str, pitch=pitch_str)
                 await communicate.save(str(temp_p))
                 if temp_p.exists() and temp_p.stat().st_size > 500:
-                    temp_p.replace(cache_file)
-                    if target_out != cache_file:
-                        shutil.copy2(cache_file, target_out)
+                    with TTS_CACHE_LOCK:
+                        temp_p.replace(cache_file)
+                        if target_out != cache_file:
+                            shutil.copy2(cache_file, target_out)
                     dur = get_audio_duration_ffprobe(target_out)
                     return target_out, dur, True
                 if temp_p.exists():
@@ -623,37 +643,45 @@ async def synth_segment_async(
             loop = asyncio.get_event_loop()
 
             def _run_gtts_fallback():
-                raw_temp = cache_file.with_suffix(f".gtts_raw_{os.getpid()}.mp3")
-                tts = gTTS(text=norm_text, lang=lang)
-                tts.save(str(raw_temp))
-                if raw_temp.exists() and raw_temp.stat().st_size > 500:
-                    temp_p = cache_file.with_suffix(f".tmp_gtts_{os.getpid()}.mp3")
-                    if abs(speed - 1.0) > 0.01:
-                        spd = max(0.5, min(2.5, speed))
-                        atempo_filter = f"atempo={spd:.3f}" if spd <= 2.0 else f"atempo=2.0,atempo={spd / 2.0:.3f}"
-                        cmd = [
-                            "ffmpeg", "-y", "-loglevel", "error",
-                            "-i", str(raw_temp),
-                            "-filter:a", atempo_filter,
-                            "-acodec", "libmp3lame", "-q:a", "2",
-                            str(temp_p),
-                        ]
-                        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                        raw_temp.unlink(missing_ok=True)
-                    else:
-                        raw_temp.replace(temp_p)
+                fb_tid = threading.get_ident()
+                raw_temp = cache_file.with_suffix(f".gtts_raw_{os.getpid()}_{fb_tid}.mp3")
+                temp_p = cache_file.with_suffix(f".tmp_gtts_{os.getpid()}_{fb_tid}.mp3")
+                try:
+                    tts = gTTS(text=norm_text, lang=lang)
+                    tts.save(str(raw_temp))
+                    if raw_temp.exists() and raw_temp.stat().st_size > 500:
+                        if abs(speed - 1.0) > 0.01:
+                            spd = max(0.5, min(2.5, speed))
+                            atempo_filter = f"atempo={spd:.3f}" if spd <= 2.0 else f"atempo=2.0,atempo={spd / 2.0:.3f}"
+                            cmd = [
+                                "ffmpeg", "-y", "-loglevel", "error",
+                                "-i", str(raw_temp),
+                                "-filter:a", atempo_filter,
+                                "-acodec", "libmp3lame", "-q:a", "2",
+                                str(temp_p),
+                            ]
+                            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            raw_temp.unlink(missing_ok=True)
+                        else:
+                            raw_temp.replace(temp_p)
 
-                    if temp_p.exists() and temp_p.stat().st_size > 500:
-                        temp_p.replace(cache_file)
-                        return True
-                return False
+                        if temp_p.exists() and temp_p.stat().st_size > 500:
+                            with TTS_CACHE_LOCK:
+                                temp_p.replace(cache_file)
+                            return True
+                    return False
+                finally:
+                    raw_temp.unlink(missing_ok=True)
+                    temp_p.unlink(missing_ok=True)
 
             ok = await loop.run_in_executor(None, _run_gtts_fallback)
-            if ok and cache_file.exists():
-                if target_out != cache_file:
-                    shutil.copy2(cache_file, target_out)
-                dur = get_audio_duration_ffprobe(target_out)
-                return target_out, dur, True
+            if ok:
+                with TTS_CACHE_LOCK:
+                    if cache_file.exists():
+                        if target_out != cache_file:
+                            shutil.copy2(cache_file, target_out)
+                        dur = get_audio_duration_ffprobe(target_out)
+                        return target_out, dur, True
         except Exception:
             pass
 
@@ -730,7 +758,7 @@ async def render_full_batch(
     - Two-stage precision fine-tuning with atempo if audio duration > slot.
     - Waits in silence until the next sentence start time.
     """
-    temp_dir = output_audio.parent / f"_tts_temp_{os.getpid()}"
+    temp_dir = output_audio.parent / f"_tts_temp_{os.getpid()}_{threading.get_ident()}"
     temp_dir.mkdir(parents=True, exist_ok=True)
 
     # Nếu có voice custom RVC, dùng concurrency=1 để tránh nghẽn thread GPU/MPS trên macOS
@@ -1052,7 +1080,8 @@ def main():
 
         elif args.action == "clear_cache":
             from engine.features.tts_studio.tts_cache_manager import auto_clean_tts_cache
-            deleted, freed = auto_clean_tts_cache(force_all=True)
+            with TTS_CACHE_LOCK:
+                deleted, freed = auto_clean_tts_cache(force_all=True)
             print(json.dumps({
                 "success": True,
                 "deleted_files": deleted,

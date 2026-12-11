@@ -188,7 +188,7 @@ def render_scene_video(
         _, enc, enc_args = resolve_hardware_config()
     else:
         enc = encoder
-        enc_args = encoder_args or (["-b:v", "1800k", "-maxrate", "2500k", "-allow_sw", "1"] if enc == "h264_videotoolbox" else ["-preset", "fast", "-crf", "23", "-tune", "animation"])
+        enc_args = encoder_args or (["-q:v", "62", "-allow_sw", "1"] if enc == "h264_videotoolbox" else ["-preset", "fast", "-crf", "23", "-tune", "animation"])
 
     ff_cmd = [
         "ffmpeg", "-y", "-loglevel", "error",

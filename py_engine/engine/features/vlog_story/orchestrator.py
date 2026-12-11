@@ -773,33 +773,24 @@ Trả về JSON array: [{{"start": 0.0, "end": 6.0, "visual_desc": "...", "text"
         app_cfg = self.config.get("app", {})
         device = str(app_cfg.get("device") or self.config.get("device", "auto")).lower().strip()
 
-        raw_bitrate = str(app_cfg.get("video_bitrate") or self.config.get("video_bitrate") or "6000k").strip()
-        if raw_bitrate.upper().endswith("M"):
-            try:
-                mb = float(raw_bitrate[:-1])
-                bitrate_arg = f"{int(mb * 1000)}k"
-            except Exception:
-                bitrate_arg = raw_bitrate
-        elif raw_bitrate.lower().endswith("k"):
-            bitrate_arg = raw_bitrate.lower()
-        elif raw_bitrate.replace(".", "").isdigit():
-            bitrate_arg = f"{raw_bitrate}k"
-        else:
-            bitrate_arg = raw_bitrate
+        raw_bitrate = str(app_cfg.get("video_bitrate") or self.config.get("video_bitrate") or "auto").strip()
+        raw_codec = str(app_cfg.get("video_codec") or self.config.get("video_codec") or "auto").strip()
+        target_codec = FFmpegUtils.resolve_video_codec(self.video_path, raw_codec)
+        bitrate_arg = FFmpegUtils.resolve_smart_video_bitrate(self.video_path, raw_bitrate, codec=target_codec)
 
-        is_mac = sys.platform == "darwin"
         if device == "cpu":
-            video_codec = "libx264"
-            extra_args = ["-b:v", bitrate_arg, "-preset", "fast", "-crf", "20"]
-        elif is_mac:
-            video_codec = "h264_videotoolbox"
-            extra_args = ["-b:v", bitrate_arg]
-        elif device in ("cuda", "gpu"):
-            video_codec = "h264_nvenc"
-            extra_args = ["-b:v", bitrate_arg, "-preset", "p4"]
+            video_codec = "libx265" if target_codec == "hevc" else "libx264"
         else:
-            video_codec = "libx264"
-            extra_args = ["-b:v", bitrate_arg, "-preset", "fast", "-crf", "20"]
+            video_codec = FFmpegUtils.get_hardware_video_encoder(target_codec)
+        extra_args = [
+            a for a in FFmpegUtils.get_video_encode_args(
+                video_codec,
+                bitrate=bitrate_arg,
+                preset="fast",
+                pix_fmt=None,
+            )
+            if a not in ("-c:v", video_codec)
+        ]
 
         inputs = ["-i", str(self.video_path), "-i", str(mixed_audio)]
         filter_complex_steps: List[str] = []
@@ -944,7 +935,12 @@ def main():
         text = args.preview_text.strip()
         out_p = Path(args.preview_out).resolve() if args.preview_out else Path("/tmp/vlog_tts_preview.mp3")
         preview_voice = args.voice or loaded_config.get("tts", {}).get("voice") or loaded_config.get("tts_voice") or "hoai_my"
-        preview_speed = args.tts_speed if args.tts_speed is not None else float(loaded_config.get("tts", {}).get("speed") or loaded_config.get("tts_speed") or 1.0)
+        cfg_tts_prev = loaded_config.get("tts", {}) if isinstance(loaded_config.get("tts"), dict) else {}
+        preview_speed = (
+            args.tts_speed
+            if args.tts_speed is not None
+            else float(cfg_tts_prev.get("speed_factor") or cfg_tts_prev.get("speed") or loaded_config.get("tts_speed_factor") or loaded_config.get("tts_speed") or 1.0)
+        )
         dur = MovieReviewTTS.synthesize_single(text=text, out_file=out_p, voice=preview_voice, speed_factor=preview_speed)
         res = {"success": out_p.exists() and out_p.stat().st_size > 0, "audio_path": str(out_p), "duration": dur}
         if args.json_output:
@@ -961,7 +957,7 @@ def main():
     cfg_voice = cfg_tts.get("voice") or orchestrator.config.get("tts_voice") or orchestrator.config.get("voice") or "hoai_my"
     effective_voice = args.voice if args.voice else cfg_voice
 
-    cfg_speed = cfg_tts.get("speed") or orchestrator.config.get("tts_speed") or 1.0
+    cfg_speed = cfg_tts.get("speed_factor") or cfg_tts.get("speed") or orchestrator.config.get("tts_speed_factor") or orchestrator.config.get("tts_speed") or 1.0
     effective_tts_speed = args.tts_speed if args.tts_speed is not None else float(cfg_speed)
 
     cfg_audio = orchestrator.config.get("audio", {}).get("volumes", {})

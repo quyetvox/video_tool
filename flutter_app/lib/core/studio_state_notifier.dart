@@ -726,6 +726,10 @@ class StudioStateNotifier extends StateNotifier<StudioSnapshot> {
     state = state.copyWith(subtitles: nextList);
   }
 
+  void setPronounMode(String mode) {
+    recordAction('Đổi chế độ xưng hô', state.copyWith(pronounMode: mode));
+  }
+
   void setSubtitles(List<SubtitleClip> newSubs, {bool recordUndo = true}) {
     if (recordUndo) {
       recordAction('Cập nhật phụ đề', state.copyWith(subtitles: newSubs));

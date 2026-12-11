@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../models/movie_review_model.dart';
 
 class ReviewStatsBar extends StatelessWidget {
@@ -9,7 +9,8 @@ class ReviewStatsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final budget = state.wordBudget;
     final currentWords = state.currentWordCount;
     final targetWords = budget.totalWords;
@@ -20,55 +21,55 @@ class ReviewStatsBar extends StatelessWidget {
     final isWordCountGood = (currentWords - targetWords).abs() <= (targetWords * 0.15);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.sm),
       decoration: BoxDecoration(
         color: c.surface,
-        border: Border(bottom: BorderSide(color: c.border)),
+        border: Border(bottom: BorderSide(color: c.border, width: 1)),
       ),
       child: Row(
         children: [
           // Thể loại Badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+              color: c.accent.tint(),
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.accent.tint(0.28), width: 1),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.movie_filter_outlined, size: 13, color: AppColors.primary),
-                const SizedBox(width: 5),
+                Icon(Icons.movie_filter_outlined, size: 14, color: c.accentText),
+                const SizedBox(width: AppSpace.xs),
                 Text(
                   state.genre.label,
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.primary),
+                  style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpace.md),
 
           // Định dạng Tỷ lệ Badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.surfaceLight,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: c.border),
+              color: c.surfaceRaised,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.border, width: 1),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  state.aspectRatio == '9:16' ? Icons.stay_current_portrait : Icons.tv,
-                  size: 13,
+                  state.aspectRatio == '9:16' ? Icons.stay_current_portrait_outlined : Icons.tv_outlined,
+                  size: 14,
                   color: c.textSecondary,
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: AppSpace.xs),
                 Text(
                   state.aspectRatio == '9:16' ? '9:16 Dọc (TikTok/Shorts)' : '16:9 Ngang (YouTube)',
-                  style: TextStyle(fontSize: 11, color: c.textSecondary),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
               ],
             ),
@@ -83,46 +84,46 @@ class ReviewStatsBar extends StatelessWidget {
               Icon(
                 Icons.text_snippet_outlined,
                 size: 14,
-                color: isWordCountGood ? AppColors.statusCompleted : AppColors.statusProcessing,
+                color: isWordCountGood ? c.success : c.warning,
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: AppSpace.xs),
               Text(
                 'Số chữ: ',
-                style: TextStyle(fontSize: 11, color: c.textSecondary),
+                style: t.label.copyWith(color: c.textSecondary),
               ),
               Text(
                 '$currentWords',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: isWordCountGood ? AppColors.statusCompleted : AppColors.statusProcessing,
+                style: t.mono(
+                  size: 11,
+                  weight: FontWeight.w600,
+                  color: isWordCountGood ? c.success : c.warning,
                 ),
               ),
               Text(
                 ' / $targetWords chữ',
-                style: TextStyle(fontSize: 11, color: c.textMuted),
+                style: t.label.copyWith(color: c.textMuted),
               ),
             ],
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpace.lg),
 
           // Thống kê Thời lượng ước tính
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.timer_outlined, size: 14, color: AppColors.primary),
-              const SizedBox(width: 5),
+              Icon(Icons.timer_outlined, size: 14, color: c.accentText),
+              const SizedBox(width: AppSpace.xs),
               Text(
                 'Thời lượng: ',
-                style: TextStyle(fontSize: 11, color: c.textSecondary),
+                style: t.label.copyWith(color: c.textSecondary),
               ),
               Text(
                 _formatDuration(estSec),
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                style: t.mono(size: 11, weight: FontWeight.w600, color: c.text),
               ),
               Text(
                 ' / ${_formatDuration(targetSec)}',
-                style: TextStyle(fontSize: 11, color: c.textMuted),
+                style: t.mono(size: 11, color: c.textMuted),
               ),
             ],
           ),

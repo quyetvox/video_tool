@@ -1,7 +1,9 @@
 import json
+import os
 import shutil
 import threading
 import uuid
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional, List
@@ -85,27 +87,96 @@ def get_downstream_steps(target_step_id: str) -> list:
     return [step for step in STEP_ORDER if step in affected]
 
 
+_JOB_LOCKS_GUARD = threading.Lock()
+_JOB_DIR_LOCKS: Dict[str, threading.RLock] = {}
+
+_ACTIVE_JOBS_LOCK = threading.Lock()
+_ACTIVE_JOBS_BY_DIR: Dict[str, int] = {}
+_ACTIVE_JOBS_BY_ID: Dict[str, int] = {}
+
+
+def _normalize_job_dir(job_dir: Path | str) -> str:
+    return os.path.normcase(str(Path(job_dir).resolve()))
+
+
+def get_job_lock(job_dir: Path | str) -> threading.RLock:
+    """Returns a shared reentrant lock per normalized job_dir across all callers."""
+    key = _normalize_job_dir(job_dir)
+    with _JOB_LOCKS_GUARD:
+        lock = _JOB_DIR_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _JOB_DIR_LOCKS[key] = lock
+        return lock
+
+
+def mark_job_active(job_id: str, job_dir: Optional[Path | str] = None) -> None:
+    with _ACTIVE_JOBS_LOCK:
+        if job_id:
+            _ACTIVE_JOBS_BY_ID[job_id] = _ACTIVE_JOBS_BY_ID.get(job_id, 0) + 1
+        if job_dir is not None:
+            norm = _normalize_job_dir(job_dir)
+            _ACTIVE_JOBS_BY_DIR[norm] = _ACTIVE_JOBS_BY_DIR.get(norm, 0) + 1
+
+
+def unmark_job_active(job_id: str, job_dir: Optional[Path | str] = None) -> None:
+    with _ACTIVE_JOBS_LOCK:
+        if job_id and job_id in _ACTIVE_JOBS_BY_ID:
+            val = _ACTIVE_JOBS_BY_ID[job_id] - 1
+            if val <= 0:
+                _ACTIVE_JOBS_BY_ID.pop(job_id, None)
+            else:
+                _ACTIVE_JOBS_BY_ID[job_id] = val
+        if job_dir is not None:
+            norm = _normalize_job_dir(job_dir)
+            if norm in _ACTIVE_JOBS_BY_DIR:
+                val = _ACTIVE_JOBS_BY_DIR[norm] - 1
+                if val <= 0:
+                    _ACTIVE_JOBS_BY_DIR.pop(norm, None)
+                else:
+                    _ACTIVE_JOBS_BY_DIR[norm] = val
+
+
+def is_job_active(job_id: Optional[str] = None, job_dir: Optional[Path | str] = None) -> bool:
+    with _ACTIVE_JOBS_LOCK:
+        if job_dir is not None and _ACTIVE_JOBS_BY_DIR.get(_normalize_job_dir(job_dir), 0) > 0:
+            return True
+        if job_id and _ACTIVE_JOBS_BY_ID.get(job_id, 0) > 0:
+            return True
+        return False
+
+
+@contextmanager
+def active_job_scope(job_id: str, job_dir: Optional[Path | str] = None):
+    mark_job_active(job_id, job_dir)
+    try:
+        yield
+    finally:
+        unmark_job_active(job_id, job_dir)
+
+
 class JobState:
     def __init__(self, workspace: Path, job_id: Optional[str] = None, input_video: Optional[str] = None, config: Optional[Dict[str, Any]] = None):
-        self._lock = threading.RLock()
-        self.workspace = workspace
+        self.workspace = Path(workspace)
         self.job_id = job_id or f"job_{uuid.uuid4().hex[:8]}"
         self.job_dir = self.workspace / self.job_id
-        self.job_dir.mkdir(parents=True, exist_ok=True)
+        self._lock = get_job_lock(self.job_dir)
         self.state_file = self.job_dir / "state.json"
-        
-        if self.state_file.exists():
-            self.data = self._load()
-        else:
-            self.data = {
-                "job_id": self.job_id,
-                "input_video": input_video or "",
-                "created_at": datetime.now().isoformat(),
-                "status": "pending",
-                "config": config or {},
-                "steps": {}
-            }
-            self._save()
+
+        with self._lock:
+            self.job_dir.mkdir(parents=True, exist_ok=True)
+            if self.state_file.exists():
+                self.data = self._load()
+            else:
+                self.data = {
+                    "job_id": self.job_id,
+                    "input_video": input_video or "",
+                    "created_at": datetime.now().isoformat(),
+                    "status": "pending",
+                    "config": config or {},
+                    "steps": {}
+                }
+                self._save()
 
     def _normalize_paths(self, val: Any) -> Any:
         if isinstance(val, str):
@@ -129,9 +200,27 @@ class JobState:
 
     def _save(self) -> None:
         with self._lock:
+            self.job_dir.mkdir(parents=True, exist_ok=True)
             self.data["updated_at"] = datetime.now().isoformat()
-            with open(self.state_file, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, ensure_ascii=False, indent=2)
+            tmp_file = self.job_dir / f".state.json.tmp.{os.getpid()}.{threading.get_ident()}"
+            try:
+                with open(tmp_file, "w", encoding="utf-8") as f:
+                    json.dump(self.data, f, ensure_ascii=False, indent=2)
+                os.replace(tmp_file, self.state_file)
+            finally:
+                if tmp_file.exists():
+                    try:
+                        tmp_file.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+
+    def set_step_output(self, step_id: str, output: Dict[str, Any]) -> None:
+        with self._lock:
+            if step_id not in self.data["steps"]:
+                self.data["steps"][step_id] = {}
+            self.data["steps"][step_id]["output"] = output
+            self.data["steps"][step_id]["updated_at"] = datetime.now().isoformat()
+            self._save()
 
     def set_step_status(self, step_id: str, status: str, output: Optional[Dict[str, Any]] = None, error: Optional[str] = None) -> None:
         with self._lock:

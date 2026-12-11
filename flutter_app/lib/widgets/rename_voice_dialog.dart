@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/app_colors.dart';
 import '../core/providers.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import 'app_kit.dart';
 
 class RenameVoiceDialog extends ConsumerStatefulWidget {
@@ -71,10 +72,11 @@ class _RenameVoiceDialogState extends ConsumerState<RenameVoiceDialog> {
       final ok = await notifier.updateVoiceName(widget.voiceId, newName);
       if (ok) {
         if (mounted) {
+          final c = context.colors;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('✨ Đã đổi tên giọng thành công: "$newName"'),
-              backgroundColor: AppColors.statusCompleted,
+              backgroundColor: c.success,
               duration: const Duration(seconds: 2),
             ),
           );
@@ -96,18 +98,19 @@ class _RenameVoiceDialogState extends ConsumerState<RenameVoiceDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Dialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
       ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpace.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,43 +119,39 @@ class _RenameVoiceDialogState extends ConsumerState<RenameVoiceDialog> {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(AppSpace.sm),
                     decoration: BoxDecoration(
-                      color: c.primary.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      color: c.accent.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
                     ),
-                    child: Icon(Icons.edit_note_rounded, color: c.primary, size: 20),
+                    child: Icon(Icons.edit_note_rounded, color: c.accentText, size: 20),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpace.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Chỉnh Sửa Tên Giọng Đọc',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: c.textPrimary,
-                          ),
+                          style: t.title.copyWith(color: c.text),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpace.xxs),
                         Text(
                           'Mã giọng: ${widget.voiceId}',
-                          style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                          style: t.label.copyWith(color: c.textMuted),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpace.md),
 
               Text(
                 'Tên mới sẽ tự động hiển thị trong tất cả các danh sách chọn giọng TTS trên toàn bộ hệ thống:',
-                style: TextStyle(fontSize: 11, color: c.textSecondary, height: 1.3),
+                style: t.label.copyWith(color: c.textSecondary),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpace.md),
 
               AppTextField(
                 controller: _nameCtrl,
@@ -163,26 +162,27 @@ class _RenameVoiceDialogState extends ConsumerState<RenameVoiceDialog> {
               ),
 
               if (_errorMsg != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 Text(
                   _errorMsg!,
-                  style: TextStyle(fontSize: 11, color: c.statusFailed),
+                  style: t.label.copyWith(color: c.danger),
                 ),
               ],
 
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpace.lg),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  TextButton(
+                  AppButton.ghost(
+                    label: 'Hủy',
+                    height: AppSize.form,
                     onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-                    child: const Text('Hủy'),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   AppButton.primary(
                     label: _isSaving ? 'Đang lưu...' : 'Lưu Tên Mới',
                     icon: Icons.check_rounded,
-                    height: 32,
+                    height: AppSize.form,
                     isLoading: _isSaving,
                     onPressed: _isSaving ? null : _handleSave,
                   ),

@@ -4,12 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/python_bridge.dart';
 import '../../../../models/video_file.dart';
 import '../../../../utils/time_format_utils.dart';
 import '../../../../widgets/app_kit.dart';
+import '../../../../widgets/compact_switch.dart';
 import '../controllers/lecture_illustrator_controller.dart';
 import '../models/lecture_illustrator_model.dart';
 import 'lecture_step_progress_widget.dart';
@@ -38,7 +39,8 @@ class _LecturePropertiesInspectorState
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final hasVideo = widget.state.videoPath != null &&
         widget.state.videoPath!.isNotEmpty &&
         (widget.videoFile != null || File(widget.state.videoPath!).existsSync());
@@ -48,19 +50,10 @@ class _LecturePropertiesInspectorState
       child: Column(
         children: [
           // ── HEADER 3 TOP TABS ĐỒNG BỘ 1:1 SUB-VIDEO ──
-          Container(
-            height: 38,
-            decoration: BoxDecoration(
-              color: c.surfaceDark,
-              border: Border(bottom: BorderSide(color: c.border, width: 0.8)),
-            ),
-            child: Row(
-              children: [
-                _buildTopTabBtn(title: 'Properties', index: 0, c: c),
-                _buildTopTabBtn(title: 'Tiến Trình (Steps)', index: 1, c: c),
-                _buildTopTabBtn(title: 'AI Metadata', index: 2, c: c),
-              ],
-            ),
+          AppTabBar(
+            tabs: const ['Properties', 'Tiến Trình (Steps)', 'AI Metadata'],
+            selectedIndex: _activeTopTab,
+            onChanged: (idx) => setState(() => _activeTopTab = idx),
           ),
 
           // ── NỘI DUNG THEO TAB CHÍNH ──
@@ -74,8 +67,7 @@ class _LecturePropertiesInspectorState
                         const SizedBox(height: 8),
                         Text(
                           'Chưa chọn video nào',
-                          style: TextStyle(
-                            fontSize: 12.5,
+                          style: t.body.copyWith(
                             color: c.textSecondary,
                             fontWeight: FontWeight.w500,
                           ),
@@ -94,44 +86,11 @@ class _LecturePropertiesInspectorState
     );
   }
 
-  Widget _buildTopTabBtn({
-    required String title,
-    required int index,
-    required AppFallbackPalette c,
-  }) {
-    final isActive = _activeTopTab == index;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _activeTopTab = index),
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: isActive ? c.primary : Colors.transparent,
-                width: 2,
-              ),
-            ),
-          ),
-          child: Center(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: isActive ? c.primary : c.textSecondary,
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   // ═══════════════════════════════════════════════════════════════════════════
   // ── TAB 0: PROPERTIES (BASIC INFO + TÓM TẮT BÀI GIẢNG + ACTIONS) ───────────
   // ═══════════════════════════════════════════════════════════════════════════
 
-  Widget _buildPropertiesMainTab(AppFallbackPalette c) {
+  Widget _buildPropertiesMainTab(AppThemeColors c) {
     final state = widget.state;
     final customVoices = ref.watch(enabledCustomVoicesProvider);
     final file = widget.videoFile;
@@ -170,7 +129,7 @@ class _LecturePropertiesInspectorState
           _buildPropertyItem('Đường Dẫn', state.videoPath!, c, copyable: true, maxLines: 2),
         ],
 
-        const Divider(height: 24, color: AppColors.border),
+        Divider(height: 24, color: c.border),
 
         // ── 2. TÓM TẮT BÀI GIẢNG & BỐ CỤC ──
         const AppSectionHeader(title: 'TÓM TẮT BÀI GIẢNG & BỐ CỤC'),
@@ -227,7 +186,7 @@ class _LecturePropertiesInspectorState
                     children: [
                       Text(
                         state.config.aspectRatio == '9:16' ? '📱 9:16 Dọc (TikTok/Reels)' : '🖥️ 16:9 Ngang (YouTube)',
-                        style: TextStyle(fontSize: 11.5, color: c.textPrimary, fontWeight: FontWeight.w600),
+                        style: context.text.bodyStrong.copyWith(color: c.text),
                       ),
                       const Spacer(),
                       Icon(Icons.arrow_drop_down, size: 16, color: c.textMuted),
@@ -253,22 +212,24 @@ class _LecturePropertiesInspectorState
             Expanded(
               child: Row(
                 children: [
-                  Switch(
-                    value: state.config.aiAuthored,
-                    onChanged: isProcessing
-                        ? null
-                        : (val) {
-                            widget.controller.setAiAuthored(val);
-                          },
-                    activeColor: AppColors.primary,
+                  IgnorePointer(
+                    ignoring: isProcessing,
+                    child: Opacity(
+                      opacity: isProcessing ? 0.45 : 1.0,
+                      child: CompactSwitch(
+                        value: state.config.aiAuthored,
+                        onChanged: (val) {
+                          widget.controller.setAiAuthored(val);
+                        },
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpace.xs),
                   Text(
                     state.config.aiAuthored ? 'Bật (100% AI Native SVG)' : 'AI Tự Động',
-                    style: TextStyle(
-                      fontSize: 11.5,
+                    style: context.text.body.copyWith(
                       fontWeight: FontWeight.w500,
-                      color: state.config.aiAuthored ? AppColors.primary : c.textMuted,
+                      color: state.config.aiAuthored ? c.accentText : c.textMuted,
                     ),
                   ),
                 ],
@@ -402,10 +363,9 @@ class _LecturePropertiesInspectorState
                                           : state.config.secondaryLang == 'ko'
                                               ? '🇰🇷 KO (Tiếng Hàn)'
                                               : state.config.secondaryLang.toUpperCase(),
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: context.text.label.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: c.accentText,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -431,17 +391,16 @@ class _LecturePropertiesInspectorState
             Expanded(
               child: Row(
                 children: [
-                  SizedBox(
-                    height: 22,
-                    width: 36,
-                    child: Switch(
-                      value: state.config.burnSubtitles,
-                      activeColor: c.primary,
-                      onChanged: isProcessing
-                          ? null
-                          : (val) {
-                              widget.controller.setBurnSubtitles(val);
-                            },
+                  IgnorePointer(
+                    ignoring: isProcessing,
+                    child: Opacity(
+                      opacity: isProcessing ? 0.45 : 1.0,
+                      child: CompactSwitch(
+                        value: state.config.burnSubtitles,
+                        onChanged: (val) {
+                          widget.controller.setBurnSubtitles(val);
+                        },
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -707,7 +666,7 @@ class _LecturePropertiesInspectorState
                       ),
                       child: Text(
                         'x${state.config.ttsSpeed.toStringAsFixed(2)}',
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.primary),
+                        style: context.text.num(size: 11, weight: FontWeight.w600, color: c.accentText),
                       ),
                     ),
                   ],
@@ -765,7 +724,7 @@ class _LecturePropertiesInspectorState
                     ),
                     child: Text(
                       '${state.config.numWorkers ?? 4} Luồng',
-                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: c.primary),
+                      style: context.text.num(size: 11, weight: FontWeight.w600, color: c.accentText),
                     ),
                   ),
                 ],
@@ -827,75 +786,50 @@ class _LecturePropertiesInspectorState
           ],
         ),
 
-        const Divider(height: 24, color: AppColors.border),
+        Divider(height: 24, color: c.border),
 
         // ── 3. THAO TÁC HÀNH ĐỘNG CHÍNH ──
         const AppSectionHeader(title: 'THAO TÁC XỬ LÝ (ACTIONS)'),
         const SizedBox(height: 10),
 
         // Nút 1: Phân Tích Bài Giảng AI
-        SizedBox(
-          height: 36,
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.auto_awesome_rounded, size: 15),
-            label: Text(
-              state.isAnalyzing
-                  ? 'Đang Phân Tích (${(state.progress * 100).toInt()}%)...'
-                  : (state.batches.isEmpty ? 'Phân Tích Bài Giảng AI' : 'Phân Tích Lại'),
-              style: const TextStyle(fontSize: 12),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: c.primary,
-              side: BorderSide(color: c.primary),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: isProcessing
-                ? null
-                : () => LectureStoryboardTabCard.showConfirmAndReanalyze(
-                      context,
-                      widget.controller,
-                      hasExistingBatches: state.batches.isNotEmpty,
-                    ),
-          ),
+        AppButton.secondary(
+          icon: Icons.auto_awesome_rounded,
+          label: state.isAnalyzing
+              ? 'Đang Phân Tích (${(state.progress * 100).toInt()}%)...'
+              : (state.batches.isEmpty ? 'Phân Tích Bài Giảng AI' : 'Phân Tích Lại'),
+          height: AppSize.form,
+          onPressed: isProcessing
+              ? null
+              : () => LectureStoryboardTabCard.showConfirmAndReanalyze(
+                    context,
+                    widget.controller,
+                    hasExistingBatches: state.batches.isNotEmpty,
+                  ),
         ),
 
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // Nút 2: Xuất Video Hoàn Chỉnh
-        SizedBox(
-          height: 38,
-          child: FilledButton.icon(
-            icon: const Icon(Icons.movie_creation_rounded, size: 16),
-            label: Text(
-              state.isRendering
-                  ? 'Đang Xuất Video (${(state.progress * 100).toInt()}%)...'
-                  : 'Xuất Video Hoàn Chỉnh',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: c.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            onPressed: (isProcessing || state.batches.isEmpty)
-                ? null
-                : () => widget.controller.startRender(),
-          ),
+        AppButton.primary(
+          icon: Icons.movie_creation_rounded,
+          label: state.isRendering
+              ? 'Đang Xuất Video (${(state.progress * 100).toInt()}%)...'
+              : 'Xuất Video Hoàn Chỉnh',
+          height: AppSize.form,
+          isLoading: state.isRendering,
+          onPressed: (isProcessing || state.batches.isEmpty)
+              ? null
+              : () => widget.controller.startRender(),
         ),
 
         if (isProcessing) ...[
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 32,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.cancel_outlined, size: 14, color: AppColors.statusFailed),
-              label: const Text('Hủy Tác Vụ', style: TextStyle(fontSize: 11, color: AppColors.statusFailed)),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.statusFailed),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-              ),
-              onPressed: () => widget.controller.cancelActiveTask(),
-            ),
+          const SizedBox(height: AppSpace.sm),
+          AppButton.danger(
+            icon: Icons.cancel_outlined,
+            label: 'Hủy Tác Vụ',
+            height: AppSize.form,
+            onPressed: () => widget.controller.cancelActiveTask(),
           ),
         ],
 
@@ -940,7 +874,7 @@ class _LecturePropertiesInspectorState
   Widget _buildPropertyItem(
     String label,
     String value,
-    AppFallbackPalette c, {
+    AppThemeColors c, {
     bool copyable = false,
     int maxLines = 1,
   }) {
@@ -987,7 +921,7 @@ class _LecturePropertiesInspectorState
   // ── TAB 1: 📊 TIẾN TRÌNH & RUN WORKFLOW (STEPS TAB) ───────────────────────
   // ═══════════════════════════════════════════════════════════════════════════
 
-  Widget _buildStepsTab(AppFallbackPalette c) {
+  Widget _buildStepsTab(AppThemeColors c) {
     final state = widget.state;
     final isProcessing = state.isAnalyzing || state.isRendering;
 
@@ -1014,7 +948,7 @@ class _LecturePropertiesInspectorState
 
         Text(
           'TRẠNG THÁI TIẾN TRÌNH HIỆN TẠI',
-          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textMuted, letterSpacing: 0.5),
+          style: context.text.caption.copyWith(fontWeight: FontWeight.w600, color: c.textMuted, letterSpacing: 0.5),
         ),
         const SizedBox(height: 8),
 
@@ -1036,8 +970,8 @@ class _LecturePropertiesInspectorState
                         : (state.batches.isNotEmpty ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded),
                     size: 16,
                     color: isProcessing
-                        ? c.primary
-                        : (state.batches.isNotEmpty ? AppColors.statusCompleted : c.textMuted),
+                        ? c.accentText
+                        : (state.batches.isNotEmpty ? c.success : c.textMuted),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1055,20 +989,20 @@ class _LecturePropertiesInspectorState
               if (isProcessing) ...[
                 const SizedBox(height: 8),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                   child: LinearProgressIndicator(
                     value: state.progress > 0 ? state.progress : null,
                     minHeight: 4,
                     backgroundColor: c.border,
-                    valueColor: AlwaysStoppedAnimation<Color>(c.primary),
+                    valueColor: AlwaysStoppedAnimation<Color>(c.accent),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Text(
                     '${(state.progress * 100).toInt()}%',
-                    style: TextStyle(fontSize: 10, color: c.primary, fontWeight: FontWeight.bold),
+                    style: context.text.num(size: 10, weight: FontWeight.w600, color: c.accentText),
                   ),
                 ),
               ],
@@ -1083,7 +1017,7 @@ class _LecturePropertiesInspectorState
   // ── TAB 2: 🏷️ AI METADATA (TIÊU ĐỀ, MÔ TẢ & HASHTAGS) ─────────────────────
   // ═══════════════════════════════════════════════════════════════════════════
 
-  Widget _buildMetadataTab(AppFallbackPalette c) {
+  Widget _buildMetadataTab(AppThemeColors c) {
     final state = widget.state;
 
     final hookTitle = state.metaTitle.isNotEmpty
@@ -1133,7 +1067,7 @@ class _LecturePropertiesInspectorState
     required String title,
     required String content,
     required String tooltip,
-    required AppFallbackPalette c,
+    required AppThemeColors c,
   }) {
     return Container(
       padding: const EdgeInsets.all(10),
@@ -1150,10 +1084,9 @@ class _LecturePropertiesInspectorState
             children: [
               Text(
                 title,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.bold,
-                  color: c.primary,
+                style: context.text.label.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: c.accentText,
                 ),
               ),
               IconButton(

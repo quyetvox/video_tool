@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/app_colors.dart';
 import '../../../../core/providers.dart';
+import '../../../../theme/app_theme.dart';
+import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/region_picker_dialog.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../controllers/movie_review_controller.dart';
@@ -19,12 +20,13 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final config = ref.watch(configProvider);
     final configNotifier = ref.read(configProvider.notifier);
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         // 1. GIỌNG ĐỌC & HÒA ÂM DUCKING
         SettingsSectionCard(
@@ -37,28 +39,28 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
               decoration: InputDecoration(
                 isDense: true,
                 filled: true,
-                fillColor: c.surfaceLight,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                fillColor: c.surfaceRaised,
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
               ),
               dropdownColor: c.surface,
-              items: const [
-                DropdownMenuItem(value: 'hoai_my', child: Text('Hoài My (Nữ miền Nam - Truyền cảm)', style: TextStyle(fontSize: 12, color: Colors.white))),
-                DropdownMenuItem(value: 'nam_minh', child: Text('Nam Minh (Nam miền Bắc - Trầm ấm)', style: TextStyle(fontSize: 12, color: Colors.white))),
-                DropdownMenuItem(value: 'ban_mai', child: Text('Ban Mai (Nữ miền Bắc - Rõ ràng)', style: TextStyle(fontSize: 12, color: Colors.white))),
+              items: [
+                DropdownMenuItem(value: 'hoai_my', child: Text('Hoài My (Nữ miền Nam - Truyền cảm)', style: t.body)),
+                DropdownMenuItem(value: 'nam_minh', child: Text('Nam Minh (Nam miền Bắc - Trầm ấm)', style: t.body)),
+                DropdownMenuItem(value: 'ban_mai', child: Text('Ban Mai (Nữ miền Bắc - Rõ ràng)', style: t.body)),
               ],
               onChanged: (v) {
                 if (v != null) controller.setTtsVoice(v);
               },
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Tốc độ đọc:', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
-                Text('${state.ttsSpeed.toStringAsFixed(2)}x', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                Text('Tốc độ đọc:', style: t.label.copyWith(color: c.textSecondary)),
+                Text('${state.ttsSpeed.toStringAsFixed(2)}x', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
               ],
             ),
             Slider(
@@ -66,22 +68,21 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
               min: 1.0,
               max: 1.5,
               divisions: 10,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) => controller.setTtsSpeed(val),
             ),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Âm lượng nền (Ducking):', style: TextStyle(fontSize: 11.5, color: c.textSecondary)),
+                Text('Âm lượng nền (Ducking):', style: t.label.copyWith(color: c.textSecondary)),
                 Text(
                   state.bgmVolume == 0.0
                       ? 'Tắt tiếng phim (0%)'
                       : '${(state.bgmVolume * 100).round()}% (Hạ âm khi đọc)',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: state.bgmVolume == 0.0 ? AppColors.statusProcessing : AppColors.statusCompleted,
+                  style: t.label.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: state.bgmVolume == 0.0 ? c.warning : c.success,
                   ),
                 ),
               ],
@@ -91,12 +92,12 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
               min: 0.0,
               max: 0.50,
               divisions: 10,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) => controller.setBgmVolume(val),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // 2. KIỂU DÁNG PHỤ ĐỀ ASS (SUBTITLE STYLE)
         SettingsSectionCard(
@@ -106,19 +107,19 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Ghép phụ đề ASS theo giọng đọc', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-              subtitle: Text('Đồng bộ từng câu voiceover theo timing TTS', style: TextStyle(fontSize: 10, color: c.textMuted)),
+              title: Text('Ghép phụ đề ASS theo giọng đọc', style: t.bodyStrong),
+              subtitle: Text('Đồng bộ từng câu voiceover theo timing TTS', style: t.caption.copyWith(color: c.textMuted)),
               value: state.burnSubtitles,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) => controller.setBurnSubtitles(val ?? true),
             ),
             if (state.burnSubtitles) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
               // Font Name
               Row(
                 children: [
-                  Text('Phông chữ:', style: TextStyle(fontSize: 11, color: c.textSecondary)),
-                  const SizedBox(width: 8),
+                  Text('Phông chữ:', style: t.label.copyWith(color: c.textSecondary)),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       value: config.fontName.isNotEmpty ? config.fontName : 'Arial',
@@ -126,17 +127,17 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
                       decoration: InputDecoration(
                         isDense: true,
                         filled: true,
-                        fillColor: c.surfaceLight,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: c.border)),
+                        fillColor: c.surfaceRaised,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.control), borderSide: BorderSide(color: c.border)),
                       ),
                       dropdownColor: c.surface,
-                      items: const [
-                        DropdownMenuItem(value: 'Arial', child: Text('Arial (Mặc định)', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'Be Vietnam Pro', child: Text('Be Vietnam Pro', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'Montserrat', child: Text('Montserrat', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'Roboto', child: Text('Roboto', style: TextStyle(fontSize: 11, color: Colors.white))),
-                        DropdownMenuItem(value: 'Times New Roman', child: Text('Times New Roman', style: TextStyle(fontSize: 11, color: Colors.white))),
+                      items: [
+                        DropdownMenuItem(value: 'Arial', child: Text('Arial (Mặc định)', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'Be Vietnam Pro', child: Text('Be Vietnam Pro', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'Montserrat', child: Text('Montserrat', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'Roboto', child: Text('Roboto', style: t.label.copyWith(color: c.text))),
+                        DropdownMenuItem(value: 'Times New Roman', child: Text('Times New Roman', style: t.label.copyWith(color: c.text))),
                       ],
                       onChanged: (f) {
                         if (f != null) configNotifier.setField((cur) => cur.copyWith(fontName: f));
@@ -145,16 +146,16 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpace.sm),
 
               // Font Size Slider
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Cỡ chữ:', style: TextStyle(fontSize: 11, color: c.textSecondary)),
+                  Text('Cỡ chữ:', style: t.label.copyWith(color: c.textSecondary)),
                   Text(
                     config.fontSize.isNotEmpty ? '${config.fontSize} pt' : 'Tự động (Auto)',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                    style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                   ),
                 ],
               ),
@@ -163,7 +164,7 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
                 min: 14.0,
                 max: 48.0,
                 divisions: 17,
-                activeColor: AppColors.primary,
+                activeColor: c.accent,
                 onChanged: (val) {
                   configNotifier.setField((cur) => cur.copyWith(fontSize: val.round().toString()));
                 },
@@ -175,26 +176,28 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
                   Expanded(
                     child: _buildColorPresetTile(
                       c,
+                      t,
                       label: 'Màu chữ',
                       currentColor: config.fontColor,
                       options: [
-                        {'label': 'Trắng', 'val': '&H00FFFFFF', 'color': Colors.white},
-                        {'label': 'Vàng', 'val': '&H0000FFFF', 'color': const Color(0xFFFBBF24)},
-                        {'label': 'Xanh', 'val': '&H00FFFF00', 'color': const Color(0xFF38BDF8)},
+                        {'label': 'Trắng', 'val': '&H00FFFFFF', 'color': Colors.white}, // ui-exempt: color picker preset
+                        {'label': 'Vàng', 'val': '&H0000FFFF', 'color': const Color(0xFFFBBF24)}, // ui-exempt: color picker preset
+                        {'label': 'Xanh', 'val': '&H00FFFF00', 'color': const Color(0xFF38BDF8)}, // ui-exempt: color picker preset
                       ],
                       onSelect: (val) => configNotifier.setField((cur) => cur.copyWith(fontColor: val)),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: _buildColorPresetTile(
                       c,
+                      t,
                       label: 'Màu viền',
                       currentColor: config.outlineColor,
                       options: [
-                        {'label': 'Đen', 'val': '&H00000000', 'color': Colors.black},
-                        {'label': 'Đỏ', 'val': '&H000000FF', 'color': const Color(0xFFEF4444)},
-                        {'label': 'Tối', 'val': '&H00202020', 'color': const Color(0xFF1E293B)},
+                        {'label': 'Đen', 'val': '&H00000000', 'color': Colors.black}, // ui-exempt: color picker preset
+                        {'label': 'Đỏ', 'val': '&H000000FF', 'color': const Color(0xFFEF4444)}, // ui-exempt: color picker preset
+                        {'label': 'Tối', 'val': '&H00202020', 'color': const Color(0xFF1E293B)}, // ui-exempt: color picker preset
                       ],
                       onSelect: (val) => configNotifier.setField((cur) => cur.copyWith(outlineColor: val)),
                     ),
@@ -204,7 +207,7 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // 3. LÀM MỜ / XÓA SUB CŨ (INPAINT)
         SettingsSectionCard(
@@ -214,85 +217,77 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Làm mờ phụ đề cũ trên phim', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-              subtitle: Text('Áp dụng filter BoxBlur làm mờ vùng sub cũ', style: TextStyle(fontSize: 10, color: c.textMuted)),
+              title: Text('Làm mờ phụ đề cũ trên phim', style: t.bodyStrong),
+              subtitle: Text('Áp dụng filter BoxBlur làm mờ vùng sub cũ', style: t.caption.copyWith(color: c.textMuted)),
               value: state.enableInpaint,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (val) => controller.setEnableInpaint(val ?? true),
             ),
             if (state.enableInpaint) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Vùng sub mờ [Top, Left, Bottom, Right]:', style: TextStyle(fontSize: 10.5, color: c.textSecondary)),
+                  Text('Vùng sub mờ [Top, Left, Bottom, Right]:', style: t.label.copyWith(color: c.textSecondary)),
                   InkWell(
                     onTap: () {
                       configNotifier.setField((cur) => cur.copyWith(inpaintRegion: [0.58, 0.08, 0.64, 0.94]));
                     },
-                    child: const Text('Gán mẫu [0.58, 0.08, 0.64, 0.94]', style: TextStyle(fontSize: 10, color: AppColors.primary, fontWeight: FontWeight.bold)),
+                    child: Text('Gán mẫu [0.58, 0.08, 0.64, 0.94]', style: t.caption.copyWith(color: c.accentText, fontWeight: FontWeight.w600)),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
               Row(
                 children: [
-                  _buildRegionField(c, 'Top', config.inpaintRegion != null && config.inpaintRegion!.isNotEmpty ? config.inpaintRegion![0] : 0.58, (v) {
+                  _buildRegionField(c, t, 'Top', config.inpaintRegion != null && config.inpaintRegion!.isNotEmpty ? config.inpaintRegion![0] : 0.58, (v) {
                     final cur = List<double>.from(config.inpaintRegion ?? [0.58, 0.08, 0.64, 0.94]);
                     cur[0] = v;
                     configNotifier.setField((s) => s.copyWith(inpaintRegion: cur));
                   }),
-                  const SizedBox(width: 6),
-                  _buildRegionField(c, 'Left', config.inpaintRegion != null && config.inpaintRegion!.length > 1 ? config.inpaintRegion![1] : 0.08, (v) {
+                  const SizedBox(width: AppSpace.xs),
+                  _buildRegionField(c, t, 'Left', config.inpaintRegion != null && config.inpaintRegion!.length > 1 ? config.inpaintRegion![1] : 0.08, (v) {
                     final cur = List<double>.from(config.inpaintRegion ?? [0.58, 0.08, 0.64, 0.94]);
                     cur[1] = v;
                     configNotifier.setField((s) => s.copyWith(inpaintRegion: cur));
                   }),
-                  const SizedBox(width: 6),
-                  _buildRegionField(c, 'Bottom', config.inpaintRegion != null && config.inpaintRegion!.length > 2 ? config.inpaintRegion![2] : 0.64, (v) {
+                  const SizedBox(width: AppSpace.xs),
+                  _buildRegionField(c, t, 'Bottom', config.inpaintRegion != null && config.inpaintRegion!.length > 2 ? config.inpaintRegion![2] : 0.64, (v) {
                     final cur = List<double>.from(config.inpaintRegion ?? [0.58, 0.08, 0.64, 0.94]);
                     cur[2] = v;
                     configNotifier.setField((s) => s.copyWith(inpaintRegion: cur));
                   }),
-                  const SizedBox(width: 6),
-                  _buildRegionField(c, 'Right', config.inpaintRegion != null && config.inpaintRegion!.length > 3 ? config.inpaintRegion![3] : 0.94, (v) {
+                  const SizedBox(width: AppSpace.xs),
+                  _buildRegionField(c, t, 'Right', config.inpaintRegion != null && config.inpaintRegion!.length > 3 ? config.inpaintRegion![3] : 0.94, (v) {
                     final cur = List<double>.from(config.inpaintRegion ?? [0.58, 0.08, 0.64, 0.94]);
                     cur[3] = v;
                     configNotifier.setField((s) => s.copyWith(inpaintRegion: cur));
                   }),
                 ],
               ),
-              const SizedBox(height: 8),
-              SizedBox(
+              const SizedBox(height: AppSpace.sm),
+              AppButton.secondary(
                 width: double.infinity,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.crop, size: 14),
-                  label: const Text('📐 Căn Chỉnh Vùng Trên Video (Interactive)', style: TextStyle(fontSize: 11)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary, width: 0.9),
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
-                  onPressed: () async {
-                    final res = await RegionPickerDialog.show(
-                      context,
-                      title: 'Căn Chỉnh Vùng Inpaint Xóa Sub',
-                      initialRegion: config.inpaintRegion,
-                    );
-                    if (res != null) {
-                      configNotifier.setField((s) => s.copyWith(inpaintRegion: res));
-                    }
-                  },
-                ),
+                icon: Icons.crop_rounded,
+                label: '📐 Căn Chỉnh Vùng Trên Video (Interactive)',
+                onPressed: () async {
+                  final res = await RegionPickerDialog.show(
+                    context,
+                    title: 'Căn Chỉnh Vùng Inpaint Xóa Sub',
+                    initialRegion: config.inpaintRegion,
+                  );
+                  if (res != null) {
+                    configNotifier.setField((s) => s.copyWith(inpaintRegion: res));
+                  }
+                },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpace.sm),
 
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Độ mờ (Blur Radius):', style: TextStyle(fontSize: 11, color: c.textSecondary)),
-                  Text('${config.inpaintBlurRadius} px', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                  Text('Độ mờ (Blur Radius):', style: t.label.copyWith(color: c.textSecondary)),
+                  Text('${config.inpaintBlurRadius} px', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
                 ],
               ),
               Slider(
@@ -300,7 +295,7 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
                 min: 5.0,
                 max: 30.0,
                 divisions: 25,
-                activeColor: AppColors.primary,
+                activeColor: c.accent,
                 onChanged: (val) {
                   configNotifier.setField((cur) => cur.copyWith(inpaintBlurRadius: val.round()));
                 },
@@ -308,7 +303,7 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
             ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         // 4. BẢO VỆ BẢN QUYỀN (COPYRIGHT SHIELD)
         SettingsSectionCard(
@@ -318,30 +313,30 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Lật gương khung hình (Horizontal Flip)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-              subtitle: Text('Đảo ngược trục ngang để tránh bot quét khuôn hình bản quyền', style: TextStyle(fontSize: 10, color: c.textMuted)),
+              title: Text('Lật gương khung hình (Horizontal Flip)', style: t.bodyStrong),
+              subtitle: Text('Đảo ngược trục ngang để tránh bot quét khuôn hình bản quyền', style: t.caption.copyWith(color: c.textMuted)),
               value: state.flipHorizontal,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (_) => controller.toggleFlipHorizontal(),
             ),
-            const Divider(height: 8, color: Colors.white12),
+            const AppDivider(),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Thu phóng vi mô 3% (Crop Zoom)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-              subtitle: Text('Phóng to nhẹ và cắt viền để thay đổi thông số pixel gốc', style: TextStyle(fontSize: 10, color: c.textMuted)),
+              title: Text('Thu phóng vi mô 3% (Crop Zoom)', style: t.bodyStrong),
+              subtitle: Text('Phóng to nhẹ và cắt viền để thay đổi thông số pixel gốc', style: t.caption.copyWith(color: c.textMuted)),
               value: state.cropZoom,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (_) => controller.toggleCropZoom(),
             ),
-            const Divider(height: 8, color: Colors.white12),
+            const AppDivider(),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Tắt hoàn toàn âm thanh gốc của phim', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-              subtitle: Text('Chỉ phát giọng đọc lồng tiếng (TTS), triệt tiêu hoàn toàn bản quyền âm thanh', style: TextStyle(fontSize: 10, color: c.textMuted)),
+              title: Text('Tắt hoàn toàn âm thanh gốc của phim', style: t.bodyStrong),
+              subtitle: Text('Chỉ phát giọng đọc lồng tiếng (TTS), triệt tiêu hoàn toàn bản quyền âm thanh', style: t.caption.copyWith(color: c.textMuted)),
               value: state.muteMovieAudio,
-              activeColor: AppColors.primary,
+              activeColor: c.accent,
               onChanged: (_) => controller.toggleMuteMovieAudio(),
             ),
           ],
@@ -350,25 +345,25 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
     );
   }
 
-  Widget _buildRegionField(AppFallbackPalette c, String label, double val, ValueChanged<double> onChanged) {
+  Widget _buildRegionField(AppThemeColors c, AppText t, String label, double val, ValueChanged<double> onChanged) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 9.5, color: c.textMuted)),
-          const SizedBox(height: 2),
+          Text(label, style: t.caption.copyWith(color: c.textMuted)),
+          const SizedBox(height: AppSpace.xxs),
           Container(
-            height: 28,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            height: AppSize.control,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.surfaceLight,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: c.border),
+              color: c.surfaceRaised,
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              border: Border.all(color: c.border, width: 1),
             ),
             child: TextFormField(
               initialValue: val.toStringAsFixed(2),
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(fontSize: 11, color: Colors.white),
+              style: t.mono(size: 11, color: c.text),
               decoration: const InputDecoration(
                 border: InputBorder.none,
                 isDense: true,
@@ -386,24 +381,25 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
   }
 
   Widget _buildColorPresetTile(
-    AppFallbackPalette c, {
+    AppThemeColors c,
+    AppText t, {
     required String label,
     required String currentColor,
     required List<Map<String, dynamic>> options,
     required ValueChanged<String> onSelect,
   }) {
     return Container(
-      padding: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(AppSpace.xs),
       decoration: BoxDecoration(
-        color: c.surfaceLight,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: c.border),
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.control),
+        border: Border.all(color: c.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 10, color: c.textSecondary)),
-          const SizedBox(height: 4),
+          Text(label, style: t.caption.copyWith(color: c.textSecondary)),
+          const SizedBox(height: AppSpace.xs),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: options.map((opt) {
@@ -412,7 +408,7 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
               final isSelected = currentColor.toLowerCase() == val.toLowerCase();
               return InkWell(
                 onTap: () => onSelect(val),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
                 child: Container(
                   width: 22,
                   height: 22,
@@ -420,7 +416,7 @@ class ReviewVoiceAndSubTab extends ConsumerWidget {
                     color: color,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isSelected ? AppColors.primary : Colors.white24,
+                      color: isSelected ? c.accent : c.borderStrong,
                       width: isSelected ? 2 : 1,
                     ),
                   ),

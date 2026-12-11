@@ -71,9 +71,23 @@ class _SubVideoDesktopAppState extends ConsumerState<SubVideoDesktopApp> with Wi
     await windowManager.destroy();
   }
 
+  void _syncWindowBrightness(ThemeMode mode) {
+    if (!(Platform.isMacOS || Platform.isWindows || Platform.isLinux)) return;
+    try {
+      final Brightness brightness;
+      if (mode == ThemeMode.system) {
+        brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
+      } else {
+        brightness = mode == ThemeMode.dark ? Brightness.dark : Brightness.light;
+      }
+      windowManager.setBrightness(brightness).catchError((_) {});
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(appThemeModeProvider);
+    _syncWindowBrightness(themeMode);
 
     return MaterialApp(
       title: AppConstants.appName,

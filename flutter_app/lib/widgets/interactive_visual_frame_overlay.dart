@@ -1,10 +1,10 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/app_colors.dart';
 import '../core/providers.dart';
 import '../models/app_config.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/color_parser_utils.dart';
 
 enum HandleType {
@@ -43,7 +43,6 @@ class _InteractiveVisualFrameOverlayState
   final GlobalKey _canvasKey = GlobalKey();
   Size _currentCanvasSize = Size.zero;
   Offset _toolbarPos = const Offset(12, 12);
-  Timer? _autoSaveTimer;
 
   FrameLayerType get _activeLayer => ref.read(activeGizmoLayerProvider);
 
@@ -170,18 +169,6 @@ class _InteractiveVisualFrameOverlayState
 
   void _handlePanEnd() {
     _activeHandle = HandleType.none;
-    _autoSaveTimer?.cancel();
-    _autoSaveTimer = Timer(const Duration(milliseconds: 600), () async {
-      if (mounted) {
-        await ref.read(configProvider.notifier).save();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _autoSaveTimer?.cancel();
-    super.dispose();
   }
 
   /// Convert ASS font size (unit at native resolution) to Flutter logical pixels for preview
@@ -284,35 +271,37 @@ class _InteractiveVisualFrameOverlayState
     }
   }
 
-  Color _layerColor(FrameLayerType layer) {
+  Color _layerColor(FrameLayerType layer, AppThemeColors c) {
     switch (layer) {
       case FrameLayerType.inpaint:
-        return AppColors.primary;
+        return c.info;
       case FrameLayerType.primarySub:
-        return const Color(0xFF60A5FA);
+        return c.accent;
       case FrameLayerType.secondarySub:
-        return const Color(0xFF38BDF8);
+        return c.ai;
       case FrameLayerType.watermark:
-        return const Color(0xFFA855F7);
+        return c.success;
     }
   }
 
   // ── FLOATING DRAGGABLE TOOLBAR ──
   Widget _buildFloatingToolbar(AppConfig config, Size canvasSize) {
+    final c = context.colors;
+    final t = context.text;
     final notifier = ref.read(configProvider.notifier);
     final hasUnsaved = notifier.hasUnsavedChanges;
     final activeLayer = ref.watch(activeGizmoLayerProvider);
+    final layerColor = _layerColor(activeLayer, c);
 
     return Positioned(
       left: _toolbarPos.dx.clamp(4.0, (canvasSize.width - 240).clamp(4.0, double.infinity)),
       top: _toolbarPos.dy.clamp(4.0, (canvasSize.height - 42).clamp(4.0, double.infinity)),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
         decoration: BoxDecoration(
-          color: AppColors.surface.withOpacity(0.95),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: _layerColor(activeLayer).withOpacity(0.6)),
-          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 10, offset: Offset(0, 2))],
+          color: c.surface.tint(0.95),
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          border: Border.all(color: layerColor.tint(0.6)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -327,32 +316,31 @@ class _InteractiveVisualFrameOverlayState
                     _toolbarPos += d.delta;
                   });
                 },
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Icon(Icons.drag_indicator, size: 14, color: AppColors.textSecondary),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                  child: Icon(Icons.drag_indicator_outlined, size: 14, color: c.textSecondary),
                 ),
               ),
             ),
-            const SizedBox(width: 2),
+            const SizedBox(width: AppSpace.xxs),
 
             // Layer indicator badge
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: _layerColor(activeLayer).withOpacity(0.2),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                    color: _layerColor(activeLayer).withOpacity(0.6), width: 0.8),
+                color: layerColor.tint(0.18),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: layerColor.tint(0.5), width: 1),
               ),
               child: Text(
                 _layerLabel(activeLayer),
-                style: TextStyle(
-                    color: _layerColor(activeLayer),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600),
+                style: t.label.copyWith(
+                  color: layerColor,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: AppSpace.xs),
 
             // Save button
             GestureDetector(
@@ -360,63 +348,58 @@ class _InteractiveVisualFrameOverlayState
                 await notifier.save();
                 setState(() {});
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('✅ Đã lưu cấu hình!'),
-                  duration: Duration(seconds: 2),
-                  backgroundColor: AppColors.statusCompleted,
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: const Text('✅ Đã lưu cấu hình!'),
+                  duration: const Duration(seconds: 2),
+                  backgroundColor: c.success,
                 ));
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: hasUnsaved
-                      ? AppColors.primary.withOpacity(0.2)
-                      : AppColors.statusCompletedBg,
-                  borderRadius: BorderRadius.circular(4),
+                  color: hasUnsaved ? c.accent.tint(0.18) : c.success.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                   border: Border.all(
-                      color: hasUnsaved
-                          ? AppColors.primary
-                          : AppColors.statusCompleted,
-                      width: 0.8),
+                    color: hasUnsaved ? c.accent : c.success,
+                    width: 1,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       hasUnsaved ? Icons.save_outlined : Icons.check_circle_outline,
-                      size: 11,
-                      color: hasUnsaved
-                          ? AppColors.primary
-                          : AppColors.statusCompleted,
+                      size: 12,
+                      color: hasUnsaved ? c.accentText : c.success,
                     ),
-                    const SizedBox(width: 3),
+                    const SizedBox(width: AppSpace.xxs),
                     Text(
                       hasUnsaved ? 'Lưu' : 'Đã Lưu',
-                      style: TextStyle(
-                        fontSize: 9.5,
+                      style: t.caption.copyWith(
                         fontWeight: FontWeight.w600,
-                        color: hasUnsaved
-                            ? AppColors.primary
-                            : AppColors.statusCompleted,
+                        color: hasUnsaved ? c.accentText : c.success,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: AppSpace.xs),
 
             // Close button
-            GestureDetector(
-              onTap: widget.onClose,
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: AppColors.border, width: 0.6),
+            Tooltip(
+              message: 'Đóng khung Gizmo',
+              child: GestureDetector(
+                onTap: widget.onClose,
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpace.xs),
+                  decoration: BoxDecoration(
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.border, width: 1),
+                  ),
+                  child: Icon(Icons.close_outlined, size: 12, color: c.textSecondary),
                 ),
-                child: const Icon(Icons.close, size: 11, color: AppColors.textSecondary),
               ),
             ),
           ],
@@ -448,8 +431,7 @@ class _InteractiveVisualFrameOverlayState
         child: Container(
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius:
-                BorderRadius.circular(config.boxBorderRadius.toDouble()),
+            borderRadius: BorderRadius.circular(config.boxBorderRadius.toDouble()), // ui-exempt: dynamic video sub-box radius
             border: Border.all(
                 color: borderColor,
                 width: config.boxBorderWidth.toDouble()),
@@ -491,8 +473,8 @@ class _InteractiveVisualFrameOverlayState
             style: TextStyle(
               fontFamily:
                   config.fontName.isNotEmpty ? config.fontName : null,
-              fontSize: primaryFontSize,
-              fontWeight: FontWeight.bold,
+              fontSize: primaryFontSize, // ui-exempt: WYSIWYG video subtitle preview
+              fontWeight: FontWeight.w600,
               color: fontColor,
               shadows: [
                 Shadow(color: outlineColor, blurRadius: 3),
@@ -510,10 +492,10 @@ class _InteractiveVisualFrameOverlayState
               fontFamily: config.subtitleSecondaryFontName.isNotEmpty
                   ? config.subtitleSecondaryFontName
                   : (config.fontName.isNotEmpty ? config.fontName : null),
-              fontSize: secondaryFontSize,
+              fontSize: secondaryFontSize, // ui-exempt: WYSIWYG video subtitle preview
               fontWeight: FontWeight.w600,
               color: secFontColor,
-              shadows: const [Shadow(color: Colors.black, blurRadius: 3)],
+              shadows: const [Shadow(color: Colors.black, blurRadius: 3)], // ui-exempt: video subtitle outline shadow
             ),
           ),
       ],
@@ -548,8 +530,8 @@ class _InteractiveVisualFrameOverlayState
             style: TextStyle(
               fontFamily:
                   config.fontName.isNotEmpty ? config.fontName : null,
-              fontSize: fontSize,
-              fontWeight: FontWeight.bold,
+              fontSize: fontSize, // ui-exempt: WYSIWYG video subtitle preview
+              fontWeight: FontWeight.w600,
               color: fontColor,
               shadows: [
                 Shadow(color: outlineColor, blurRadius: 3),
@@ -593,10 +575,10 @@ class _InteractiveVisualFrameOverlayState
               fontFamily: config.subtitleSecondaryFontName.isNotEmpty
                   ? config.subtitleSecondaryFontName
                   : (config.fontName.isNotEmpty ? config.fontName : null),
-              fontSize: fontSize,
+              fontSize: fontSize, // ui-exempt: WYSIWYG video subtitle preview
               fontWeight: FontWeight.w600,
               color: fontColor,
-              shadows: const [Shadow(color: Colors.black, blurRadius: 3)],
+              shadows: const [Shadow(color: Colors.black, blurRadius: 3)], // ui-exempt: video subtitle outline shadow
             ),
           ),
         ),
@@ -626,8 +608,8 @@ class _InteractiveVisualFrameOverlayState
           opacity: dim ? 0.5 : config.watermarkOpacity,
           child: Container(
             decoration: BoxDecoration(
-              color: config.watermarkBlurBg ? Colors.black45 : Colors.transparent,
-              borderRadius: BorderRadius.circular(4),
+              color: config.watermarkBlurBg ? Colors.black45 : Colors.transparent, // ui-exempt: video watermark blur preview
+              borderRadius: BorderRadius.circular(AppRadius.chip),
             ),
             child: Center(
               child: config.watermarkImage.isNotEmpty &&
@@ -642,10 +624,10 @@ class _InteractiveVisualFrameOverlayState
                         fontFamily: config.watermarkFontName.isNotEmpty
                             ? config.watermarkFontName
                             : 'Arial',
-                        fontSize: (h * 0.65).clamp(8.0, 36.0),
-                        fontWeight: FontWeight.bold,
+                        fontSize: (h * 0.65).clamp(8.0, 36.0), // ui-exempt: WYSIWYG video watermark preview
+                        fontWeight: FontWeight.w600,
                         color: fontColor,
-                        shadows: const [Shadow(color: Colors.black, blurRadius: 2)],
+                        shadows: const [Shadow(color: Colors.black, blurRadius: 2)], // ui-exempt: video watermark shadow
                       ),
                     ),
             ),
@@ -662,7 +644,7 @@ class _InteractiveVisualFrameOverlayState
     final left = r[1] * canvasSize.width;
     final w = (r[3] - r[1]) * canvasSize.width;
     final h = (r[2] - r[0]) * canvasSize.height;
-    final color = _layerColor(_activeLayer);
+    final color = _layerColor(_activeLayer, context.colors);
 
     return Positioned(
       top: top,
@@ -751,12 +733,12 @@ class _InteractiveVisualFrameOverlayState
                 width: visualSize,
                 height: visualSize,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Colors.white, // ui-exempt: video gizmo drag handle
                   shape: BoxShape.circle,
                   border: Border.all(color: color, width: 2),
                   boxShadow: [
                     BoxShadow(color: color.withOpacity(0.4), blurRadius: 4),
-                    const BoxShadow(color: Colors.black45, blurRadius: 2),
+                    const BoxShadow(color: Colors.black45, blurRadius: 2), // ui-exempt: video gizmo drag handle shadow
                   ],
                 ),
               ),

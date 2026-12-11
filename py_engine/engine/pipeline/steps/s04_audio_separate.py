@@ -7,11 +7,37 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-import numpy as np
-import soundfile as sf
-import torch
-
 from engine.core.step_base import StepBase
+
+try:
+    import engine.shared.process_guardian as process_guardian
+    from engine.shared.process_guardian import JobCancelledError
+except ImportError:
+    process_guardian = None  # type: ignore[assignment]
+
+    class JobCancelledError(RuntimeError):  # type: ignore[no-redef]
+        pass
+
+_ORIG_SUBPROCESS_RUN = subprocess.run
+
+
+def _run_cancellable_cmd(
+    cmd: list[str],
+    *,
+    check: bool = False,
+    capture_output: bool = True,
+    cleanup_paths: Optional[list[Path]] = None,
+) -> subprocess.CompletedProcess:
+    if subprocess.run is _ORIG_SUBPROCESS_RUN and process_guardian is not None:
+        run_cancellable = getattr(process_guardian, "run_cancellable", None)
+        if callable(run_cancellable):
+            return run_cancellable(
+                cmd,
+                check=check,
+                capture_output=capture_output,
+                cleanup_paths=cleanup_paths,
+            )
+    return subprocess.run(cmd, capture_output=capture_output, check=check)
 
 # Suppress Hugging Face warnings & HTTP logs
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
@@ -29,14 +55,25 @@ try:
 except Exception:
     pass
 
-_DEMUCS_MODEL_CACHE: Dict[str, Tuple[Any, str]] = {}
+class _DemucsCacheProxy:
+    """Backward-compatible facade over the bounded ModelLRUCache for 'demucs' models."""
+
+    def clear(self) -> None:
+        from engine.cli.worker_daemon import get_model_cache
+        get_model_cache().evict_category("demucs")
+
+    def __len__(self) -> int:
+        from engine.cli.worker_daemon import get_model_cache
+        return sum(1 for k in get_model_cache().keys() if k.startswith("demucs:"))
+
+
+_DEMUCS_MODEL_CACHE = _DemucsCacheProxy()
 
 
 def get_cached_demucs_model(model_name: str = "htdemucs", preferred_device: str = "auto") -> Tuple[Any, str]:
-    """Retrieve or load cached Demucs model in memory for ultra-fast repeat inference."""
-    global _DEMUCS_MODEL_CACHE
-    if model_name in _DEMUCS_MODEL_CACHE:
-        return _DEMUCS_MODEL_CACHE[model_name]
+    """Retrieve or load cached Demucs model in bounded ModelLRUCache."""
+    import torch
+    from engine.cli.worker_daemon import get_model_cache
 
     if preferred_device == "auto":
         if torch.cuda.is_available():
@@ -48,15 +85,21 @@ def get_cached_demucs_model(model_name: str = "htdemucs", preferred_device: str 
     else:
         device = preferred_device
 
+    cache = get_model_cache()
+    cached = cache.get("demucs", model_name, device)
+    if cached is not None:
+        return cached
+
     print(f"[AudioSeparate] Loading Demucs model '{model_name}' on device: {device}...")
-    
+
     from demucs.pretrained import get_model
     model = get_model(model_name)
 
     model.to(device)
     model.eval()
-    _DEMUCS_MODEL_CACHE[model_name] = (model, device)
-    return model, device
+    entry = (model, device)
+    cache.put("demucs", model_name, device, entry)
+    return entry
 
 
 def _apply_spectral_gate(input_path: Path, output_path: Path, prop_decrease: float = 0.9) -> bool:
@@ -65,6 +108,7 @@ def _apply_spectral_gate(input_path: Path, output_path: Path, prop_decrease: flo
         return False
     try:
         import noisereduce as nr
+        import soundfile as sf
         audio_data, sample_rate = sf.read(str(input_path))
 
         noise_sample_frames = min(int(sample_rate * 0.5), len(audio_data))
@@ -122,6 +166,9 @@ class StepAudioSeparate(StepBase):
         # 1. Direct In-Memory Demucs Separation (35% faster + Zero subprocess overhead)
         separated_success = False
         try:
+            import numpy as np
+            import soundfile as sf
+            import torch
             from demucs.apply import apply_model
 
             device_setting = str(config.get("device", "auto")).lower()
@@ -165,6 +212,8 @@ class StepAudioSeparate(StepBase):
             effect_file.touch()
             separated_success = True
             print(f"[AudioSeparate] In-Memory Demucs separation completed successfully.")
+        except JobCancelledError:
+            raise
         except Exception as e:
             print(f"[AudioSeparate] In-memory Demucs failed ({e}). Falling back to CLI subprocess mode...")
 
@@ -173,10 +222,28 @@ class StepAudioSeparate(StepBase):
             try:
                 from engine.core.concurrency import ConcurrencyManager
                 workers = ConcurrencyManager.get_num_workers(config)
-                device = config.get("device", "auto")
-                device_flag = ["-d", "mps"] if device in ["auto", "mps"] else []
+                device_pref = str(config.get("device", "auto")).lower()
+                if device_pref == "auto":
+                    if sys.platform == "darwin":
+                        try:
+                            import torch
+                            device_flag = ["-d", "mps"] if (hasattr(torch.backends, "mps") and torch.backends.mps.is_available()) else []
+                        except Exception:
+                            device_flag = []
+                    else:
+                        try:
+                            import torch
+                            device_flag = ["-d", "cuda"] if torch.cuda.is_available() else ["-d", "cpu"]
+                        except Exception:
+                            device_flag = ["-d", "cpu"]
+                elif device_pref == "mps":
+                    device_flag = ["-d", "mps"] if sys.platform == "darwin" else ["-d", "cpu"]
+                elif device_pref in ("cuda", "cpu"):
+                    device_flag = ["-d", device_pref]
+                else:
+                    device_flag = []
                 cmd = [sys.executable, "-m", "demucs.separate", "--two-stems", "vocals", "-j", str(workers)] + device_flag + ["-o", str(audio_dir), str(audio_stream)]
-                subprocess.run(cmd, capture_output=True, check=True)
+                _run_cancellable_cmd(cmd, capture_output=True, check=True, cleanup_paths=[voice_file, music_file])
 
                 track_name = audio_stream.stem
                 separated_base = audio_dir / "htdemucs" / track_name
@@ -185,6 +252,8 @@ class StepAudioSeparate(StepBase):
                     shutil.move(str(separated_base / "no_vocals.wav"), str(music_file))
                     effect_file.touch()
                     separated_success = True
+            except JobCancelledError:
+                raise
             except Exception as cli_err:
                 print(f"[AudioSeparate] Demucs CLI fallback also failed ({cli_err}). Using pan stereo fallback.")
                 shutil.copy(str(audio_stream), str(voice_file))
@@ -193,7 +262,7 @@ class StepAudioSeparate(StepBase):
                     "-af", "pan=stereo|c0=0.5*c0-0.5*c1|c1=0.5*c1-0.5*c0",
                     "-c:a", "pcm_s16le", str(music_file)
                 ]
-                subprocess.run(cmd_no_vocal, capture_output=True, check=False)
+                _run_cancellable_cmd(cmd_no_vocal, capture_output=True, check=False, cleanup_paths=[music_file])
                 if not music_file.exists() or music_file.stat().st_size == 0:
                     music_file.touch()
                 effect_file.touch()

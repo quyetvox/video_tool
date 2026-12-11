@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_palette.dart';
+import '../../../../theme/tokens.dart';
 import '../../../../utils/time_format_utils.dart';
+import '../../../../widgets/app_kit.dart';
 import '../controllers/vlog_story_controller.dart';
 
 class VlogSubtitleInspector extends StatefulWidget {
@@ -75,7 +77,8 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final segments = widget.state.segments;
     final isProcessing = widget.state.isProcessing;
 
@@ -90,44 +93,44 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
         children: [
           // ── 1. HEADER TOOLBAR ──
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceLight.withOpacity(0.4),
+              color: c.surfaceRaised,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.subtitles_rounded, size: 18, color: AppColors.primary),
-                const SizedBox(width: 8),
+                Icon(Icons.subtitles_outlined, size: 16, color: c.accentText),
+                const SizedBox(width: AppSpace.sm),
                 Text(
                   'Phụ Đề & Lời Kể (${segments.length})',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  style: t.subtitle.copyWith(color: c.text),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 if (segments.isNotEmpty)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
-                      color: AppColors.statusCompleted.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppColors.statusCompleted.withOpacity(0.3)),
+                      color: c.success.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: c.success.tint(0.28)),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Sẵn sàng Render',
-                      style: TextStyle(fontSize: 10, color: AppColors.statusCompleted, fontWeight: FontWeight.w600),
+                      style: t.caption.copyWith(color: c.success, fontWeight: FontWeight.w600),
                     ),
                   ),
                 const Spacer(),
                 // Nút Thêm câu
                 IconButton(
-                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  icon: const Icon(Icons.add_circle_outline, size: 16),
                   tooltip: 'Thêm phân cảnh mới',
-                  color: AppColors.primary,
+                  color: c.accentText,
                   onPressed: isProcessing ? null : () => widget.controller.addSegment(),
                 ),
                 // Nút Lưu kịch bản
                 IconButton(
-                  icon: const Icon(Icons.save_outlined, size: 18),
+                  icon: const Icon(Icons.save_outlined, size: 16),
                   tooltip: 'Lưu kịch bản vào workspace',
                   color: c.textSecondary,
                   onPressed: segments.isEmpty || isProcessing ? null : () => widget.controller.saveScriptToDisk(),
@@ -138,29 +141,29 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
 
           // ── 2. TABLE HEADER ──
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.surfaceDark.withOpacity(0.3),
+              color: c.inset,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
                 SizedBox(
                   width: 32,
-                  child: Text('#', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textMuted)),
+                  child: Text('#', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textMuted)),
                 ),
                 SizedBox(
                   width: 140,
-                  child: Text('Mốc thời gian', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textMuted)),
+                  child: Text('Mốc thời gian', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textMuted)),
                 ),
                 Expanded(
-                  child: Text('Nội dung lời kể (Click để sửa)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textMuted)),
+                  child: Text('Nội dung lời kể (Click để sửa)', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textMuted)),
                 ),
                 SizedBox(
                   width: 72,
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: Text('Thao tác', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: c.textMuted)),
+                    child: Text('Thao tác', style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.textMuted)),
                   ),
                 ),
               ],
@@ -174,23 +177,23 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.speaker_notes_off_outlined, size: 42, color: c.textMuted.withOpacity(0.5)),
-                        const SizedBox(height: 10),
+                        Icon(Icons.speaker_notes_off_outlined, size: 20, color: c.textMuted),
+                        const SizedBox(height: AppSpace.sm),
                         Text(
                           'Chưa có kịch bản lời kể cho video này',
-                          style: TextStyle(fontSize: 13, color: c.textSecondary, fontWeight: FontWeight.w500),
+                          style: t.subtitle.copyWith(fontWeight: FontWeight.w500, color: c.textSecondary),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
                           'Bấm "Tạo Kịch Bản AI" bên dưới để bắt đầu',
-                          style: TextStyle(fontSize: 11, color: c.textMuted),
+                          style: t.label.copyWith(color: c.textMuted),
                         ),
                       ],
                     ),
                   )
                 : ListView.builder(
                     itemCount: segments.length,
-                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
                     itemBuilder: (context, index) {
                       final seg = segments[index];
                       final isCurrentActive = widget.currentTime >= seg.start && widget.currentTime < seg.end;
@@ -198,15 +201,15 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
                       final ctrl = _textControllers[seg.id];
 
                       return Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        margin: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                         decoration: BoxDecoration(
-                          color: isCurrentActive ? AppColors.primary.withOpacity(0.08) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(6),
+                          color: isCurrentActive ? c.accent.tint(0.08) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(AppRadius.control),
                           border: Border.all(
-                            color: isCurrentActive ? AppColors.primary.withOpacity(0.4) : c.border.withOpacity(0.4),
+                            color: isCurrentActive ? c.accent.tint(0.4) : c.border,
                           ),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
@@ -215,38 +218,37 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
                               width: 24,
                               child: Text(
                                 '${seg.id}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: isCurrentActive ? AppColors.primary : c.textMuted,
+                                style: t.mono(
+                                  size: 11,
+                                  weight: FontWeight.w600,
+                                  color: isCurrentActive ? c.accentText : c.textMuted,
                                 ),
                               ),
                             ),
 
                             // Timestamp Badge (Clickable to Seek)
                             InkWell(
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: BorderRadius.circular(AppRadius.chip),
                               onTap: () => widget.onSeekToSubtitle?.call(seg.start),
                               child: Container(
                                 width: 136,
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
                                 decoration: BoxDecoration(
-                                  color: c.surfaceDark.withOpacity(0.6),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: c.border.withOpacity(0.6)),
+                                  color: c.inset,
+                                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                                  border: Border.all(color: c.border),
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(Icons.play_circle_outline_rounded, size: 13, color: isCurrentActive ? AppColors.primary : c.textMuted),
-                                    const SizedBox(width: 4),
+                                    Icon(Icons.play_circle_outline, size: 14, color: isCurrentActive ? c.accentText : c.textMuted),
+                                    const SizedBox(width: AppSpace.xs),
                                     Expanded(
                                       child: Text(
                                         '${_formatTime(seg.start)} - ${_formatTime(seg.end)}',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          fontFamily: 'monospace',
-                                          color: isCurrentActive ? AppColors.primary : c.textPrimary,
+                                        style: t.mono(
+                                          size: 10,
+                                          weight: FontWeight.w600,
+                                          color: isCurrentActive ? c.accentText : c.text,
                                         ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -255,7 +257,7 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: AppSpace.sm),
 
                             // Editable Text Field
                             Expanded(
@@ -263,47 +265,30 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  TextField(
+                                  AppTextField(
                                     controller: ctrl,
                                     maxLines: 2,
-                                    minLines: 1,
-                                    style: const TextStyle(fontSize: 12),
-                                    decoration: InputDecoration(
-                                      isDense: true,
-                                      hintText: seg.isMusicBreak ? '[Khoảng lặng âm nhạc]' : 'Nhập lời kể...',
-                                      hintStyle: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: c.textMuted),
-                                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                      filled: true,
-                                      fillColor: c.surfaceLight.withOpacity(0.2),
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(4),
-                                        borderSide: BorderSide(color: c.border.withOpacity(0.5)),
-                                      ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(4),
-                                        borderSide: const BorderSide(color: AppColors.primary),
-                                      ),
-                                    ),
+                                    height: 40,
+                                    hint: seg.isMusicBreak ? '[Khoảng lặng âm nhạc]' : 'Nhập lời kể...',
                                     onChanged: (newText) {
                                       widget.controller.updateSegmentText(seg.id, newText);
                                     },
                                   ),
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: AppSpace.xxs),
                                   Row(
                                     children: [
                                       Text(
                                         '${seg.wordCount}/${seg.maxWords} từ (${seg.duration.toStringAsFixed(1)}s)',
-                                        style: TextStyle(
-                                          fontSize: 9.5,
-                                          color: seg.wordCount > seg.maxWords ? AppColors.statusFailed : c.textMuted,
+                                        style: t.caption.copyWith(
+                                          color: seg.wordCount > seg.maxWords ? c.danger : c.textMuted,
                                         ),
                                       ),
                                       if (seg.visualDesc.isNotEmpty) ...[
-                                        const SizedBox(width: 8),
+                                        const SizedBox(width: AppSpace.sm),
                                         Expanded(
                                           child: Text(
                                             '🎬 ${seg.visualDesc}',
-                                            style: TextStyle(fontSize: 9.5, color: c.textMuted, fontStyle: FontStyle.italic),
+                                            style: t.caption.copyWith(color: c.textMuted, fontStyle: FontStyle.italic),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -314,7 +299,7 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSpace.xs),
 
                             // Actions: TTS Preview + Delete
                             SizedBox(
@@ -324,9 +309,9 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
                                 children: [
                                   IconButton(
                                     icon: Icon(
-                                      isPlayingTts ? Icons.graphic_eq_rounded : Icons.volume_up_rounded,
+                                      isPlayingTts ? Icons.graphic_eq : Icons.volume_up_outlined,
                                       size: 16,
-                                      color: isPlayingTts ? AppColors.primary : c.textSecondary,
+                                      color: isPlayingTts ? c.accentText : c.textSecondary,
                                     ),
                                     tooltip: isPlayingTts ? 'Đang phát thử...' : 'Nghe thử câu thoại',
                                     padding: EdgeInsets.zero,
@@ -334,7 +319,7 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
                                     onPressed: isProcessing ? null : () => widget.controller.previewTts(seg.id, ctrl?.text ?? seg.text),
                                   ),
                                   IconButton(
-                                    icon: Icon(Icons.delete_outline_rounded, size: 16, color: c.textMuted),
+                                    icon: Icon(Icons.delete_outline, size: 16, color: c.textMuted),
                                     tooltip: 'Xóa câu này',
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -352,7 +337,7 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
 
           // ── 4. ACTION FOOTER (GENERATE & RESUME RENDER) ──
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
               color: c.surface,
               border: Border(top: BorderSide(color: c.border)),
@@ -360,33 +345,20 @@ class _VlogSubtitleInspectorState extends State<VlogSubtitleInspector> {
             child: Row(
               children: [
                 // Secondary: Sinh kịch bản AI (Hoặc tạo lại)
-                OutlinedButton.icon(
+                AppButton.ai(
                   onPressed: isProcessing ? null : () => widget.controller.generateScript(),
-                  icon: const Icon(Icons.auto_awesome_rounded, size: 16),
-                  label: Text(segments.isEmpty ? 'Tạo Kịch Bản AI' : 'Tạo Lại Kịch Bản'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                  ),
+                  icon: Icons.auto_awesome_outlined,
+                  label: segments.isEmpty ? 'Tạo Kịch Bản AI' : 'Tạo Lại Kịch Bản',
                 ),
                 const Spacer(),
 
                 // Primary CTA: Tiếp Tục / Resume Render Video
-                FilledButton.icon(
+                AppButton.primary(
                   onPressed: (segments.isEmpty || isProcessing)
                       ? null
                       : () => widget.controller.renderFinalVideo(),
-                  icon: const Icon(Icons.movie_creation_rounded, size: 16),
-                  label: const Text('Tiếp Tục Render (Resume)', style: TextStyle(fontWeight: FontWeight.bold)),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                    elevation: 2,
-                  ),
+                  icon: Icons.movie_creation_outlined,
+                  label: 'Tiếp Tục Render (Resume)',
                 ),
               ],
             ),

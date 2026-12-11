@@ -202,3 +202,114 @@ git push origin mac-v1.0.1
 # Chuyển đổi và burn-in phụ đề ASS:
 .venv/bin/python py_engine/engine/features/render/html_to_mp4.py input.html -o output.mp4 --subtitle subtitles.ass
 
+# ─────────────────────────────────────────────────────────────────────────────
+# 16. AI MOVIE REVIEW STUDIO (Phim Lẻ & Phim Bộ Nhiều Tập - movie_review)
+# Có thể chạy qua:
+#   .venv/bin/python py_engine/movie_review_orchestrator.py [args]
+# hoặc:
+#   .venv/bin/python py_engine/engine/cli/main.py review [args]
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── A. PHIM LẺ (1 TẬP / FILE LOCAL HOẶC STREAM URL ZERO-DOWNLOAD) ──
+# 1. Phim lẻ từ file local (Tự động nạp config.yaml của project film-robot, tự đặt workspace và output):
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --project film-robot \
+  --video resources/film-robot/src/movie.mp4
+
+# 2. Phim lẻ Zero-Download từ link trực tuyến (YouTube, Bilibili, Douyin, TikTok, Direct CDN):
+# (Khung dọc 9:16 TikTok/Shorts, 8 workers, dịch AI miễn phí qua Ollama gemma4:31b-cloud)
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --project film-robot \
+  --video-url "https://www.youtube.com/watch?v=..." \
+  --ratio 9:16 \
+  --num-workers 8 \
+  --translator-type ollama
+
+# 3. Phim lẻ với gợi ý nội dung / thông điệp tùy biến (Custom Prompt):
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --project film-robot \
+  --video resources/film-robot/src/movie.mp4 \
+  --prompt "Nhấn mạnh các cú plot twist bất ngờ và phân tích sâu tâm lý phản diện" \
+  --style story_review
+
+# ── B. PHIM BỘ NHIỀU TẬP (MULTI-EPISODE SERIES REVIEW) ──
+# 1. Phim bộ truyền trực tiếp danh sách các tập (--episodes) theo thứ tự:
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --project film-robot \
+  --series-name "Thợ Săn Quái Vật" \
+  --episodes tap01.mp4 tap02.mp4 tap03.mp4 tap04.mp4 \
+  --ratio 16:9 \
+  --num-workers 6
+
+# 2. Phim bộ quét toàn bộ thư mục tập phim (--series-dir, tự sắp xếp tự nhiên ep1 -> ep10):
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --project film-robot \
+  --series-dir /Volumes/Data/Series/TayDuKy \
+  --series-name "Tây Du Ký Trọn Bộ" \
+  --voice ban_mai \
+  --ratio 16:9
+
+# 3. Phim bộ sử dụng file JSON manifest (--series-manifest):
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --action auto \
+  --project film-robot \
+  --series-manifest resources/film-robot/workspace/movie_review/series.json \
+  --ratio 16:9 \
+  --num-workers 8
+
+# ── C. CHẠY TÁCH 2 BƯỚC: PHÂN TÍCH (ANALYZE) -> DỰNG VIDEO (RENDER) ──
+# Bước 1: Chỉ phân tích cốt truyện, quét cảnh và sinh review_script.json:
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --action analyze \
+  --project film-robot \
+  --video resources/film-robot/src/movie.mp4
+
+# Bước 2: Dựng và render video từ kịch bản đã duyệt (ghép sub, inpaint, chống bản quyền):
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --action render \
+  --project film-robot \
+  --video resources/film-robot/src/movie.mp4 \
+  --burn-subtitles \
+  --enable-inpaint \
+  --flip-horizontal \
+  --crop-zoom
+
+# Chạy lại từ một bước cụ thể khi cần chỉnh sửa (tận dụng cache các bước trước):
+# (mr01_blueprint, mr02_scene_detect, mr03_script_gen, mr04_tts, mr05_assembly, mr06_subtitle, mr07_encode)
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --action render \
+  --project film-robot \
+  --video resources/film-robot/src/movie.mp4 \
+  --from-step mr06_subtitle
+
+# ── D. TÙY CHỈNH ÂM THANH 3 LUỒNG & GIỌNG ĐỌC TTS ──
+# Tùy chỉnh độc lập âm lượng giọng đọc, âm lượng phim gốc và nhạc nền:
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --project film-robot \
+  --video resources/film-robot/src/movie.mp4 \
+  --voice hoai_my \
+  --speed 1.45 \
+  --tts-volume 1.0 \
+  --original-audio-volume 0.15 \
+  --bgm-volume 0.20
+
+# Tắt hoàn toàn tiếng phim gốc, chỉ giữ lại thuyết minh TTS:
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --project film-robot \
+  --video resources/film-robot/src/movie.mp4 \
+  --mute-movie-audio
+
+# ── E. TIỆN ÍCH KIỂM TRA NHANH (TEST TTS & WORD BUDGET) ──
+# Nghe thử nhanh 1 câu thuyết minh TTS (1-2s):
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --action test_tts \
+  --voice ban_mai \
+  --speed 1.45 \
+  --text "Chào bạn, đây là giọng đọc thử nghiệm chất lượng cao của Sub-Video."
+
+# Tính toán phân bổ số từ và số chương theo thời lượng mục tiêu:
+.venv/bin/python py_engine/movie_review_orchestrator.py \
+  --action test_word_budget \
+  --duration 420 \
+  --speed 1.45
+

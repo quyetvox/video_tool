@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
 import '../core/thumbnail_service.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 
 class VideoThumbnailWidget extends StatelessWidget {
   final String videoPath;
@@ -18,7 +19,7 @@ class VideoThumbnailWidget extends StatelessWidget {
     required this.videoPath,
     this.width,
     this.height,
-    this.borderRadius = const BorderRadius.all(Radius.circular(6)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(AppRadius.control)),
     this.badgeColor,
     this.badgeText,
     this.durationText,
@@ -27,10 +28,8 @@ class VideoThumbnailWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     if (videoPath.isEmpty) {
-      return _buildContainer(context, isDark, null, null);
+      return _buildContainer(context, null, null);
     }
 
     final thumbNotifier = ThumbnailService.instance.getThumbnailNotifier(videoPath);
@@ -46,16 +45,18 @@ class VideoThumbnailWidget extends StatelessWidget {
             valueListenable: durationNotifier,
             builder: (context, durationSec, _) {
               final durStr = ThumbnailService.formatDuration(durationSec);
-              return _buildContainer(context, isDark, thumbPath, durStr != '--:--' ? durStr : null);
+              return _buildContainer(context, thumbPath, durStr != '--:--' ? durStr : null);
             },
           );
         }
-        return _buildContainer(context, isDark, thumbPath, durationText);
+        return _buildContainer(context, thumbPath, durationText);
       },
     );
   }
 
-  Widget _buildContainer(BuildContext context, bool isDark, String? thumbPath, String? displayDuration) {
+  Widget _buildContainer(BuildContext context, String? thumbPath, String? displayDuration) {
+    final c = context.colors;
+    final t = context.text;
     final hasValidThumb = thumbPath != null && File(thumbPath).existsSync();
 
     return ClipRRect(
@@ -63,7 +64,7 @@ class VideoThumbnailWidget extends StatelessWidget {
       child: Container(
         width: width,
         height: height,
-        color: isDark ? AppColors.surfaceDark : const Color(0xFFE2E8F0),
+        color: c.canvasBg,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -73,22 +74,22 @@ class VideoThumbnailWidget extends StatelessWidget {
                 File(thumbPath),
                 fit: BoxFit.cover,
                 cacheWidth: 320,
-                errorBuilder: (ctx, err, stack) => _buildPlaceholder(),
+                errorBuilder: (ctx, err, stack) => _buildPlaceholder(c),
               )
             else
-              _buildPlaceholder(),
+              _buildPlaceholder(c),
 
             // Subtle Gradient Overlay for badge contrast
             if (hasValidThumb)
               Container(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
                       Colors.transparent,
-                      Colors.black54,
+                      c.canvasBg.tint(0.65),
                     ],
                   ),
                 ),
@@ -97,20 +98,19 @@ class VideoThumbnailWidget extends StatelessWidget {
             // Top Badge if provided
             if (badgeText != null && badgeColor != null)
               Positioned(
-                top: 4,
-                left: 4,
+                top: AppSpace.xs,
+                left: AppSpace.xs,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                   decoration: BoxDecoration(
                     color: badgeColor!.withOpacity(0.9),
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                   child: Text(
                     badgeText!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.bold,
+                    style: t.caption.copyWith(
+                      color: Colors.white, // ui-exempt: video thumbnail overlay text
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -119,22 +119,21 @@ class VideoThumbnailWidget extends StatelessWidget {
             // Bottom Duration Badge if provided or auto-probed
             if (displayDuration != null && displayDuration.isNotEmpty)
               Positioned(
-                bottom: 3,
-                right: 3,
+                bottom: AppSpace.xs,
+                right: AppSpace.xs,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.78),
-                    borderRadius: BorderRadius.circular(3),
-                    border: Border.all(color: Colors.white12, width: 0.5),
+                    color: c.canvasBg.tint(0.8),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                    border: Border.all(color: c.borderStrong, width: 1),
                   ),
                   child: Text(
                     displayDuration,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
+                    style: t.mono(
+                      size: 10,
+                      weight: FontWeight.w600,
+                      color: Colors.white, // ui-exempt: video thumbnail overlay text
                     ),
                   ),
                 ),
@@ -145,12 +144,12 @@ class VideoThumbnailWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildPlaceholder() {
+  Widget _buildPlaceholder(AppThemeColors c) {
     return Center(
       child: Icon(
         Icons.movie_outlined,
-        size: (height != null && height! < 32) ? 14 : 24,
-        color: AppColors.textMuted.withOpacity(0.6),
+        size: (height != null && height! < 32) ? 14 : 20,
+        color: c.textMuted.tint(0.6),
       ),
     );
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/app_colors.dart';
 import '../core/providers.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_typography.dart';
+import '../theme/tokens.dart';
 
 /// Thanh công cụ điều khiển Lớp Căn Chỉnh & Khung Gizmo chuẩn hóa dùng chung
 /// Cho Video Editor, Kể Chuyện Vlog, AI Review Phim và Canvas Studio.
@@ -36,14 +38,15 @@ class VideoGizmoToolbar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final isGizmoActive = ref.watch(isGizmoActiveProvider);
     final activeLayer = ref.watch(activeGizmoLayerProvider);
 
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: c.surfaceLight.withOpacity(0.4),
+        color: c.surfaceRaised.tint(0.4),
         border: Border(bottom: BorderSide(color: c.border)),
       ),
       child: Row(
@@ -57,27 +60,27 @@ class VideoGizmoToolbar extends ConsumerWidget {
                 children: [
                   if (leading != null) ...[
                     leading!,
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSpace.sm),
                     Container(width: 1, height: 18, color: c.border),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSpace.sm),
                   ],
 
                   // Nhãn tiêu đề
                   Text(
                     'Lớp Căn Chỉnh:',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: enabled ? c.textSecondary : c.textMuted.withOpacity(0.5),
+                    style: t.label.copyWith(
+                      color: enabled ? c.textSecondary : c.textMuted.tint(0.45),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
 
                   // 1. Layer Inpaint (Xóa Sub Cũ)
                   _buildLayerPill(
+                    c: c,
+                    t: t,
                     label: '🟦 Inpaint Sub Cũ',
                     isActive: enabled && isGizmoActive && activeLayer == FrameLayerType.inpaint,
-                    activeColor: const Color(0xFFEF4444),
+                    activeColor: c.info,
                     enabled: enabled,
                     onTap: () {
                       ref.read(isGizmoActiveProvider.notifier).state = true;
@@ -85,13 +88,15 @@ class VideoGizmoToolbar extends ConsumerWidget {
                       onLayerSelected?.call(FrameLayerType.inpaint);
                     },
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpace.xs),
 
                   // 2. Layer Primary Sub (Sub Chính)
                   _buildLayerPill(
+                    c: c,
+                    t: t,
                     label: '🟨 Sub Chính',
                     isActive: enabled && isGizmoActive && activeLayer == FrameLayerType.primarySub,
-                    activeColor: const Color(0xFFFACC15),
+                    activeColor: c.accent,
                     enabled: enabled,
                     onTap: () {
                       ref.read(isGizmoActiveProvider.notifier).state = true;
@@ -99,13 +104,15 @@ class VideoGizmoToolbar extends ConsumerWidget {
                       onLayerSelected?.call(FrameLayerType.primarySub);
                     },
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpace.xs),
 
                   // 3. Layer Secondary Sub (Sub Phụ)
                   _buildLayerPill(
+                    c: c,
+                    t: t,
                     label: '🔷 Sub Phụ',
                     isActive: enabled && isGizmoActive && activeLayer == FrameLayerType.secondarySub,
-                    activeColor: const Color(0xFF38BDF8),
+                    activeColor: c.ai,
                     enabled: enabled,
                     onTap: () {
                       ref.read(isGizmoActiveProvider.notifier).state = true;
@@ -113,13 +120,15 @@ class VideoGizmoToolbar extends ConsumerWidget {
                       onLayerSelected?.call(FrameLayerType.secondarySub);
                     },
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpace.xs),
 
                   // 4. Layer Watermark (Logo Thương Hiệu)
                   _buildLayerPill(
+                    c: c,
+                    t: t,
                     label: '🟩 Watermark',
                     isActive: enabled && isGizmoActive && activeLayer == FrameLayerType.watermark,
-                    activeColor: const Color(0xFF22C55E),
+                    activeColor: c.success,
                     enabled: enabled,
                     onTap: () {
                       ref.read(isGizmoActiveProvider.notifier).state = true;
@@ -132,7 +141,7 @@ class VideoGizmoToolbar extends ConsumerWidget {
             ),
           ),
 
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.sm),
 
           // ── Nhóm bên phải: Bật/Tắt Khung Gizmo & Nút Khôi Phục Vị Trí ──
           InkWell(
@@ -141,18 +150,18 @@ class VideoGizmoToolbar extends ConsumerWidget {
                     ref.read(isGizmoActiveProvider.notifier).state = !isGizmoActive;
                   }
                 : null,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(AppRadius.control),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
               decoration: BoxDecoration(
                 color: (enabled && isGizmoActive)
-                    ? AppColors.primary.withOpacity(0.15)
-                    : c.surfaceLight,
-                borderRadius: BorderRadius.circular(6),
+                    ? c.accent.tint()
+                    : c.surfaceRaised,
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 border: Border.all(
                   color: (enabled && isGizmoActive)
-                      ? AppColors.primary
-                      : c.border.withOpacity(0.6),
+                      ? c.accent
+                      : c.border,
                 ),
               ),
               child: Row(
@@ -160,35 +169,34 @@ class VideoGizmoToolbar extends ConsumerWidget {
                 children: [
                   Icon(
                     Icons.crop_free,
-                    size: 13,
+                    size: 14,
                     color: (enabled && isGizmoActive)
-                        ? AppColors.primary
-                        : (enabled ? c.textSecondary : c.textMuted.withOpacity(0.4)),
+                        ? c.accentText
+                        : (enabled ? c.textSecondary : c.textMuted.tint(0.45)),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpace.xs),
                   Text(
                     (enabled && isGizmoActive) ? 'Ẩn Khung Gizmo' : 'Hiện Khung Gizmo',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
+                    style: t.label.copyWith(
+                      fontWeight: FontWeight.w600,
                       color: (enabled && isGizmoActive)
-                          ? AppColors.primary
-                          : (enabled ? c.textSecondary : c.textMuted.withOpacity(0.4)),
+                          ? c.accentText
+                          : (enabled ? c.textSecondary : c.textMuted.tint(0.45)),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.xs),
 
           IconButton(
             tooltip: 'Khôi phục vị trí lớp hiện tại về mặc định',
-            icon: const Icon(Icons.refresh, size: 15),
-            color: enabled ? c.textMuted : c.textMuted.withOpacity(0.3),
+            icon: const Icon(Icons.refresh, size: 16),
+            color: enabled ? c.textMuted : c.textMuted.tint(0.45),
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            constraints: const BoxConstraints(minWidth: AppSize.control, minHeight: AppSize.control),
             onPressed: enabled
                 ? () {
                     if (onResetLayer != null) {
@@ -214,7 +222,7 @@ class VideoGizmoToolbar extends ConsumerWidget {
                 : null,
           ),
           if (trailing != null) ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpace.xs),
             trailing!,
           ],
         ],
@@ -223,6 +231,8 @@ class VideoGizmoToolbar extends ConsumerWidget {
   }
 
   Widget _buildLayerPill({
+    required AppThemeColors c,
+    required AppText t,
     required String label,
     required bool isActive,
     required Color activeColor,
@@ -231,27 +241,26 @@ class VideoGizmoToolbar extends ConsumerWidget {
   }) {
     return InkWell(
       onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
         decoration: BoxDecoration(
-          color: isActive ? activeColor.withOpacity(0.18) : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
+          color: isActive ? activeColor.tint() : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.control),
           border: Border.all(
             color: isActive
                 ? activeColor
-                : (enabled ? Colors.white12 : Colors.white.withOpacity(0.04)),
-            width: isActive ? 1.2 : 0.8,
+                : (enabled ? c.border : c.border.tint(0.45)),
+            width: 1,
           ),
         ),
         child: Text(
           label,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+          style: t.label.copyWith(
+            fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
             color: isActive
                 ? activeColor
-                : (enabled ? Colors.white70 : Colors.white30),
+                : (enabled ? c.textSecondary : c.textMuted.tint(0.45)),
           ),
         ),
       ),

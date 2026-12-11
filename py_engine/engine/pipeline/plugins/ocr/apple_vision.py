@@ -1,3 +1,4 @@
+import os as _os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -5,6 +6,50 @@ import cv2
 import numpy as np
 
 from engine.pipeline.plugins.interfaces import OCRBase
+
+try:
+    import engine.shared.process_guardian as _process_guardian
+except ImportError:
+    _process_guardian = None
+
+
+def _get_rust_core():
+    if _os.environ.get("SUBVIDEO_DISABLE_RUST") == "1":
+        return None
+    try:
+        import sub_video_rust as _mod
+        return _mod
+    except ImportError:
+        return None
+
+
+def _compute_frame_diff_mae(curr_gray: np.ndarray, prev_gray: np.ndarray) -> float:
+    rust_core = _get_rust_core()
+    if rust_core is not None:
+        fn_arr = getattr(rust_core, "compute_frame_diff_mae_array", None)
+        if fn_arr is not None:
+            try:
+                return float(fn_arr(np.ascontiguousarray(curr_gray), np.ascontiguousarray(prev_gray)))
+            except Exception:
+                pass
+        fn_bytes = getattr(rust_core, "compute_frame_diff_mae", None)
+        if fn_bytes is not None:
+            try:
+                h, w = curr_gray.shape[:2]
+                return float(fn_bytes(curr_gray.tobytes(), prev_gray.tobytes(), int(w), int(h)))
+            except Exception:
+                pass
+    return float(np.mean(np.abs(curr_gray.astype(np.float32) - prev_gray.astype(np.float32))))
+
+
+def _check_cancelled() -> None:
+    if _process_guardian is None:
+        return
+    get_token = getattr(_process_guardian, "get_active_cancel_token", None)
+    if callable(get_token):
+        token = get_token()
+        if token is not None and hasattr(token, "raise_if_cancelled"):
+            token.raise_if_cancelled()
 
 # Check availability of macOS Apple Vision framework
 APPLE_VISION_AVAILABLE = False
@@ -146,6 +191,7 @@ class Plugin(OCRBase):
         start_frame = 0
 
         while cap.isOpened():
+            _check_cancelled()
             ret, frame = cap.read()
             if not ret or frame is None:
                 break
@@ -237,6 +283,7 @@ class Plugin(OCRBase):
         hits = 0
 
         while cap.isOpened() and frame_idx <= max_frames:
+            _check_cancelled()
             ret, frame = cap.read()
             if not ret or frame is None:
                 break
@@ -310,6 +357,7 @@ class Plugin(OCRBase):
         last_chinese_items = []
 
         while cap.isOpened():
+            _check_cancelled()
             ret, frame = cap.read()
             if not ret or frame is None:
                 break
@@ -327,7 +375,7 @@ class Plugin(OCRBase):
 
                 crop_gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
                 if prev_crop_gray is not None:
-                    diff = float(np.mean(np.abs(crop_gray.astype(np.float32) - prev_crop_gray.astype(np.float32))))
+                    diff = _compute_frame_diff_mae(crop_gray, prev_crop_gray)
                 else:
                     diff = 999.0
                 prev_crop_gray = crop_gray

@@ -1,5 +1,6 @@
 import json
 import logging
+import os as _os
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -7,6 +8,16 @@ from engine.core.step_base import StepBase
 from engine.shared.safe_cast import safe_float
 
 logger = logging.getLogger("sub_video")
+
+
+def _get_rust_core():
+    if _os.environ.get("SUBVIDEO_DISABLE_RUST") == "1":
+        return None
+    try:
+        import sub_video_rust as _mod
+        return _mod
+    except ImportError:
+        return None
 
 
 class StepSubtitleTiming(StepBase):
@@ -178,6 +189,19 @@ class StepSubtitleTiming(StepBase):
         fill_gap: bool,
         max_gap_fill: float = 0.8,
     ) -> List[Dict]:
+        rust_core = _get_rust_core()
+        if rust_core is not None and hasattr(rust_core, "optimize_subtitle_timing"):
+            try:
+                return rust_core.optimize_subtitle_timing(
+                    segments,
+                    float(char_rate),
+                    float(safety_margin),
+                    bool(fill_gap),
+                    float(max_gap_fill),
+                )
+            except Exception:
+                pass
+
         import copy
         result = copy.deepcopy(segments)
         n = len(result)

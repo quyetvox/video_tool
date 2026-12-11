@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_theme.dart';
 
-/// Thanh công cụ Sub-Header chuẩn mực cao 44px dành cho từng tab tool trong Sub-Video.
+/// Thanh công cụ Sub-Header chuẩn mực cao 40px (AppSize.bar) dành cho từng tab tool trong Sub-Video.
 /// Cung cấp trải nghiệm đồng nhất:
 /// - Bên trái: Icon công cụ + Tên công cụ (Breadcrumb) + Tên tệp/dự án đang thao tác + Badge trạng thái (Co giãn an toàn).
 /// - Bên phải: Cụm các nút hành động cốt lõi (Action Command Bar) của riêng công cụ đó.
@@ -23,11 +23,12 @@ class ToolHeaderToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      height: AppSize.bar,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border(
@@ -42,17 +43,17 @@ class ToolHeaderToolbar extends StatelessWidget {
               children: [
                 if (icon != null) ...[
                   Container(
-                    width: 26,
-                    height: 26,
+                    width: AppSize.compact,
+                    height: AppSize.compact,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: c.surfaceLight.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: c.border.withOpacity(0.6), width: 1),
+                      color: c.surfaceRaised,
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: c.border, width: 1),
                     ),
                     child: icon!,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                 ],
 
                 // Tiêu đề & Breadcrumb bọc trong Flexible để không làm tràn hàng khi cửa sổ hẹp
@@ -66,18 +67,13 @@ class ToolHeaderToolbar extends StatelessWidget {
                           title,
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
-                          style: TextStyle(
-                            color: c.textPrimary,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
-                          ),
+                          style: t.subtitle,
                         ),
                       ),
                       if (breadcrumb != null && breadcrumb!.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Icon(Icons.chevron_right, size: 14, color: c.textMuted),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.xs),
+                        Icon(Icons.chevron_right_rounded, size: 14, color: c.textMuted),
+                        const SizedBox(width: AppSpace.xs),
                         Flexible(
                           flex: 3,
                           child: Tooltip(
@@ -86,11 +82,7 @@ class ToolHeaderToolbar extends StatelessWidget {
                               breadcrumb!,
                               overflow: TextOverflow.ellipsis,
                               maxLines: 1,
-                              style: TextStyle(
-                                color: c.textSecondary,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: t.label.copyWith(color: c.textSecondary),
                             ),
                           ),
                         ),
@@ -101,14 +93,14 @@ class ToolHeaderToolbar extends StatelessWidget {
 
                 // Badge trạng thái
                 if (badge != null) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   badge!,
                 ],
               ],
             ),
           ),
 
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpace.sm),
 
           // ── CỤM NÚT HÀNH ĐỘNG BÊN PHẢI (ACTIONS COMMAND BAR) ──
           if (actions.isNotEmpty)

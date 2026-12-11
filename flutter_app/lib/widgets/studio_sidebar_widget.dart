@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
-import '../core/app_colors.dart';
 import '../core/providers.dart';
 import '../core/asset_library_service.dart';
 import '../core/studio_state_notifier.dart';
@@ -10,9 +9,12 @@ import '../core/library_filter_state.dart';
 import '../models/studio_asset.dart';
 import '../models/studio_state.dart';
 import '../models/video_file.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/app_path_utils.dart';
 import '../utils/time_format_utils.dart';
 import 'app_kit.dart';
+import 'library_filter_bar.dart';
 import 'video_thumbnail_widget.dart';
 
 enum AudioFilter { all, music, sfx }
@@ -37,21 +39,14 @@ class StudioSidebarWidget extends ConsumerStatefulWidget {
 
 class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
   int _activeTab = 0; // 0: Videos, 1: Âm thanh, 2: Lớp phủ
-  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   AudioFilter _audioFilter = AudioFilter.all;
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final toolMode = ref.watch(studioToolModeProvider);
     final isMergeMode = toolMode == StudioToolMode.merge;
-    final c = AppColors.of(context);
+    final c = context.colors;
 
     return Container(
       width: widget.width,
@@ -65,10 +60,10 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
         children: [
           // 1. Sidebar Header with 3 Tab Icons (AppSegmentButton)
           Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            height: AppSize.bar,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
+              color: c.inset,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
@@ -79,38 +74,35 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
                   isSelected: _activeTab == 0,
                   onTap: () => setState(() {
                     _activeTab = 0;
-                    _searchController.clear();
                     _searchQuery = '';
                   }),
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: AppSpace.xxs),
                 AppSegmentButton(
                   icon: Icons.music_note_outlined,
                   label: 'Âm thanh',
                   isSelected: _activeTab == 1,
-                  activeColor: c.statusCompleted,
+                  activeColor: c.success,
                   onTap: () => setState(() {
                     _activeTab = 1;
-                    _searchController.clear();
                     _searchQuery = '';
                   }),
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: AppSpace.xxs),
                 AppSegmentButton(
                   icon: Icons.image_outlined,
                   label: 'Lớp phủ',
                   isSelected: _activeTab == 2,
-                  activeColor: c.primary,
+                  activeColor: c.accent,
                   onTap: () => setState(() {
                     _activeTab = 2;
-                    _searchController.clear();
                     _searchQuery = '';
                   }),
                 ),
                 if (widget.onCollapse != null) ...[
                   const Spacer(),
                   AppIconButton(
-                    icon: Icons.chevron_left,
+                    icon: Icons.chevron_left_outlined,
                     size: 16,
                     color: c.textSecondary,
                     tooltip: 'Thu gọn sidebar',
@@ -121,48 +113,26 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
             ),
           ),
 
-          // 2. Search Box
-          Container(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-            child: Container(
-              height: 28,
-              decoration: BoxDecoration(
-                color: c.surfaceDark,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.border),
-              ),
-              child: TextField(
-                controller: _searchController,
-                style: TextStyle(color: c.textPrimary, fontSize: 11.5),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: _getSearchHint(),
-                  hintStyle: TextStyle(color: c.textMuted, fontSize: 11),
-                  prefixIcon: Icon(Icons.search, size: 14, color: c.textMuted),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? AppIconButton(
-                          icon: Icons.close,
-                          size: 12,
-                          color: c.textMuted,
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                  suffixIconConstraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 6),
-                ),
+          // 2 & 3. Unified Filter Bar (Tab 0) or Search + Audio Chips (Tab 1, 2)
+          if (_activeTab == 0)
+            const LibraryFilterBar(
+              compact: true,
+              showSearch: true,
+              padding: EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.xs),
+            )
+          else ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.sm, AppSpace.sm, AppSpace.xs),
+              child: AppSearchField(
+                key: ValueKey('studio_sidebar_search_$_activeTab'),
+                hint: _getSearchHint(),
+                height: AppSize.control,
                 onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
+                onClear: () => setState(() => _searchQuery = ''),
               ),
             ),
-          ),
-
-          // 3. Filter chips (Tab 0 for Video, Tab 1 for Audio) using AppFilterChip
-          if (_activeTab == 0) _buildVideoFilterChips(),
-          if (_activeTab == 1) _buildAudioFilterChips(),
+            if (_activeTab == 1) _buildAudioFilterChips(),
+          ],
 
           // 4. Main Content List
           Expanded(
@@ -176,61 +146,19 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
           // 5. Import Button Footer (Tab 1, 2) using AppActionButton
           if (_activeTab > 0)
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AppSpace.sm),
               decoration: BoxDecoration(
-                color: c.surfaceDark,
+                color: c.inset,
                 border: Border(top: BorderSide(color: c.border)),
               ),
               child: AppActionButton(
                 icon: Icons.add_circle_outline,
                 label: '+ Thêm ${_getTabName(_activeTab)} từ máy',
-                color: c.primary,
+                color: c.accent,
                 isFullWidth: true,
                 onPressed: () => _handleImportAsset(_getAssetTypeForTab(_activeTab)),
               ),
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVideoFilterChips() {
-    final currentFilter = ref.watch(libraryFilterProvider);
-    return Container(
-      height: 24,
-      margin: const EdgeInsets.fromLTRB(8, 2, 8, 4),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          AppFilterChip(
-            label: 'Tất cả',
-            isSelected: currentFilter == LibraryFilter.all,
-            onTap: () => ref.read(libraryFilterProvider.notifier).state = LibraryFilter.all,
-          ),
-          const SizedBox(width: 4),
-          AppFilterChip(
-            label: '📹 Gốc',
-            isSelected: currentFilter == LibraryFilter.src,
-            onTap: () => ref.read(libraryFilterProvider.notifier).state = LibraryFilter.src,
-          ),
-          const SizedBox(width: 4),
-          AppFilterChip(
-            label: '✂️ Đã cắt',
-            isSelected: currentFilter == LibraryFilter.cut,
-            onTap: () => ref.read(libraryFilterProvider.notifier).state = LibraryFilter.cut,
-          ),
-          const SizedBox(width: 4),
-          AppFilterChip(
-            label: '🥞 Đã ghép',
-            isSelected: currentFilter == LibraryFilter.merge,
-            onTap: () => ref.read(libraryFilterProvider.notifier).state = LibraryFilter.merge,
-          ),
-          const SizedBox(width: 4),
-          AppFilterChip(
-            label: '✨ Đã dịch',
-            isSelected: currentFilter == LibraryFilter.output,
-            onTap: () => ref.read(libraryFilterProvider.notifier).state = LibraryFilter.output,
-          ),
         ],
       ),
     );
@@ -266,48 +194,46 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
   }
 
   Widget _buildVideosList(bool isMergeMode) {
+    final c = context.colors;
+    final t = context.text;
     final videosAsync = ref.watch(projectVideosProvider);
     final selectedVideo = ref.watch(selectedVideoProvider);
-    final currentFilter = ref.watch(libraryFilterProvider);
+    final filteredVideos = ref.watch(filteredProjectVideosProvider);
 
     return videosAsync.when(
-      loading: () => const Center(
-        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary)),
+      loading: () => Center(
+        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.accent)),
       ),
-      error: (e, _) => Center(child: Text('Lỗi: $e', style: const TextStyle(color: AppColors.statusFailed, fontSize: 11))),
-      data: (map) {
-        var all = currentFilter.filterVideos(map);
-
-        if (_searchQuery.isNotEmpty) {
-          all = all.where((v) => v.basename.toLowerCase().contains(_searchQuery)).toList();
-        }
+      error: (e, _) => Center(child: Text('Lỗi: $e', style: t.label.copyWith(color: c.danger))),
+      data: (_) {
+        final all = filteredVideos;
 
         if (all.isEmpty) {
-          return const Center(
-            child: Text('Không có video phù hợp', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+          return Center(
+            child: Text('Không có video phù hợp', style: t.label.copyWith(color: c.textMuted)),
           );
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
           itemCount: all.length,
           itemBuilder: (ctx, idx) {
             final video = all[idx];
             final isCurrent = selectedVideo?.fullPath == video.fullPath;
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 4),
+              margin: const EdgeInsets.only(bottom: AppSpace.xs),
               decoration: BoxDecoration(
-                color: isCurrent ? AppColors.primary.withOpacity(0.12) : AppColors.surfaceDark,
-                borderRadius: BorderRadius.circular(6),
+                color: isCurrent ? c.accent.tint() : c.inset,
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 border: Border.all(
-                  color: isCurrent ? AppColors.primary : AppColors.border,
-                  width: isCurrent ? 1.0 : 0.6,
+                  color: isCurrent ? c.accent : c.border,
+                  width: 1,
                 ),
               ),
               child: ListTile(
                 dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                 leading: SizedBox(
                   width: 54,
                   height: 34,
@@ -315,33 +241,34 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
                     videoPath: video.fullPath,
                     width: 54,
                     height: 34,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                 ),
                 title: Text(
                   video.basename,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: isCurrent ? AppColors.primary : Colors.white,
-                    fontSize: 11,
+                  style: t.label.copyWith(
+                    color: isCurrent ? c.accentText : c.text,
                     fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
                 subtitle: Text(
-                  '${video.category.name.toUpperCase()} • ${TimeFormatUtils.formatFileSize(video.sizeBytes)}',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 10),
+                  '${video.displayFolder} • ${TimeFormatUtils.formatFileSize(video.sizeBytes)}',
+                  style: t.caption.copyWith(color: c.textSecondary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 trailing: isMergeMode
                     ? IconButton(
-                        icon: const Icon(Icons.add_circle, size: 16, color: AppColors.statusCompleted),
+                        icon: Icon(Icons.add_circle_outlined, size: 16, color: c.success),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         tooltip: 'Thêm vào danh sách ghép',
                         onPressed: () => _addVideoToMerge(video),
                       )
                     : (isCurrent
-                        ? const Icon(Icons.check_circle, size: 14, color: AppColors.primary)
+                        ? Icon(Icons.check_circle_outlined, size: 14, color: c.accentText)
                         : null),
                 onTap: () {
                   if (isMergeMode) {
@@ -360,13 +287,14 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
 
   Widget _buildAudioAssetsList() {
     final assetsAsync = ref.watch(assetsLibraryProvider);
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return assetsAsync.when(
       loading: () => Center(
-        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary)),
+        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.accent)),
       ),
-      error: (e, _) => Center(child: Text('Lỗi: $e', style: TextStyle(color: c.statusFailed, fontSize: 11))),
+      error: (e, _) => Center(child: Text('Lỗi: $e', style: t.label.copyWith(color: c.danger))),
       data: (allAssets) {
         var filtered = allAssets.where((a) {
           if (a.type != AssetType.music && a.type != AssetType.sfx) return false;
@@ -386,18 +314,18 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
               children: [
                 Icon(
                   Icons.audio_file_outlined,
-                  size: 24,
+                  size: 20,
                   color: c.textMuted,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.xs),
                 Text(
                   'Chưa có âm thanh',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.xxs),
                 Text(
                   'Bấm nút bên dưới để thêm file',
-                  style: TextStyle(color: c.textMuted, fontSize: 9.5),
+                  style: t.caption.copyWith(color: c.textMuted),
                 ),
               ],
             ),
@@ -405,59 +333,59 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
           itemCount: filtered.length,
           itemBuilder: (ctx, idx) {
             final asset = filtered[idx];
             final isMusic = asset.type == AssetType.music;
             return Container(
-              margin: const EdgeInsets.only(bottom: 4),
+              margin: const EdgeInsets.only(bottom: AppSpace.xs),
               decoration: BoxDecoration(
-                color: c.surfaceDark,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.border, width: 0.8),
+                color: c.inset,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.border, width: 1),
               ),
               child: ListTile(
                 dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 0),
                 leading: Container(
-                  width: 24,
-                  height: 24,
+                  width: AppSize.compact,
+                  height: AppSize.compact,
                   decoration: BoxDecoration(
-                    color: c.surfaceLight,
-                    borderRadius: BorderRadius.circular(4),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                   child: Icon(
-                    isMusic ? Icons.music_note : Icons.mic,
-                    size: 13,
-                    color: isMusic ? c.statusCompleted : c.info,
+                    isMusic ? Icons.music_note_outlined : Icons.mic_outlined,
+                    size: 14,
+                    color: isMusic ? c.success : c.info,
                   ),
                 ),
                 title: Text(
                   asset.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textPrimary, fontSize: 11),
+                  style: t.label.copyWith(color: c.text),
                 ),
                 subtitle: Text(
                   '${isMusic ? 'Nhạc' : 'SFX'} • ${TimeFormatUtils.formatFileSize(asset.sizeBytes)}',
-                  style: TextStyle(color: c.textMuted, fontSize: 9.5),
+                  style: t.caption.copyWith(color: c.textMuted),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AppIconButton(
                       icon: Icons.add_circle_outline,
-                      size: 15,
+                      size: 16,
                       color: c.info,
                       tooltip: 'Chèn vào Timeline',
                       onPressed: () => _useAssetInTimeline(asset),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpace.xs),
                     AppIconButton(
                       icon: Icons.delete_outline,
-                      size: 15,
-                      color: c.statusFailed,
+                      size: 16,
+                      color: c.danger,
                       tooltip: 'Xoá khỏi kho',
                       onPressed: () => _confirmDeleteAsset(asset),
                     ),
@@ -474,13 +402,14 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
 
   Widget _buildAssetsList(AssetType type) {
     final assetsAsync = ref.watch(assetsLibraryProvider);
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return assetsAsync.when(
       loading: () => Center(
-        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.primary)),
+        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.accent)),
       ),
-      error: (e, _) => Center(child: Text('Lỗi: $e', style: TextStyle(color: c.statusFailed, fontSize: 11))),
+      error: (e, _) => Center(child: Text('Lỗi: $e', style: t.label.copyWith(color: c.danger))),
       data: (allAssets) {
         var filtered = allAssets.where((a) => a.type == type).toList();
         if (_searchQuery.isNotEmpty) {
@@ -494,18 +423,18 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
               children: [
                 Icon(
                   type == AssetType.overlay ? Icons.image_not_supported_outlined : Icons.audio_file_outlined,
-                  size: 24,
+                  size: 20,
                   color: c.textMuted,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.xs),
                 Text(
                   'Chưa có ${_getTabName(_activeTab)}',
-                  style: TextStyle(color: c.textSecondary, fontSize: 11),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.xxs),
                 Text(
                   'Bấm nút bên dưới để thêm file',
-                  style: TextStyle(color: c.textMuted, fontSize: 9.5),
+                  style: t.caption.copyWith(color: c.textMuted),
                 ),
               ],
             ),
@@ -513,62 +442,60 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xs),
           itemCount: filtered.length,
           itemBuilder: (ctx, idx) {
             final asset = filtered[idx];
             return Container(
-              margin: const EdgeInsets.only(bottom: 4),
+              margin: const EdgeInsets.only(bottom: AppSpace.xs),
               decoration: BoxDecoration(
-                color: c.surfaceDark,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: c.border, width: 0.8),
+                color: c.inset,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.border, width: 1),
               ),
               child: ListTile(
                 dense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+                contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 0),
                 leading: Container(
-                  width: 24,
-                  height: 24,
+                  width: AppSize.compact,
+                  height: AppSize.compact,
                   decoration: BoxDecoration(
-                    color: c.surfaceLight,
-                    borderRadius: BorderRadius.circular(4),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                   ),
                   child: Icon(
                     type == AssetType.overlay
-                        ? Icons.image
-                        : (type == AssetType.music ? Icons.music_note : Icons.mic),
-                    size: 13,
-                    color: type == AssetType.music
-                        ? c.statusCompleted
-                        : (type == AssetType.sfx ? c.info : c.info),
+                        ? Icons.image_outlined
+                        : (type == AssetType.music ? Icons.music_note_outlined : Icons.mic_outlined),
+                    size: 14,
+                    color: type == AssetType.music ? c.success : c.info,
                   ),
                 ),
                 title: Text(
                   asset.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textPrimary, fontSize: 11),
+                  style: t.label.copyWith(color: c.text),
                 ),
                 subtitle: Text(
                   TimeFormatUtils.formatFileSize(asset.sizeBytes),
-                  style: TextStyle(color: c.textMuted, fontSize: 9.5),
+                  style: t.caption.copyWith(color: c.textMuted),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AppIconButton(
                       icon: Icons.add_circle_outline,
-                      size: 15,
+                      size: 16,
                       color: c.info,
                       tooltip: 'Chèn vào Timeline',
                       onPressed: () => _useAssetInTimeline(asset),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpace.xs),
                     AppIconButton(
                       icon: Icons.delete_outline,
-                      size: 15,
-                      color: c.statusFailed,
+                      size: 16,
+                      color: c.danger,
                       tooltip: 'Xoá khỏi kho',
                       onPressed: () => _confirmDeleteAsset(asset),
                     ),
@@ -584,26 +511,27 @@ class _StudioSidebarWidgetState extends ConsumerState<StudioSidebarWidget> {
   }
 
   void _confirmDeleteAsset(StudioAsset asset) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: c.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(color: c.border),
         ),
-        title: Text('Xác nhận xoá tệp', style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
+        title: Text('Xác nhận xoá tệp', style: t.subtitle),
         content: Text(
           'Bạn có chắc muốn xoá "${asset.name}" khỏi kho tài nguyên không?',
-          style: TextStyle(color: c.textSecondary, fontSize: 11.5),
+          style: t.body.copyWith(color: c.textSecondary),
         ),
         actions: [
           AppButton.ghost(
             label: 'Huỷ',
             onPressed: () => Navigator.pop(ctx),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.xs),
           AppButton.danger(
             label: 'Xoá tệp',
             onPressed: () async {

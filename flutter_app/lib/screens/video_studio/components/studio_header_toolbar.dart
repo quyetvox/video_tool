@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../models/studio_draft.dart';
 import '../../../models/studio_state.dart';
 import '../../../models/video_file.dart';
@@ -43,11 +43,12 @@ class StudioHeaderToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      height: AppSize.bar,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border(bottom: BorderSide(color: c.border)),
@@ -61,55 +62,66 @@ class StudioHeaderToolbar extends StatelessWidget {
                     ? Icons.splitscreen
                     : (toolMode == StudioToolMode.merge ? Icons.layers : Icons.auto_awesome_mosaic)),
             size: 16,
-            color: toolMode == StudioToolMode.cut ? AppColors.statusFailed : AppColors.primary,
+            color: toolMode == StudioToolMode.cut ? c.danger : c.accentText,
           ),
-          const SizedBox(width: 8),
-          Text(
-            'Biên tập & Ghép nối',
-            style: TextStyle(color: c.textSecondary, fontSize: 11.5),
+          const SizedBox(width: AppSpace.sm),
+          Flexible(
+            child: Text(
+              'Biên tập & Ghép nối',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.body.copyWith(color: c.textSecondary),
+            ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 6),
-            child: Text('›', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+            child: Text('›', style: t.body.copyWith(color: c.textMuted)),
           ),
-          Text(
-            toolMode == StudioToolMode.cut
-                ? 'Cắt bỏ rác (Cut)'
-                : (toolMode == StudioToolMode.split
-                    ? 'Chia clip (Split)'
-                    : (toolMode == StudioToolMode.merge ? 'Ghép video (Merge)' : 'Biên tập đa lớp')),
-            style: TextStyle(
-              color: toolMode == StudioToolMode.cut ? AppColors.statusFailed : AppColors.primary,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: Text(
+              toolMode == StudioToolMode.cut
+                  ? 'Cắt bỏ rác (Cut)'
+                  : (toolMode == StudioToolMode.split
+                      ? 'Chia clip (Split)'
+                      : (toolMode == StudioToolMode.merge ? 'Ghép video (Merge)' : 'Biên tập đa lớp')),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.bodyStrong.copyWith(
+                color: toolMode == StudioToolMode.cut ? c.danger : c.accentText,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
 
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpace.md),
 
           // Active Video Switcher pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: AppColors.primary.withOpacity(0.35)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.movie_outlined, size: 12, color: AppColors.primary),
-                const SizedBox(width: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(
-                    selectedVideo?.basename ?? 'Chọn video từ sidebar',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w500),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+              decoration: BoxDecoration(
+                color: c.accent.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.accent.tint(0.28)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.movie_outlined, size: 12, color: c.accentText),
+                  const SizedBox(width: AppSpace.xs),
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Text(
+                        selectedVideo?.basename ?? 'Chọn video từ sidebar',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.label.copyWith(color: c.text),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
 
@@ -118,48 +130,47 @@ class StudioHeaderToolbar extends StatelessWidget {
           // Undo / Redo using AppIconButton
           AppIconButton(
             icon: Icons.undo,
-            color: canUndo ? c.textPrimary : c.textMuted,
+            color: canUndo ? c.text : c.textMuted,
             tooltip: 'Hoàn tác (Ctrl+Z)',
             onPressed: canUndo ? onUndo : null,
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: AppSpace.xxs),
           AppIconButton(
             icon: Icons.redo,
-            color: canRedo ? c.textPrimary : c.textMuted,
+            color: canRedo ? c.text : c.textMuted,
             tooltip: 'Làm lại (Ctrl+Shift+Z)',
             onPressed: canRedo ? onRedo : null,
           ),
 
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.sm),
 
           // 💾 Save Draft Button
-          AppButton.outlined(
+          AppButton.secondary(
             icon: Icons.save_outlined,
             label: activeDraft != null ? '💾 Lưu (${activeDraft!.name})' : 'Lưu nháp',
-            fontSize: 10.5,
+            fontSize: 11,
             onPressed: onSaveDraft,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.xs),
 
           // 📂 Drafts Switcher Button
           AppButton(
-            variant: availableDrafts.isNotEmpty ? AppButtonVariant.secondary : AppButtonVariant.outlined,
+            variant: availableDrafts.isNotEmpty ? AppButtonVariant.secondary : AppButtonVariant.ghost,
             icon: Icons.folder_open_rounded,
             label: 'Bản nháp (${availableDrafts.length}) ▾',
-            fontSize: 10.5,
+            fontSize: 11,
             onPressed: onShowDraftsMenu,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.xs),
 
           // 🗑️ Clear Session Button
-          AppButton(
-            variant: AppButtonVariant.outlined,
+          AppButton.ghost(
             icon: Icons.refresh_rounded,
             label: 'Làm mới',
-            fontSize: 10.5,
+            fontSize: 11,
             onPressed: onClearSession,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.sm),
 
           // Master Export CTA Button
           AppButton.primary(
@@ -174,7 +185,7 @@ class StudioHeaderToolbar extends StatelessWidget {
                     : (toolMode == StudioToolMode.split
                         ? 'Xuất các đoạn chia'
                         : (toolMode == StudioToolMode.composite ? 'Xuất Video Đa Lớp' : 'Ghép & Xuất video'))),
-            fontSize: 11.0,
+            fontSize: 11,
             onPressed: isProcessing ? null : onExport,
           ),
         ],

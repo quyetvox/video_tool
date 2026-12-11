@@ -54,13 +54,25 @@ class Plugin(ASRBase):
 
         try:
             import whisper
+            from engine.cli.worker_daemon import get_model_cache
 
+            cache = get_model_cache()
             try:
-                model = whisper.load_model(selected_model, device=device)
+                model = cache.get_or_load(
+                    "whisper",
+                    selected_model,
+                    device,
+                    lambda: whisper.load_model(selected_model, device=device),
+                )
             except Exception as e_load:
                 if selected_model != "base":
                     print(f"[ASR Windows] Model '{selected_model}' unavailable ({e_load}). Falling back to 'base'...")
-                    model = whisper.load_model("base", device=device)
+                    model = cache.get_or_load(
+                        "whisper",
+                        "base",
+                        device,
+                        lambda: whisper.load_model("base", device=device),
+                    )
                 else:
                     raise
 

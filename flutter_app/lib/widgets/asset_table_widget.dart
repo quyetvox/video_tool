@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:io';
-import '../core/app_colors.dart';
+import '../core/library_filter_state.dart';
 import '../core/thumbnail_service.dart';
 import '../models/video_file.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_typography.dart';
+import '../theme/tokens.dart';
 import '../utils/time_format_utils.dart';
+import 'app_kit.dart';
+import 'library_filter_bar.dart';
 import 'video_thumbnail_widget.dart';
 
-class AssetTableWidget extends StatefulWidget {
+class AssetTableWidget extends ConsumerStatefulWidget {
   final List<VideoFile> files;
   final VideoFile? selectedFile;
   final Function(VideoFile file) onSelectFile;
@@ -24,6 +30,7 @@ class AssetTableWidget extends StatefulWidget {
   final Function(List<VideoFile> selectedFiles)? onBatchOffload;
   final Function(List<VideoFile> selectedFiles)? onBatchDelete;
   final VoidCallback? onImportFile;
+  final bool showFilterBar;
 
   const AssetTableWidget({
     super.key,
@@ -44,18 +51,18 @@ class AssetTableWidget extends StatefulWidget {
     this.onImportFile,
     this.externalSelectedPaths,
     this.onSelectionChanged,
+    this.showFilterBar = true,
   });
 
   final Set<String>? externalSelectedPaths;
   final ValueChanged<Set<String>>? onSelectionChanged;
 
   @override
-  State<AssetTableWidget> createState() => _AssetTableWidgetState();
+  ConsumerState<AssetTableWidget> createState() => _AssetTableWidgetState();
 }
 
-class _AssetTableWidgetState extends State<AssetTableWidget> {
+class _AssetTableWidgetState extends ConsumerState<AssetTableWidget> {
   bool _isGridView = false;
-  String _searchQuery = '';
   final Set<String> _selectedPaths = {};
 
   @override
@@ -94,10 +101,25 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
+    final activeFilter = ref.watch(activeProjectFilterProvider);
     final filtered = widget.files.where((f) {
-      if (_searchQuery.trim().isEmpty) return true;
-      return f.basename.toLowerCase().contains(_searchQuery.toLowerCase().trim());
+      final rawFolder = activeFilter.folderPath?.trim();
+      if (rawFolder != null && rawFolder.isNotEmpty) {
+        final targetFolder = rawFolder.replaceAll('\\', '/');
+        final matchesFolder = f.folderRelPath == targetFolder ||
+            (activeFilter.includeSubfolders &&
+                f.folderRelPath.startsWith('$targetFolder/'));
+        if (!matchesFolder) return false;
+      }
+      final q = activeFilter.searchQuery.trim().toLowerCase();
+      if (q.isNotEmpty) {
+        final matchesQuery = f.basename.toLowerCase().contains(q) ||
+            f.folderRelPath.toLowerCase().contains(q);
+        if (!matchesQuery) return false;
+      }
+      return true;
     }).toList();
 
     final allSelected = filtered.isNotEmpty && _selectedPaths.length == filtered.length;
@@ -111,68 +133,32 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
         children: [
           // ── HEADER TOOLBAR ──
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             child: Row(
               children: [
                 Text(
-                  'Tài sản (${widget.files.length})',
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  'Tài sản (${filtered.length})',
+                  style: t.title,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 IconButton(
-                  icon: Icon(Icons.refresh, size: 16, color: c.textSecondary),
+                  icon: Icon(Icons.refresh_outlined, size: 16, color: c.textSecondary),
                   tooltip: 'Làm mới danh sách',
                   onPressed: widget.onRefresh,
                 ),
                 if (widget.onImportFile != null) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpace.xs),
                   IconButton(
-                    icon: Icon(Icons.file_upload_outlined, size: 17, color: c.primary),
+                    icon: Icon(Icons.file_upload_outlined, size: 16, color: c.accentText),
                     tooltip: 'Nhập Tệp vào dự án (.mp4, .mp3, .wav, .txt, .md)',
                     onPressed: widget.onImportFile,
                   ),
                 ],
                 const Spacer(),
 
-                // Search Box
-                SizedBox(
-                  width: 200,
-                  height: 32,
-                  child: TextField(
-                    style: TextStyle(fontSize: 12, color: c.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'Tìm kiếm video...',
-                      hintStyle: TextStyle(color: c.textMuted, fontSize: 11.5),
-                      prefixIcon: Icon(Icons.search, size: 14, color: c.textMuted),
-                      contentPadding: EdgeInsets.zero,
-                      filled: true,
-                      fillColor: c.surfaceDark,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(6),
-                        borderSide: BorderSide(color: c.border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(6),
-                        borderSide: BorderSide(color: c.border),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(6),
-                        borderSide: BorderSide(color: c.primary),
-                      ),
-                    ),
-                    onChanged: (val) => setState(() => _searchQuery = val),
-                  ),
-                ),
-
-                const SizedBox(width: 8),
-
                 // View Toggle (Table / Grid)
                 IconButton(
-                  icon: Icon(_isGridView ? Icons.view_list : Icons.grid_view, size: 17, color: c.textSecondary),
+                  icon: Icon(_isGridView ? Icons.view_list_outlined : Icons.grid_view_outlined, size: 16, color: c.textSecondary),
                   tooltip: _isGridView ? 'Chuyển sang dạng Bảng' : 'Chuyển sang dạng Lưới',
                   onPressed: () => setState(() => _isGridView = !_isGridView),
                 ),
@@ -180,13 +166,25 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
             ),
           ),
 
+          if (widget.showFilterBar)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(AppSpace.md, 0, AppSpace.md, AppSpace.sm),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: LibraryFilterBar(
+                  showSearch: true,
+                  padding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+
           // ── MAIN TABLE / GALLERY ──
           Expanded(
             child: filtered.isEmpty
-                ? const Center(
+                ? Center(
                     child: Text(
                       'Không tìm thấy video nào trong thư mục này',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                      style: t.body.copyWith(color: c.textMuted),
                     ),
                   )
                 : _isGridView
@@ -197,30 +195,30 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
           // ── FLOATING BATCH ACTIONS BAR ──
           if (_selectedPaths.isNotEmpty)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceDark,
-                border: Border(top: BorderSide(color: AppColors.border)),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
+              decoration: BoxDecoration(
+                color: c.inset,
+                border: Border(top: BorderSide(color: c.border)),
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryMuted,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: AppColors.primary.withOpacity(0.4)),
+                      color: c.accent.tint(),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
+                      border: Border.all(color: c.accent.tint(0.28)),
                     ),
                     child: Text(
                       '${_selectedPaths.length} video đã chọn',
-                      style: const TextStyle(color: AppColors.primary, fontSize: 11.5, fontWeight: FontWeight.bold),
+                      style: t.label.copyWith(color: c.accentText, fontWeight: FontWeight.w600),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), minimumSize: Size.zero),
-                    icon: const Icon(Icons.close, size: 12, color: AppColors.textSecondary),
-                    label: const Text('Bỏ chọn', style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5)),
+                  const SizedBox(width: AppSpace.sm),
+                  AppButton.ghost(
+                    icon: Icons.close_outlined,
+                    label: 'Bỏ chọn',
+                    height: AppSize.control,
                     onPressed: () => _setSelection(() => _selectedPaths.clear()),
                   ),
 
@@ -228,74 +226,86 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
 
                   // 1. Dịch Voice (N)
                   _buildBatchActionButton(
-                    icon: Icons.mic,
+                    c: c,
+                    t: t,
+                    icon: Icons.mic_outlined,
                     label: 'Dịch Voice (${_selectedPaths.length})',
-                    color: AppColors.statusCompleted,
+                    color: c.success,
                     onTap: () {
                       final selected = List<VideoFile>.from(selectedVideoFiles);
                       _setSelection(() => _selectedPaths.clear());
                       widget.onBatchTranslateVoice?.call(selected);
                     },
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
 
                   // 2. Dịch Sub (N)
                   _buildBatchActionButton(
-                    icon: Icons.subtitles,
+                    c: c,
+                    t: t,
+                    icon: Icons.subtitles_outlined,
                     label: 'Dịch Sub (${_selectedPaths.length})',
-                    color: AppColors.primary,
+                    color: c.accentText,
                     onTap: () {
                       final selected = List<VideoFile>.from(selectedVideoFiles);
                       _setSelection(() => _selectedPaths.clear());
                       widget.onBatchTranslateSub?.call(selected);
                     },
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
 
                   // 3. Upload Cloud
                   _buildBatchActionButton(
-                    icon: Icons.cloud_upload,
+                    c: c,
+                    t: t,
+                    icon: Icons.cloud_upload_outlined,
                     label: 'Upload Cloud (${_selectedPaths.length})',
-                    color: AppColors.info,
+                    color: c.info,
                     onTap: () {
                       final selected = List<VideoFile>.from(selectedVideoFiles);
                       _setSelection(() => _selectedPaths.clear());
                       widget.onBatchUploadCloud?.call(selected);
                     },
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
 
                   // 4. Download Cloud
                   _buildBatchActionButton(
-                    icon: Icons.cloud_download,
+                    c: c,
+                    t: t,
+                    icon: Icons.cloud_download_outlined,
                     label: 'Download (${_selectedPaths.length})',
-                    color: const Color(0xFF22D3EE),
+                    color: c.trackSubtitle,
                     onTap: () {
                       final selected = List<VideoFile>.from(selectedVideoFiles);
                       _setSelection(() => _selectedPaths.clear());
                       widget.onBatchSyncDown?.call(selected);
                     },
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
 
                   // 5. Offload SSD
                   _buildBatchActionButton(
-                    icon: Icons.cleaning_services,
+                    c: c,
+                    t: t,
+                    icon: Icons.cleaning_services_outlined,
                     label: 'Offload SSD (${_selectedPaths.length})',
-                    color: const Color(0xFFF97316),
+                    color: c.warning,
                     onTap: () {
                       final selected = List<VideoFile>.from(selectedVideoFiles);
                       _setSelection(() => _selectedPaths.clear());
                       widget.onBatchOffload?.call(selected);
                     },
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
 
                   // 6. Delete All
                   _buildBatchActionButton(
-                    icon: Icons.delete_forever,
+                    c: c,
+                    t: t,
+                    icon: Icons.delete_forever_outlined,
                     label: 'Xóa (${_selectedPaths.length})',
-                    color: AppColors.statusFailed,
+                    color: c.danger,
                     onTap: () {
                       final selected = List<VideoFile>.from(selectedVideoFiles);
                       setState(() => _selectedPaths.clear());
@@ -312,14 +322,15 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
 
   /// Modern List Gallery View strictly matching Image 2
   Widget _buildGalleryListView(List<VideoFile> filtered, bool allSelected) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return ListView.builder(
       itemCount: filtered.length + 1,
       itemBuilder: (ctx, idx) {
         if (idx == 0) {
           // Table Header
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
               color: c.surface,
               border: Border(bottom: BorderSide(color: c.border)),
@@ -330,10 +341,10 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                   width: 22,
                   child: Checkbox(
                     value: allSelected,
-                    activeColor: c.primary,
-                    checkColor: c.primaryText,
+                    activeColor: c.accent,
+                    checkColor: c.onAccent,
                     side: BorderSide(color: c.textMuted, width: 1),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.chip)),
                     onChanged: (val) {
                       _setSelection(() {
                         if (val == true) {
@@ -345,22 +356,22 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   flex: 7,
-                  child: Text('Name', style: TextStyle(color: c.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
+                  child: Text('Name', style: t.label.copyWith(color: c.textSecondary)),
                 ),
                 Expanded(
                   flex: 3,
-                  child: Text('Status', style: TextStyle(color: c.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
+                  child: Text('Status', style: t.label.copyWith(color: c.textSecondary)),
                 ),
                 SizedBox(
                   width: 65,
-                  child: Text('Duration', style: TextStyle(color: c.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
+                  child: Text('Duration', style: t.label.copyWith(color: c.textSecondary)),
                 ),
                 SizedBox(
                   width: 75,
-                  child: Text('Updated', style: TextStyle(color: c.textSecondary, fontSize: 11, fontWeight: FontWeight.w500)),
+                  child: Text('Updated', style: t.label.copyWith(color: c.textSecondary)),
                 ),
                 const SizedBox(width: 36),
               ],
@@ -382,12 +393,18 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
 
         return InkWell(
           onTap: () => widget.onSelectFile(file),
-          hoverColor: c.surfaceLight.withOpacity(0.5),
+          hoverColor: c.surfaceRaised.tint(0.5),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
-              color: isSelected ? c.surfaceLight : Colors.transparent,
-              border: Border(bottom: BorderSide(color: c.border, width: 0.5)),
+              color: isSelected ? c.surfaceRaised : Colors.transparent,
+              border: Border(
+                bottom: BorderSide(color: c.border, width: 1),
+                left: BorderSide(
+                  color: isSelected ? c.accent : Colors.transparent,
+                  width: 2,
+                ),
+              ),
             ),
             child: Row(
               children: [
@@ -396,10 +413,10 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                   width: 22,
                   child: Checkbox(
                     value: isChecked,
-                    activeColor: c.primary,
-                    checkColor: c.primaryText,
+                    activeColor: c.accent,
+                    checkColor: c.onAccent,
                     side: BorderSide(color: c.textMuted, width: 1),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.chip)),
                     onChanged: (val) {
                       _setSelection(() {
                         if (val == true) {
@@ -411,7 +428,7 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.sm),
 
                 // 2. Name Column (flex: 7) - Thumbnail + Title + Subtitle Specs
                 Expanded(
@@ -424,12 +441,12 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                           width: 88,
                           height: 50,
                           decoration: BoxDecoration(
-                            color: c.surfaceDark,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: c.primary.withOpacity(0.3)),
+                            color: c.inset,
+                            borderRadius: BorderRadius.circular(AppRadius.control),
+                            border: Border.all(color: c.accent.tint(0.28)),
                           ),
                           child: Center(
-                            child: Icon(Icons.description_outlined, color: c.primary, size: 24),
+                            child: Icon(Icons.description_outlined, color: c.accentText, size: 20),
                           ),
                         )
                       else if (file.isAudio)
@@ -437,17 +454,17 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                           width: 88,
                           height: 50,
                           decoration: BoxDecoration(
-                            color: c.surfaceDark,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: Colors.orangeAccent.withOpacity(0.3)),
+                            color: c.inset,
+                            borderRadius: BorderRadius.circular(AppRadius.control),
+                            border: Border.all(color: c.warning.tint(0.28)),
                           ),
-                          child: const Center(
-                            child: Icon(Icons.audiotrack_outlined, color: Colors.orangeAccent, size: 24),
+                          child: Center(
+                            child: Icon(Icons.audiotrack_outlined, color: c.warning, size: 20),
                           ),
                         )
                       else
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(AppRadius.control),
                           child: SizedBox(
                             width: 88,
                             height: 50,
@@ -455,11 +472,11 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                               videoPath: file.fullPath,
                               width: 88,
                               height: 50,
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(AppRadius.control),
                             ),
                           ),
                         ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpace.md),
 
                       // Text Block
                       Expanded(
@@ -469,22 +486,19 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                           children: [
                             Text(
                               file.basename,
-                              style: TextStyle(
-                                fontSize: 12,
+                              style: t.body.copyWith(
                                 fontWeight: FontWeight.w500,
-                                color: isSelected ? c.primary : c.textPrimary,
+                                color: isSelected ? c.accentText : c.text,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 3),
+                            const SizedBox(height: AppSpace.xxs),
                             Text(
-                              '${file.category.name.toUpperCase()} • ${TimeFormatUtils.formatFileSize(file.sizeBytes)}',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: c.textMuted,
-                                fontWeight: FontWeight.w400,
-                              ),
+                              '${file.displayFolder} • ${TimeFormatUtils.formatFileSize(file.sizeBytes)}',
+                              style: t.caption.copyWith(color: c.textMuted),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
@@ -498,7 +512,7 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                   flex: 3,
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: _buildStatusPill(file, isRunning),
+                    child: _buildStatusPill(c, t, file, isRunning),
                   ),
                 ),
 
@@ -511,11 +525,7 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                       final durFormatted = ThumbnailService.formatDuration(durSec);
                       return Text(
                         durFormatted,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w400,
-                        ),
+                        style: t.mono(size: 11, color: c.textSecondary),
                       );
                     },
                   ),
@@ -526,11 +536,7 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                   width: 75,
                   child: Text(
                     updatedAgo,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w400,
-                    ),
+                    style: t.label.copyWith(color: c.textMuted),
                   ),
                 ),
 
@@ -538,12 +544,13 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                 SizedBox(
                   width: 36,
                   child: PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, size: 16, color: AppColors.textSecondary),
+                    icon: Icon(Icons.more_vert_outlined, size: 16, color: c.textSecondary),
+                    tooltip: 'Thao tác tệp',
                     offset: const Offset(0, 32),
-                    color: AppColors.surfaceLight,
+                    color: c.surface,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      side: const BorderSide(color: AppColors.border),
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      side: BorderSide(color: c.border),
                     ),
                     onSelected: (action) {
                       if (action == 'rename') {
@@ -555,53 +562,53 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                       } else if (action == 'copy_path') {
                         Clipboard.setData(ClipboardData(text: file.fullPath));
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('📋 Đã sao chép đường dẫn file!'),
-                            backgroundColor: AppColors.statusCompleted,
-                            duration: Duration(seconds: 1),
+                          SnackBar(
+                            content: const Text('📋 Đã sao chép đường dẫn file!'),
+                            backgroundColor: c.success,
+                            duration: const Duration(seconds: 1),
                           ),
                         );
                       }
                     },
                     itemBuilder: (ctx) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'rename',
                         child: Row(
                           children: [
-                            Icon(Icons.drive_file_rename_outline, size: 14, color: AppColors.textSecondary),
-                            SizedBox(width: 8),
-                            Text('Đổi Tên Video', style: TextStyle(color: Colors.white, fontSize: 11.5)),
+                            Icon(Icons.drive_file_rename_outline, size: 14, color: c.textSecondary),
+                            const SizedBox(width: AppSpace.sm),
+                            Text('Đổi Tên Video', style: t.body),
                           ],
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'trim',
                         child: Row(
                           children: [
-                            Icon(Icons.content_cut, size: 14, color: AppColors.primary),
-                            SizedBox(width: 8),
-                            Text('Cắt Video (Trimmer)', style: TextStyle(color: Colors.white, fontSize: 11.5)),
+                            Icon(Icons.content_cut_outlined, size: 14, color: c.accentText),
+                            const SizedBox(width: AppSpace.sm),
+                            Text('Cắt Video (Trimmer)', style: t.body),
                           ],
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'copy_path',
                         child: Row(
                           children: [
-                            Icon(Icons.copy, size: 14, color: AppColors.info),
-                            SizedBox(width: 8),
-                            Text('Sao Chép Đường Dẫn', style: TextStyle(color: Colors.white, fontSize: 11.5)),
+                            Icon(Icons.copy_outlined, size: 14, color: c.info),
+                            const SizedBox(width: AppSpace.sm),
+                            Text('Sao Chép Đường Dẫn', style: t.body),
                           ],
                         ),
                       ),
                       const PopupMenuDivider(height: 1),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'delete',
                         child: Row(
                           children: [
-                            Icon(Icons.delete_outline, size: 14, color: AppColors.statusFailed),
-                            SizedBox(width: 8),
-                            Text('Xóa Vĩnh Viễn', style: TextStyle(color: AppColors.statusFailed, fontSize: 11.5)),
+                            Icon(Icons.delete_outline, size: 14, color: c.danger),
+                            const SizedBox(width: AppSpace.sm),
+                            Text('Xóa Vĩnh Viễn', style: t.body.copyWith(color: c.danger)),
                           ],
                         ),
                       ),
@@ -617,30 +624,27 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
   }
 
   /// Status Pill Widget according to Image 2 design
-  Widget _buildStatusPill(VideoFile file, bool isRunning) {
+  Widget _buildStatusPill(AppThemeColors c, AppText t, VideoFile file, bool isRunning) {
     if (isRunning) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
         decoration: BoxDecoration(
-          color: AppColors.statusProcessingBg,
-          borderRadius: BorderRadius.circular(5),
+          color: c.warning.tint(),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          border: Border.all(color: c.warning.tint(0.28)),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
               width: 8,
               height: 8,
-              child: CircularProgressIndicator(strokeWidth: 1.2, color: AppColors.statusProcessing),
+              child: CircularProgressIndicator(strokeWidth: 1.5, color: c.warning),
             ),
-            SizedBox(width: 5),
+            const SizedBox(width: AppSpace.xs),
             Text(
               'Processing',
-              style: TextStyle(
-                color: AppColors.statusProcessing,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
-              ),
+              style: t.label.copyWith(color: c.warning),
             ),
           ],
         ),
@@ -649,48 +653,44 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
 
     if (file.category == VideoCategory.output) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
         decoration: BoxDecoration(
-          color: AppColors.statusCompletedBg,
-          borderRadius: BorderRadius.circular(5),
+          color: c.success.tint(),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          border: Border.all(color: c.success.tint(0.28)),
         ),
-        child: const Text(
+        child: Text(
           'Completed',
-          style: TextStyle(
-            color: AppColors.statusCompleted,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w500,
-          ),
+          style: t.label.copyWith(color: c.success),
         ),
       );
     }
 
     // Default Ready status
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
       decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(5),
+        color: c.surfaceRaised,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
+        border: Border.all(color: c.border),
       ),
-      child: const Text(
+      child: Text(
         'Ready',
-        style: TextStyle(
-          color: AppColors.statusCompleted,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w500,
-        ),
+        style: t.label.copyWith(color: c.success),
       ),
     );
   }
 
   Widget _buildGridView(List<VideoFile> filtered) {
+    final c = context.colors;
+    final t = context.text;
     return GridView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
         childAspectRatio: 1.35,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        crossAxisSpacing: AppSpace.md,
+        mainAxisSpacing: AppSpace.md,
       ),
       itemCount: filtered.length,
       itemBuilder: (ctx, idx) {
@@ -699,18 +699,15 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
 
         return InkWell(
           onTap: () => widget.onSelectFile(file),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           child: Container(
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.surfaceLight : AppColors.surfaceDark,
-              borderRadius: BorderRadius.circular(8),
+              color: isSelected ? c.surfaceRaised : c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(
-                color: isSelected ? AppColors.primary : AppColors.border,
-                width: isSelected ? 1.5 : 1,
+                color: isSelected ? c.accent : c.border,
+                width: 1,
               ),
-              boxShadow: const [
-                BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2)),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,26 +716,26 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                 Expanded(
                   child: file.isText
                       ? Container(
-                          decoration: const BoxDecoration(
-                            color: AppColors.surfaceLight,
-                            borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
+                          decoration: BoxDecoration(
+                            color: c.surfaceRaised,
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
                           ),
-                          child: const Center(
-                            child: Icon(Icons.description_outlined, color: AppColors.primary, size: 36),
+                          child: Center(
+                            child: Icon(Icons.description_outlined, color: c.accentText, size: 20),
                           ),
                         )
                       : file.isAudio
                           ? Container(
-                              decoration: const BoxDecoration(
-                                color: AppColors.surfaceLight,
-                                borderRadius: BorderRadius.vertical(top: Radius.circular(7)),
+                              decoration: BoxDecoration(
+                                color: c.surfaceRaised,
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
                               ),
-                              child: const Center(
-                                child: Icon(Icons.audiotrack_outlined, color: Colors.orangeAccent, size: 36),
+                              child: Center(
+                                child: Icon(Icons.audiotrack_outlined, color: c.warning, size: 20),
                               ),
                             )
                           : ClipRRect(
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
                               child: VideoThumbnailWidget(
                                 videoPath: file.fullPath,
                                 showDuration: true,
@@ -749,38 +746,40 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
 
                 // Video Info
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.sm),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         file.basename,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isSelected ? AppColors.primary : Colors.white,
-                          fontWeight: FontWeight.w600,
+                        style: t.bodyStrong.copyWith(
+                          color: isSelected ? c.accentText : c.text,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpace.xs),
                       Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceLight,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: Text(
-                              file.category.name.toUpperCase(),
-                              style: const TextStyle(fontSize: 9, color: AppColors.textSecondary, fontWeight: FontWeight.bold),
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                              decoration: BoxDecoration(
+                                color: c.surfaceRaised,
+                                borderRadius: BorderRadius.circular(AppRadius.chip),
+                              ),
+                              child: Text(
+                                file.displayFolder,
+                                style: t.caption.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: AppSpace.xs),
                           Text(
                             TimeFormatUtils.formatFileSize(file.sizeBytes),
-                            style: const TextStyle(fontSize: 10.5, color: AppColors.textMuted),
+                            style: t.label.copyWith(color: c.textMuted),
                           ),
                           const Spacer(),
                           ValueListenableBuilder<double?>(
@@ -789,12 +788,7 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
                               final durStr = ThumbnailService.formatDuration(durSec);
                               return Text(
                                 durStr,
-                                style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 10.5,
-                                  color: AppColors.textLight,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                                style: t.mono(size: 11, color: c.text, weight: FontWeight.w500),
                               );
                             },
                           ),
@@ -812,6 +806,8 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
   }
 
   Widget _buildBatchActionButton({
+    required AppThemeColors c,
+    required AppText t,
     required IconData icon,
     required String label,
     required Color color,
@@ -819,26 +815,22 @@ class _AssetTableWidgetState extends State<AssetTableWidget> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppRadius.control),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
         decoration: BoxDecoration(
-          color: AppColors.surfaceLight,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: color.withOpacity(0.4), width: 1.0),
+          color: c.surfaceRaised,
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          border: Border.all(color: color.tint(0.28), width: 1.0),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 5),
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: AppSpace.xs),
             Text(
               label,
-              style: TextStyle(
-                color: color,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-              ),
+              style: t.label.copyWith(color: color, fontWeight: FontWeight.w600),
             ),
           ],
         ),

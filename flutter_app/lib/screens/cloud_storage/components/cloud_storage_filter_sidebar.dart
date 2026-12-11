@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/app_colors.dart';
 import '../../../core/cloud_storage_state.dart';
+import '../../../theme/app_theme.dart';
 
 /// Left sidebar for Cloud Storage with bucket metadata, filter dropdowns, and quick actions.
 class CloudStorageFilterSidebar extends ConsumerWidget {
@@ -24,32 +24,31 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final t = context.text;
+
     return ListView(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpace.sm),
       children: [
         // 1. Storage Bucket Card
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: AppColors.surfaceDark,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: AppColors.border, width: 0.8),
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.control),
+            border: Border.all(color: c.border, width: 1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.storage, size: 13.5, color: AppColors.primary),
-                  const SizedBox(width: 6),
+                  Icon(Icons.storage_outlined, size: 14, color: c.accentText),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Text(
                       state.bucketName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: t.label.copyWith(color: c.text, fontWeight: FontWeight.w600),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -58,43 +57,42 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
                     height: 6,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: state.isConnected
-                          ? AppColors.statusCompleted
-                          : AppColors.statusFailed,
+                      color: state.isConnected ? c.success : c.danger,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 'Thư mục gốc: ${state.basePrefix}',
-                style: const TextStyle(color: AppColors.textMuted, fontSize: 9.5),
+                style: t.caption.copyWith(color: c.textMuted),
               ),
-              const SizedBox(height: 2),
-              const Text(
+              const SizedBox(height: AppSpace.xxs),
+              Text(
                 'Vị trí: asia-southeast1',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 9.5),
+                style: t.caption.copyWith(color: c.textMuted),
               ),
             ],
           ),
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpace.md),
 
         // 2. Filters Section Header
-        const Text(
+        Text(
           'BỘ LỌC',
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 10,
+          style: t.caption.copyWith(
+            color: c.textSecondary,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+            letterSpacing: 0.6,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         // Filter: Loại tệp
         _buildFilterDropdown(
+          c: c,
+          t: t,
           label: 'Loại tệp',
           value: state.filterType,
           items: const [
@@ -108,10 +106,12 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
           onChanged: (v) => notifier.setFilterType(v ?? 'all'),
         ),
 
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
 
         // Filter: Trạng thái
         _buildFilterDropdown(
+          c: c,
+          t: t,
           label: 'Trạng thái',
           value: state.filterStatus,
           items: const [
@@ -124,10 +124,12 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
           onChanged: (v) => notifier.setFilterStatus(v ?? 'all'),
         ),
 
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
 
         // Filter: Kích thước
         _buildFilterDropdown(
+          c: c,
+          t: t,
           label: 'Kích thước',
           value: state.filterSize,
           items: const [
@@ -140,10 +142,12 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
           onChanged: (v) => notifier.setFilterSize(v ?? 'all'),
         ),
 
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.xs),
 
         // Filter: Ngày tải lên
         _buildFilterDropdown(
+          c: c,
+          t: t,
           label: 'Ngày tải lên',
           value: state.filterDate,
           items: const [
@@ -155,77 +159,82 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
           onChanged: (v) => notifier.setFilterDate(v ?? 'all'),
         ),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         // Reset Filter Button
         InkWell(
           onTap: () => notifier.resetFilters(),
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
           child: Container(
-            height: 26,
+            height: AppSize.control,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: AppColors.surfaceDark,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: AppColors.border, width: 0.8),
+              color: c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              border: Border.all(color: c.border, width: 1),
             ),
-            child: const Text(
+            child: Text(
               'Đặt lại bộ lọc',
-              style: TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w500,
-              ),
+              style: t.label.copyWith(color: c.textSecondary),
             ),
           ),
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpace.lg),
 
         // 3. Quick Actions Header
-        const Text(
+        Text(
           'HÀNH ĐỘNG NHANH',
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 10,
+          style: t.caption.copyWith(
+            color: c.textSecondary,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+            letterSpacing: 0.6,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.sm),
 
         _buildQuickActionButton(
-          icon: Icons.create_new_folder,
+          c: c,
+          t: t,
+          icon: Icons.create_new_folder_outlined,
           label: 'Tạo folder mới',
-          iconColor: AppColors.primary,
+          iconColor: c.accentText,
           onTap: onCreateFolder,
         ),
 
         _buildQuickActionButton(
-          icon: Icons.cloud_upload,
+          c: c,
+          t: t,
+          icon: Icons.cloud_upload_outlined,
           label: 'Đẩy dự án lên GCS (Sync-Up)',
-          iconColor: AppColors.primary,
+          iconColor: c.accentText,
           onTap: onSyncUpProject,
         ),
 
         _buildQuickActionButton(
-          icon: Icons.cloud_download,
+          c: c,
+          t: t,
+          icon: Icons.cloud_download_outlined,
           label: 'Kéo dự án về Local (Sync-Down)',
-          iconColor: const Color(0xFF60A5FA),
+          iconColor: c.info,
           onTap: onSyncDownProject,
         ),
 
         _buildQuickActionButton(
-          icon: Icons.cleaning_services,
+          c: c,
+          t: t,
+          icon: Icons.cleaning_services_outlined,
           label: 'Giải phóng bộ nhớ SSD',
-          iconColor: const Color(0xFFFBBF24),
+          iconColor: c.warning,
           onTap: onOffloadProject,
         ),
 
         _buildQuickActionButton(
-          icon: Icons.refresh,
+          c: c,
+          t: t,
+          icon: Icons.refresh_rounded,
           label: 'Làm mới danh mục',
-          iconColor: AppColors.statusCompleted,
+          iconColor: c.success,
           onTap: () => notifier.refreshCurrent(),
         ),
       ],
@@ -233,6 +242,8 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
   }
 
   Widget _buildFilterDropdown({
+    required AppThemeColors c,
+    required AppText t,
     required String label,
     required String value,
     required List<DropdownMenuItem<String>> items,
@@ -243,28 +254,24 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textMuted,
-            fontSize: 10,
-            fontWeight: FontWeight.w500,
-          ),
+          style: t.caption.copyWith(color: c.textMuted),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: AppSpace.xxs),
         Container(
-          height: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          height: AppSize.control,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
           decoration: BoxDecoration(
-            color: AppColors.surfaceDark,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: AppColors.border, width: 0.8),
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: c.border, width: 1),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: value,
               isExpanded: true,
-              dropdownColor: AppColors.surfaceLight,
-              style: const TextStyle(color: Colors.white, fontSize: 10.5),
-              icon: const Icon(Icons.arrow_drop_down, size: 14, color: AppColors.textSecondary),
+              dropdownColor: c.surfaceRaised,
+              style: t.label.copyWith(color: c.text),
+              icon: Icon(Icons.arrow_drop_down_rounded, size: 14, color: c.textSecondary),
               items: items,
               onChanged: onChanged,
             ),
@@ -275,36 +282,34 @@ class CloudStorageFilterSidebar extends ConsumerWidget {
   }
 
   Widget _buildQuickActionButton({
+    required AppThemeColors c,
+    required AppText t,
     required IconData icon,
     required String label,
     required VoidCallback onTap,
-    Color iconColor = AppColors.primary,
+    required Color iconColor,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: AppSpace.xs),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(AppRadius.chip),
         child: Container(
-          height: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          height: AppSize.control,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
           decoration: BoxDecoration(
-            color: AppColors.surfaceDark,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: AppColors.border, width: 0.8),
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
+            border: Border.all(color: c.border, width: 1),
           ),
           child: Row(
             children: [
-              Icon(icon, size: 12.5, color: iconColor),
-              const SizedBox(width: 7),
+              Icon(icon, size: 14, color: iconColor),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(
-                    color: AppColors.textLight,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: t.label.copyWith(color: c.text),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

@@ -12,21 +12,21 @@ class ColorParserUtils {
     final lower = s.toLowerCase();
     switch (lower) {
       case 'black':
-        return Colors.black;
+        return Colors.black; // ui-exempt: ASS/CSS subtitle color parser
       case 'white':
-        return Colors.white;
+        return Colors.white; // ui-exempt: ASS/CSS subtitle color parser
       case 'yellow':
-        return const Color(0xFFFFFF00);
+        return const Color(0xFFFFFF00); // ui-exempt: ASS/CSS subtitle color parser
       case 'cyan':
-        return const Color(0xFF00FFFF);
+        return const Color(0xFF00FFFF); // ui-exempt: ASS/CSS subtitle color parser
       case 'red':
-        return const Color(0xFFFF0000);
+        return const Color(0xFFFF0000); // ui-exempt: ASS/CSS subtitle color parser
       case '#1e1e1e':
-        return const Color(0xFF1E1E1E);
+        return const Color(0xFF1E1E1E); // ui-exempt: ASS/CSS subtitle color parser
       case '#0f172a':
-        return const Color(0xFF0F172A);
+        return const Color(0xFF0F172A); // ui-exempt: ASS/CSS subtitle color parser
       case '#334155':
-        return const Color(0xFF334155);
+        return const Color(0xFF334155); // ui-exempt: ASS/CSS subtitle color parser
     }
 
     // Check ASS subtitle format: &H[AA]BBGGRR or &HBBGGRR
@@ -53,13 +53,13 @@ class ColorParserUtils {
     String cleanHex = s.startsWith('#') ? s.substring(1) : s;
     if (cleanHex.length == 6) {
       final val = int.tryParse(cleanHex, radix: 16);
-      if (val != null) return Color(0xFF000000 | val);
+      if (val != null) return Color(0xFF000000 | val); // ui-exempt: ASS/CSS hex parser mask
     } else if (cleanHex.length == 8) {
       final val = int.tryParse(cleanHex, radix: 16);
       if (val != null) return Color(val);
     }
 
-    return const Color(0xFF64748B);
+    return const Color(0xFF64748B); // ui-exempt: ASS/CSS subtitle color parser fallback
   }
 
   /// Converts a Flutter Color to ASS Subtitle BGR format: &HAABBGGRR

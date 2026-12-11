@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import 'app_kit.dart';
 
 class ConfirmDialog {
@@ -12,45 +13,52 @@ class ConfirmDialog {
     bool isDestructive = false,
     IconData icon = Icons.warning_amber_rounded,
   }) async {
-    final c = AppColors.of(context);
     final result = await showDialog<bool>(
       context: context,
       builder: (context) {
+        final c = context.colors;
+        final t = context.text;
         return AlertDialog(
           backgroundColor: c.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: c.border, width: 0.8),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            side: BorderSide(color: c.border, width: 1),
           ),
           title: Row(
             children: [
               Icon(
                 icon,
-                color: isDestructive ? c.statusFailed : c.primary,
+                color: isDestructive ? c.danger : c.accentText,
                 size: 20,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
-                child: Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: c.textPrimary)),
+                child: Text(title, style: t.title.copyWith(color: c.text)),
               ),
             ],
           ),
-          content: Text(message, style: TextStyle(fontSize: 12, height: 1.4, color: c.textSecondary)),
-          actionsPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          content: Text(message, style: t.body.copyWith(color: c.textSecondary)),
+          actionsPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.lg,
+            vertical: AppSpace.md,
+          ),
           actions: [
             AppButton.ghost(
               label: cancelText,
+              height: AppSize.form,
               onPressed: () => Navigator.of(context).pop(false),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpace.sm),
             if (isDestructive)
               AppButton.danger(
                 label: confirmText,
+                height: AppSize.form,
                 onPressed: () => Navigator.of(context).pop(true),
               )
             else
               AppButton.primary(
                 label: confirmText,
+                height: AppSize.form,
                 onPressed: () => Navigator.of(context).pop(true),
               ),
           ],

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_palette.dart';
+import '../../../../theme/tokens.dart';
 import '../../../../widgets/app_kit.dart';
+import '../../../../widgets/config_save_button.dart';
 import '../../../../widgets/tool_header_toolbar.dart';
 import '../controllers/vlog_story_controller.dart';
 import '../models/vlog_segment_model.dart';
@@ -19,15 +21,16 @@ class VlogStoryHeaderBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final isBusy = state.isProcessing;
     final hasVideo = state.videoPath.isNotEmpty;
 
     return ToolHeaderToolbar(
       icon: Icon(
         Icons.auto_stories_outlined,
-        size: 15,
-        color: c.primary,
+        size: 16,
+        color: c.accentText,
       ),
       title: 'AI Kể Chuyện Vlog',
       breadcrumb: state.videoName.isNotEmpty
@@ -35,76 +38,76 @@ class VlogStoryHeaderBar extends StatelessWidget {
           : 'Chưa chọn video',
       badge: isBusy
           ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.statusProcessingBg,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: c.statusProcessing.withOpacity(0.5), width: 0.8),
+                color: c.warning.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.warning.tint(0.28), width: 1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 9,
-                    height: 9,
+                    width: 10,
+                    height: 10,
                     child: CircularProgressIndicator(
                       strokeWidth: 1.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(c.statusProcessing),
+                      valueColor: AlwaysStoppedAnimation<Color>(c.warning),
                     ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: AppSpace.xs),
                   Text(
                     state.statusMessage.isNotEmpty
                         ? state.statusMessage
                         : (state.isGeneratingScript ? 'Đang tạo kịch bản...' : 'Đang dựng video...'),
-                    style: TextStyle(
-                      fontSize: 10.5,
+                    style: t.label.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: c.statusProcessing,
+                      color: c.warning,
                     ),
                   ),
                 ],
               ),
             )
           : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.surfaceLight.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: c.border.withOpacity(0.5), width: 0.8),
+                color: c.surfaceRaised,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.border, width: 1),
               ),
               child: Text(
                 '${state.style.label} • ${state.segments.length} đoạn',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
+                style: t.label.copyWith(
                   color: c.textSecondary,
                 ),
               ),
             ),
       actions: [
+        const ConfigSaveButton(),
+        const SizedBox(width: AppSpace.xs),
+
         // ⏹️ Nút Dừng khi đang xử lý
         if (isBusy) ...[
           AppButton.danger(
-            icon: Icons.stop_rounded,
+            icon: Icons.stop_outlined,
             label: 'Dừng',
             onPressed: controller.cancelActiveTask,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.sm),
         ],
 
-        // ✨ Nút Tạo Kịch Bản AI (Tím Accent mờ tinh tế)
-        AppButton.accent(
-          icon: Icons.auto_awesome,
+        // ✨ Nút Tạo Kịch Bản AI
+        AppButton.ai(
+          icon: Icons.auto_awesome_outlined,
           label: 'Tạo Kịch Bản',
           onPressed: hasVideo && !isBusy ? () => controller.generateScript() : null,
         ),
 
-        const SizedBox(width: 6),
+        const SizedBox(width: AppSpace.xs),
 
-        // 🚀 Nút Xuất Video / Resume Render (Vàng Amber Primary nổi bật)
+        // 🚀 Nút Xuất Video / Resume Render
         AppButton.primary(
-          icon: Icons.movie_filter_rounded,
+          icon: Icons.movie_filter_outlined,
           label: 'Xuất Video',
           onPressed: hasVideo && !isBusy ? () => controller.renderFinalVideo() : null,
         ),

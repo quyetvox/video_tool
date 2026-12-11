@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
 import '../../../core/cloud_storage_state.dart';
+import '../../../theme/app_theme.dart';
+import '../../../widgets/app_kit.dart';
+import '../../../widgets/tool_header_toolbar.dart';
 
 /// Top and sub-header toolbar for Cloud Storage.
 /// Contains Breadcrumbs, Search, View switcher, and Batch action buttons.
@@ -26,184 +28,156 @@ class CloudStorageToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // ── TOP HEADER BAR ──
-        Container(
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(bottom: BorderSide(color: AppColors.border)),
+        // ── TOP HEADER BAR (40px) ──
+        ToolHeaderToolbar(
+          icon: Icon(Icons.cloud_sync_outlined, color: c.accentText, size: 16),
+          title: 'Google Cloud Storage (GCS)',
+          badge: Container(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
+            decoration: BoxDecoration(
+              color: state.isConnected ? c.success.tint() : c.danger.tint(),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
+              border: Border.all(
+                color: state.isConnected ? c.success.tint(0.28) : c.danger.tint(0.28),
+                width: 1,
+              ),
+            ),
+            child: Text(
+              state.isConnected ? '● ĐÃ KẾT NỐI' : '● MẤT KẾT NỐI',
+              style: t.caption.copyWith(
+                fontWeight: FontWeight.w600,
+                color: state.isConnected ? c.success : c.danger,
+              ),
+            ),
           ),
-          child: Row(
-            children: [
-              const Icon(Icons.cloud_sync, color: AppColors.primary, size: 18),
-              const SizedBox(width: 8),
-              const Text(
-                'Google Cloud Storage (GCS)',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.white),
+          actions: [
+            // Search Box
+            SizedBox(
+              width: 180,
+              child: AppSearchField(
+                hint: 'Tìm kiếm tệp...',
+                onChanged: (val) => notifier.setSearchQuery(val),
               ),
-              const SizedBox(width: 10),
+            ),
+            const SizedBox(width: AppSpace.sm),
 
-              // Status Pill
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: state.isConnected ? AppColors.statusCompletedBg : AppColors.statusFailedBg,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  state.isConnected ? '● ĐÃ KẾT NỐI' : '● MẤT KẾT NỐI',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.bold,
-                    color: state.isConnected ? AppColors.statusCompleted : AppColors.statusFailed,
+            // Grid / Table View Switcher
+            Container(
+              height: AppSize.control,
+              decoration: BoxDecoration(
+                color: c.inset,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.border, width: 1),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconButton(
+                    icon: Icons.view_list_outlined,
+                    size: 14,
+                    buttonSize: AppSize.control - 2,
+                    color: !state.isGridView ? c.accentText : c.textMuted,
+                    tooltip: 'Xem dạng Danh sách',
+                    onPressed: () => notifier.setViewMode(false),
                   ),
-                ),
-              ),
-
-              const Spacer(),
-
-              // Search Box
-              Container(
-                width: 200,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: AppColors.border, width: 0.8),
-                ),
-                child: TextField(
-                  onChanged: (val) => notifier.setSearchQuery(val),
-                  style: const TextStyle(color: Colors.white, fontSize: 11),
-                  decoration: const InputDecoration(
-                    hintText: 'Tìm kiếm tệp...',
-                    hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 11),
-                    prefixIcon: Icon(Icons.search, size: 13, color: AppColors.textMuted),
-                    prefixIconConstraints: BoxConstraints(minWidth: 26, minHeight: 26),
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 7),
+                  AppIconButton(
+                    icon: Icons.grid_view_outlined,
+                    size: 14,
+                    buttonSize: AppSize.control - 2,
+                    color: state.isGridView ? c.accentText : c.textMuted,
+                    tooltip: 'Xem dạng Lưới',
+                    onPressed: () => notifier.setViewMode(true),
                   ),
-                ),
+                ],
               ),
+            ),
+            const SizedBox(width: AppSpace.sm),
 
-              const SizedBox(width: 8),
-
-              // Grid / Table View Switcher
-              Container(
-                height: 28,
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: AppColors.border, width: 0.8),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.view_list,
-                        size: 14,
-                        color: !state.isGridView ? AppColors.primary : AppColors.textMuted,
-                      ),
-                      tooltip: 'Xem dạng Danh sách',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                      onPressed: () => notifier.setViewMode(false),
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        Icons.grid_view,
-                        size: 14,
-                        color: state.isGridView ? AppColors.primary : AppColors.textMuted,
-                      ),
-                      tooltip: 'Xem dạng Lưới',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                      onPressed: () => notifier.setViewMode(true),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(width: 8),
-
-              // Config GCS Key Dialog Button
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.surfaceDark,
-                  foregroundColor: AppColors.textLight,
-                  side: const BorderSide(color: AppColors.border, width: 0.8),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                ),
-                icon: const Icon(Icons.settings, size: 12, color: AppColors.primary),
-                label: const Text('Cấu hình GCS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500)),
-                onPressed: onOpenConfig,
-              ),
-            ],
-          ),
+            // Config GCS Key Dialog Button
+            AppButton.secondary(
+              label: 'Cấu hình GCS',
+              icon: Icons.settings_outlined,
+              onPressed: onOpenConfig,
+            ),
+          ],
         ),
 
         // ── BREADCRUMB BAR & BATCH ACTIONS ──
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(bottom: BorderSide(color: AppColors.border)),
+          constraints: const BoxConstraints(minHeight: AppSize.form),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
+          decoration: BoxDecoration(
+            color: c.surface,
+            border: Border(bottom: BorderSide(color: c.border, width: 1)),
           ),
           child: Row(
             children: [
               if (state.currentPath.isNotEmpty) ...[
-                IconButton(
-                  icon: const Icon(Icons.arrow_back, size: 14, color: AppColors.primary),
+                AppIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  size: 14,
+                  color: c.accentText,
                   tooltip: 'Quay lại thư mục cha',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
                   onPressed: () => notifier.navigateUp(),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
               ],
 
               // Breadcrumbs
               Expanded(
-                child: _buildBreadcrumbs(state, notifier),
+                child: _buildBreadcrumbs(c, t, state, notifier),
               ),
 
-              // Batch Action Buttons
+              // Batch Action Buttons (wrap safely for narrow widths like 1024x700)
               if (state.selectedPaths.isNotEmpty) ...[
-                Text(
-                  'Đã chọn: ${state.selectedPaths.length}',
-                  style: const TextStyle(color: AppColors.primary, fontSize: 10.5, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(width: 8),
-                _buildBatchButton(
-                  icon: Icons.cloud_download,
-                  label: 'Tải về (${state.selectedPaths.length})',
-                  color: const Color(0xFF60A5FA),
-                  onTap: onSyncDownBatch,
-                ),
-                const SizedBox(width: 5),
-                _buildBatchButton(
-                  icon: Icons.cloud_upload,
-                  label: 'Đẩy lên (${state.selectedPaths.length})',
-                  color: AppColors.primary,
-                  onTap: onSyncUpBatch,
-                ),
-                const SizedBox(width: 5),
-                _buildBatchButton(
-                  icon: Icons.cleaning_services,
-                  label: 'Giải phóng',
-                  color: const Color(0xFFFBBF24),
-                  onTap: onOffloadBatch,
-                ),
-                const SizedBox(width: 5),
-                _buildBatchButton(
-                  icon: Icons.delete_outline,
-                  label: 'Xóa',
-                  color: AppColors.statusFailed,
-                  onTap: onDeleteBatch,
+                const SizedBox(width: AppSpace.sm),
+                Flexible(
+                  child: Wrap(
+                    spacing: AppSpace.xs,
+                    runSpacing: AppSpace.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.end,
+                    children: [
+                      Text(
+                        'Đã chọn: ${state.selectedPaths.length}',
+                        style: t.label.copyWith(color: c.accentText, fontWeight: FontWeight.w600),
+                      ),
+                      _buildBatchButton(
+                        t: t,
+                        icon: Icons.cloud_download_outlined,
+                        label: 'Tải về (${state.selectedPaths.length})',
+                        color: c.info,
+                        onTap: onSyncDownBatch,
+                      ),
+                      _buildBatchButton(
+                        t: t,
+                        icon: Icons.cloud_upload_outlined,
+                        label: 'Đẩy lên (${state.selectedPaths.length})',
+                        color: c.accentText,
+                        onTap: onSyncUpBatch,
+                      ),
+                      _buildBatchButton(
+                        t: t,
+                        icon: Icons.cleaning_services_outlined,
+                        label: 'Giải phóng',
+                        color: c.warning,
+                        onTap: onOffloadBatch,
+                      ),
+                      _buildBatchButton(
+                        t: t,
+                        icon: Icons.delete_outline,
+                        label: 'Xóa',
+                        color: c.danger,
+                        onTap: onDeleteBatch,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -213,7 +187,12 @@ class CloudStorageToolbar extends StatelessWidget {
     );
   }
 
-  Widget _buildBreadcrumbs(CloudStorageState state, CloudStorageNotifier notifier) {
+  Widget _buildBreadcrumbs(
+    AppThemeColors c,
+    AppText t,
+    CloudStorageState state,
+    CloudStorageNotifier notifier,
+  ) {
     final List<Widget> crumbs = [];
 
     // Root crumb
@@ -221,15 +200,15 @@ class CloudStorageToolbar extends StatelessWidget {
       InkWell(
         onTap: () => notifier.loadBrowse(''),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.home, size: 12, color: AppColors.primary),
-            const SizedBox(width: 4),
+            Icon(Icons.home_outlined, size: 14, color: c.accentText),
+            const SizedBox(width: AppSpace.xs),
             Text(
               state.bucketName,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: state.currentPath.isEmpty ? FontWeight.w600 : FontWeight.normal,
-                color: state.currentPath.isEmpty ? Colors.white : AppColors.primary,
+              style: t.label.copyWith(
+                fontWeight: state.currentPath.isEmpty ? FontWeight.w600 : FontWeight.w400,
+                color: state.currentPath.isEmpty ? c.text : c.accentText,
               ),
             ),
           ],
@@ -237,9 +216,9 @@ class CloudStorageToolbar extends StatelessWidget {
       ),
     );
 
-    crumbs.add(const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 4),
-      child: Text('/', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5)),
+    crumbs.add(Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+      child: Text('/', style: t.label.copyWith(color: c.textMuted)),
     ));
 
     crumbs.add(
@@ -247,10 +226,9 @@ class CloudStorageToolbar extends StatelessWidget {
         onTap: () => notifier.loadBrowse(''),
         child: Text(
           state.basePrefix,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: state.currentPath.isEmpty ? FontWeight.w600 : FontWeight.normal,
-            color: state.currentPath.isEmpty ? Colors.white : AppColors.primary,
+          style: t.label.copyWith(
+            fontWeight: state.currentPath.isEmpty ? FontWeight.w600 : FontWeight.w400,
+            color: state.currentPath.isEmpty ? c.text : c.accentText,
           ),
         ),
       ),
@@ -264,9 +242,9 @@ class CloudStorageToolbar extends StatelessWidget {
         final isLast = i == parts.length - 1;
         final targetPath = accumulated;
 
-        crumbs.add(const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4),
-          child: Text('/', style: TextStyle(color: AppColors.textMuted, fontSize: 10.5)),
+        crumbs.add(Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+          child: Text('/', style: t.label.copyWith(color: c.textMuted)),
         ));
 
         crumbs.add(
@@ -274,10 +252,9 @@ class CloudStorageToolbar extends StatelessWidget {
             onTap: isLast ? null : () => notifier.loadBrowse(targetPath),
             child: Text(
               parts[i],
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isLast ? FontWeight.w600 : FontWeight.normal,
-                color: isLast ? Colors.white : AppColors.primary,
+              style: t.label.copyWith(
+                fontWeight: isLast ? FontWeight.w600 : FontWeight.w400,
+                color: isLast ? c.text : c.accentText,
               ),
             ),
           ),
@@ -292,6 +269,7 @@ class CloudStorageToolbar extends StatelessWidget {
   }
 
   Widget _buildBatchButton({
+    required AppText t,
     required IconData icon,
     required String label,
     required Color color,
@@ -299,23 +277,23 @@ class CloudStorageToolbar extends StatelessWidget {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(AppRadius.chip),
       child: Container(
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
+        height: AppSize.compact,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: color.withOpacity(0.35), width: 0.8),
+          color: color.tint(),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          border: Border.all(color: color.tint(0.28), width: 1),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 11, color: color),
-            const SizedBox(width: 4),
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: AppSpace.xs),
             Text(
               label,
-              style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600),
+              style: t.caption.copyWith(color: color, fontWeight: FontWeight.w600),
             ),
           ],
         ),

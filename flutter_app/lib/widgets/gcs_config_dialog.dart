@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:convert';
-import '../core/app_colors.dart';
 import '../core/python_bridge.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import 'app_kit.dart';
 
 class GcsConfigDialog extends StatefulWidget {
@@ -188,15 +189,17 @@ print(json.dumps({
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: AppColors.border, width: 0.8),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
       ),
       child: Container(
         width: 500,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -204,21 +207,23 @@ print(json.dumps({
             // Title Header
             Row(
               children: [
-                const Icon(Icons.cloud_sync, color: AppColors.primary, size: 18),
-                const SizedBox(width: 8),
-                const Text(
-                  'Cấu Hình Google Cloud Storage (GCS)',
-                  style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600),
+                Icon(Icons.cloud_sync_outlined, color: c.accentText, size: 18),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    'Cấu Hình Google Cloud Storage (GCS)',
+                    style: t.title.copyWith(color: c.text),
+                  ),
                 ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.textSecondary, size: 16),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Đóng',
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.md),
 
             // 1. Key file path using AppInputGroup
             AppInputGroup(
@@ -228,15 +233,14 @@ print(json.dumps({
                 isMonospace: true,
                 hint: 'resources/gcs-key.json hoặc đường dẫn tuyệt đối...',
               ),
-              button: AppButton.outlined(
-                icon: Icons.folder_open,
+              button: AppButton.secondary(
+                icon: Icons.folder_open_outlined,
                 label: 'Chọn File',
-                height: 34,
-                fontSize: 11,
+                height: AppSize.form,
                 onPressed: _pickKeyFile,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
 
             // 2. Bucket Name
             AppTextField(
@@ -244,7 +248,7 @@ print(json.dumps({
               controller: _bucketCtrl,
               hint: 'ví dụ: my-video-bucket',
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
 
             // 3. Base Prefix
             AppTextField(
@@ -253,53 +257,52 @@ print(json.dumps({
               hint: 'ví dụ: videos/ (để trống nếu ở thư mục gốc)',
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.md),
 
             // 4. Test connection status feedback
             if (_testMessage.isNotEmpty)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(AppSpace.sm),
                 decoration: BoxDecoration(
-                  color: _testSuccess == true ? AppColors.statusCompletedBg : AppColors.statusFailedBg,
-                  borderRadius: BorderRadius.circular(5),
+                  color: _testSuccess == true ? c.success.tint() : c.danger.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
                   border: Border.all(
-                    color: _testSuccess == true ? AppColors.statusCompleted : AppColors.statusFailed,
-                    width: 0.8,
+                    color: _testSuccess == true ? c.success.tint(.28) : c.danger.tint(.28),
+                    width: 1,
                   ),
                 ),
                 child: Text(
                   _testMessage,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _testSuccess == true ? AppColors.statusCompleted : AppColors.statusFailed,
+                  style: t.label.copyWith(
+                    color: _testSuccess == true ? c.success : c.danger,
                   ),
                 ),
               ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
 
             // Actions: Test connection & Save using AppButton
             Row(
               children: [
                 AppButton.secondary(
-                  icon: Icons.bolt,
+                  icon: Icons.bolt_outlined,
                   label: 'Kiểm Tra Kết Nối',
+                  height: AppSize.form,
                   isLoading: _isTesting,
-                  fontSize: 11,
                   onPressed: _isTesting ? null : _testConnection,
                 ),
                 const Spacer(),
                 AppButton.ghost(
                   label: 'Hủy',
-                  fontSize: 11.5,
+                  height: AppSize.form,
                   onPressed: () => Navigator.pop(context),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 AppButton.primary(
-                  icon: Icons.save,
+                  icon: Icons.save_outlined,
                   label: 'Lưu Cấu Hình',
-                  fontSize: 11.5,
+                  height: AppSize.form,
                   onPressed: _handleSave,
                 ),
               ],

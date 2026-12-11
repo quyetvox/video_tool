@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/studio_state_notifier.dart';
 import '../../../../models/studio_state.dart';
 import '../../../../models/video_file.dart';
+import '../../../../widgets/app_kit.dart';
 import 'studio_clip_inspector_card.dart';
 
 /// 'props' Tab: Export settings including filename, speed scaling, resolution, FPS, ratio, and bitrate.
@@ -44,7 +45,8 @@ class StudioExportTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,103 +55,79 @@ class StudioExportTab extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Tên file xuất:', style: TextStyle(color: c.textSecondary, fontSize: 10)),
+            Text('Tên file xuất:', style: t.caption.copyWith(color: c.textSecondary)),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
               decoration: BoxDecoration(
-                color: c.surfaceDark,
-                borderRadius: BorderRadius.circular(3),
-                border: Border.all(color: c.border, width: 0.5),
+                color: c.inset,
+                borderRadius: BorderRadius.circular(AppRadius.chip),
+                border: Border.all(color: c.border, width: 1),
               ),
               child: Text(
                 toolMode == StudioToolMode.merge
                     ? '📁 merge/'
                     : (toolMode == StudioToolMode.cut || toolMode == StudioToolMode.split ? '📁 cut/' : '📁 output/'),
-                style: TextStyle(color: c.primary, fontSize: 9.5, fontFamily: 'monospace', fontWeight: FontWeight.w600),
+                style: t.mono(size: 10, weight: FontWeight.w600, color: c.accentText),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        Container(
-          height: 32,
-          decoration: BoxDecoration(
-            color: c.surfaceDark,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: c.border, width: 0.6),
-          ),
-          child: Row(
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(left: 7, right: 4),
-                child: Icon(Icons.movie_creation_outlined, size: 13, color: AppColors.textMuted),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: exportFilenameController,
-                  style: TextStyle(fontFamily: 'monospace', color: c.textPrimary, fontSize: 10.5),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 7),
-                    border: InputBorder.none,
-                    hintText: 'Nhập tên file xuất...',
-                    hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.restore_rounded, size: 13, color: AppColors.textMuted),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                tooltip: 'Khôi phục tên mặc định',
-                onPressed: onResetDefaultFilename,
-              ),
-            ],
+        const SizedBox(height: AppSpace.xs),
+        AppTextField(
+          controller: exportFilenameController,
+          isMonospace: true,
+          height: AppSize.form,
+          hint: 'Nhập tên file xuất...',
+          prefixIcon: Icon(Icons.movie_creation_outlined, size: 14, color: c.textMuted),
+          suffixIcon: AppIconButton(
+            icon: Icons.restore_rounded,
+            tooltip: 'Khôi phục tên mặc định',
+            onPressed: onResetDefaultFilename,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         // ⚡ Bộ điều chỉnh Tốc độ Video Gốc (Speed Scaling)
-        Text('Tốc độ video gốc:', style: TextStyle(color: c.textSecondary, fontSize: 10)),
-        const SizedBox(height: 4),
+        Text('Tốc độ video gốc:', style: t.caption.copyWith(color: c.textSecondary)),
+        const SizedBox(height: AppSpace.xs),
         Wrap(
-          spacing: 4,
-          runSpacing: 4,
+          spacing: AppSpace.xs,
+          runSpacing: AppSpace.xs,
           children: [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0].map((speed) {
             final isSelected = (state.videoSpeed - speed).abs() < 0.01;
             return InkWell(
               onTap: () => onSpeedChanged(speed),
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(AppRadius.chip),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3.5),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: isSelected ? c.primary.withOpacity(0.2) : c.surfaceDark,
-                  borderRadius: BorderRadius.circular(4),
+                  color: isSelected ? c.accent.tint(0.2) : c.inset,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                   border: Border.all(
-                    color: isSelected ? c.primary : c.border,
-                    width: isSelected ? 1.0 : 0.6,
+                    color: isSelected ? c.accent : c.border,
+                    width: 1,
                   ),
                 ),
                 child: Text(
                   '${speed}x',
-                  style: TextStyle(
-                    color: isSelected ? c.primary : c.textSecondary,
-                    fontSize: 10,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                  style: t.num(
+                    size: 10,
+                    weight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                    color: isSelected ? c.accentText : c.textSecondary,
                   ),
                 ),
               ),
             );
           }).toList(),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
-        Text('Độ phân giải:', style: TextStyle(color: c.textSecondary, fontSize: 10)),
+        Text('Độ phân giải:', style: t.caption.copyWith(color: c.textSecondary)),
         DropdownButton<String>(
           value: exportResolution,
           isExpanded: true,
           dropdownColor: c.surface,
-          style: TextStyle(color: c.textPrimary, fontSize: 10.5),
+          style: t.label.copyWith(color: c.text),
           items: ['Giữ nguyên (1920x1080)', '1080x1920 (Dọc 9:16)', '1280x720']
               .map((e) => DropdownMenuItem(value: e, child: Text(e)))
               .toList(),
@@ -157,7 +135,7 @@ class StudioExportTab extends StatelessWidget {
             if (v != null) onResolutionChanged(v);
           },
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         Row(
           children: [
@@ -165,12 +143,12 @@ class StudioExportTab extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('FPS:', style: TextStyle(color: c.textSecondary, fontSize: 10)),
+                  Text('FPS:', style: t.caption.copyWith(color: c.textSecondary)),
                   DropdownButton<String>(
                     value: exportFps,
                     isExpanded: true,
                     dropdownColor: c.surface,
-                    style: TextStyle(color: c.textPrimary, fontSize: 10.5),
+                    style: t.label.copyWith(color: c.text),
                     items: ['30 fps', '60 fps', '24 fps']
                         .map((e) => DropdownMenuItem(value: e, child: Text(e)))
                         .toList(),
@@ -181,17 +159,17 @@ class StudioExportTab extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Tỷ lệ:', style: TextStyle(color: c.textSecondary, fontSize: 10)),
+                  Text('Tỷ lệ:', style: t.caption.copyWith(color: c.textSecondary)),
                   DropdownButton<String>(
                     value: exportRatio,
                     isExpanded: true,
                     dropdownColor: c.surface,
-                    style: TextStyle(color: c.textPrimary, fontSize: 10.5),
+                    style: t.label.copyWith(color: c.text),
                     items: ['16:9 (Ngang)', '9:16 (Dọc TikTok)', '1:1 (Vuông)']
                         .map((e) => DropdownMenuItem(value: e, child: Text(e)))
                         .toList(),
@@ -204,15 +182,15 @@ class StudioExportTab extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
-        Text('Chất lượng bitrate khi xuất:', style: TextStyle(color: c.textSecondary, fontSize: 10)),
-        const SizedBox(height: 2),
+        Text('Chất lượng bitrate khi xuất:', style: t.caption.copyWith(color: c.textSecondary)),
+        const SizedBox(height: AppSpace.xxs),
         DropdownButton<String>(
           value: exportBitrate,
           isExpanded: true,
           dropdownColor: c.surface,
-          style: TextStyle(color: c.textPrimary, fontSize: 10.5),
+          style: t.label.copyWith(color: c.text),
           items: const [
             DropdownMenuItem(value: 'auto', child: Text('⚡ Tự động (Khớp theo video gốc - Khuyên dùng)')),
             DropdownMenuItem(value: '6M', child: Text('6.0M (Siêu nét - 2K/4K)')),

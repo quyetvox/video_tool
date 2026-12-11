@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/app_colors.dart';
+import '../../../theme/app_theme.dart';
 import '../../../core/providers.dart';
 import '../../../widgets/app_kit.dart';
 import '../../../widgets/settings_section_card.dart';
@@ -52,44 +52,46 @@ class HtmlInspectorPanel extends StatefulWidget {
 class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(_onTabChanged);
   }
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Container(
       decoration: BoxDecoration(color: c.surface, border: Border(right: BorderSide(color: c.border))),
       child: Column(
         children: [
-          Container(
-            height: 38,
-            decoration: BoxDecoration(color: c.surfaceDark, border: Border(bottom: BorderSide(color: c.border))),
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: c.primary, indicatorWeight: 2, labelColor: c.primary, unselectedLabelColor: c.textSecondary,
-              labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-              isScrollable: true, tabAlignment: TabAlignment.start,
-              tabs: const [
-                Tab(text: '🌐 HTML & Render'),
-                Tab(text: '🎙️ Thuyết Minh & Audio'),
-                Tab(text: '📐 Phụ Đề & Style'),
-              ],
-            ),
+          AppTabBar(
+            isScrollable: true,
+            selectedIndex: _tabController.index,
+            onChanged: (idx) => _tabController.animateTo(idx),
+            tabs: const [
+              '🌐 HTML & Render',
+              '🎙️ Thuyết Minh & Audio',
+              '📐 Phụ Đề & Style',
+            ],
           ),
           Expanded(
             child: TabBarView(
               controller: _tabController,
-              children: [_buildHtmlRenderTab(c), _buildAudioNarrationTab(c), _buildSubtitleStyleTab(c)],
+              children: [_buildHtmlRenderTab(c), _buildAudioNarrationTab(c, t), _buildSubtitleStyleTab(c)],
             ),
           ),
         ],
@@ -97,7 +99,7 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
     );
   }
 
-  Widget _buildHtmlRenderTab(AppFallbackPalette c) {
+  Widget _buildHtmlRenderTab(AppThemeColors c) {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
@@ -116,13 +118,13 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
             AppInputGroup(
               label: 'File HTML nguồn (.html)',
               field: AppTextField(controller: widget.htmlPathCtrl, hint: 'Đường dẫn tới file .html...', isMonospace: true),
-              button: AppButton.outlined(icon: Icons.folder_open_rounded, label: 'Chọn', height: 34, onPressed: widget.onPickHtml),
+              button: AppButton.secondary(icon: Icons.folder_open_rounded, label: 'Chọn', height: AppSize.form, onPressed: widget.onPickHtml),
             ),
             const SizedBox(height: 10),
             AppInputGroup(
               label: 'File Video đầu ra (.mp4)',
               field: AppTextField(controller: widget.outputPathCtrl, hint: 'Đường dẫn lưu file .mp4...', isMonospace: true),
-              button: AppButton.outlined(icon: Icons.save_as_rounded, label: 'Lưu tại', height: 34, onPressed: widget.onPickOutput),
+              button: AppButton.secondary(icon: Icons.save_as_rounded, label: 'Lưu tại', height: AppSize.form, onPressed: widget.onPickOutput),
             ),
           ],
         ),
@@ -189,18 +191,18 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
               contentPadding: EdgeInsets.zero, dense: true,
               title: Row(
                 children: [
-                  Flexible(child: Text('Khóa Timeline (Timeline Lock)', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: c.textPrimary, fontWeight: FontWeight.w600))),
-                  const SizedBox(width: 6),
-                  Icon(Icons.lock_clock_outlined, size: 14, color: c.primary),
+                  Flexible(child: Text('Khóa Timeline (Timeline Lock)', overflow: TextOverflow.ellipsis, style: context.text.bodyStrong.copyWith(color: c.text))),
+                  const SizedBox(width: AppSpace.xs),
+                  Icon(Icons.lock_clock_outlined, size: 14, color: c.accentText),
                 ],
               ),
               subtitle: Text(
                 widget.lockTimeline
                     ? 'Bật: Khóa đúng mốc slot [start - end], tự động tăng tốc nếu chữ dài, giữ sàn ${widget.speechSpeed.toStringAsFixed(2)}x'
                     : 'Tắt (Auto): Audio làm chuẩn thời gian (Master), animation tự co giãn khớp 100% giọng đọc',
-                style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                style: context.text.label.copyWith(color: c.textMuted),
               ),
-              value: widget.lockTimeline, activeColor: c.primary, onChanged: widget.onLockTimelineChanged,
+              value: widget.lockTimeline, activeColor: c.accent, onChanged: widget.onLockTimelineChanged,
             ),
             const SizedBox(height: 6),
             Row(
@@ -235,13 +237,13 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
     );
   }
 
-  Widget _buildAudioNarrationTab(AppFallbackPalette c) {
+  Widget _buildAudioNarrationTab(AppThemeColors c, AppText t) {
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(color: c.surfaceDark, borderRadius: BorderRadius.circular(8), border: Border.all(color: c.border)),
+          padding: const EdgeInsets.all(AppSpace.xs),
+          decoration: BoxDecoration(color: c.inset, borderRadius: BorderRadius.circular(AppRadius.control), border: Border.all(color: c.border)),
           child: Row(
             children: [
               Expanded(
@@ -282,18 +284,18 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
                   AppButton.secondary(
                     icon: Icons.playlist_play_rounded,
                     label: 'Convert Danh Sách',
-                    height: 26,
-                    fontSize: 10.5,
+                    height: AppSize.compact,
+                    fontSize: 11,
                     onPressed: widget.onOpenBatchConvert,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
                 ],
                 if (widget.onOpenTtsStudio != null)
                   AppButton.ghost(
                     icon: Icons.open_in_new_rounded,
                     label: 'Mở TTS Studio',
-                    height: 26,
-                    fontSize: 10.5,
+                    height: AppSize.compact,
+                    fontSize: 11,
                     onPressed: widget.onOpenTtsStudio,
                   ),
               ],
@@ -307,7 +309,7 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
                       ? AppIconButton(icon: Icons.clear_rounded, tooltip: 'Xóa kịch bản', onPressed: widget.onClearScript)
                       : null,
                 ),
-                button: AppButton.outlined(icon: Icons.description_outlined, label: 'Chọn', height: 34, onPressed: widget.onPickScript),
+                button: AppButton.secondary(icon: Icons.description_outlined, label: 'Chọn', height: AppSize.form, onPressed: widget.onPickScript),
               ),
               const SizedBox(height: 10),
               Consumer(
@@ -372,7 +374,7 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
                       ? AppIconButton(icon: Icons.clear_rounded, tooltip: 'Xóa Audio', onPressed: widget.onClearAudio)
                       : null,
                 ),
-                button: AppButton.outlined(icon: Icons.audiotrack_rounded, label: 'Chọn', height: 34, onPressed: widget.onPickAudio),
+                button: AppButton.secondary(icon: Icons.audiotrack_rounded, label: 'Chọn', height: AppSize.form, onPressed: widget.onPickAudio),
               ),
               const SizedBox(height: 10),
               AppInputGroup(
@@ -383,7 +385,7 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
                       ? AppIconButton(icon: Icons.clear_rounded, tooltip: 'Xóa Phụ đề', onPressed: widget.onClearAss)
                       : null,
                 ),
-                button: AppButton.outlined(icon: Icons.subtitles_outlined, label: 'Chọn', height: 34, onPressed: widget.onPickAss),
+                button: AppButton.secondary(icon: Icons.subtitles_outlined, label: 'Chọn', height: AppSize.form, onPressed: widget.onPickAss),
               ),
             ],
           )
@@ -394,7 +396,7 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
             children: [
               Text(
                 'Video MP4 xuất ra sẽ chỉ chứa hoạt họa HTML thuần túy theo đúng thời lượng đã cài đặt ở tab "HTML & Render".',
-                style: TextStyle(fontSize: 11.5, color: c.textSecondary, height: 1.4),
+                style: t.body.copyWith(color: c.textSecondary, height: 1.4),
               ),
             ],
           ),
@@ -402,7 +404,7 @@ class _HtmlInspectorPanelState extends State<HtmlInspectorPanel> with SingleTick
     );
   }
 
-  Widget _buildSubtitleStyleTab(AppFallbackPalette c) {
+  Widget _buildSubtitleStyleTab(AppThemeColors c) {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [

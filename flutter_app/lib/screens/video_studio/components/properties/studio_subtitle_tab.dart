@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/app_colors.dart';
-import '../../../../core/providers.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/studio_state_notifier.dart';
 import '../../../../models/studio_state.dart';
 import '../../../../models/video_file.dart';
@@ -103,9 +102,8 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final config = ref.watch(configProvider);
-    final configNotifier = ref.read(configProvider.notifier);
+    final c = context.colors;
+    final t = context.text;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,7 +147,7 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.arrow_forward, size: 9, color: AppColors.textMuted),
+                    Icon(Icons.arrow_forward, size: 9, color: c.textMuted),
                     const SizedBox(width: 4),
                     Text('To:', style: TextStyle(color: c.textSecondary, fontSize: 10)),
                     const SizedBox(width: 4),
@@ -177,8 +175,8 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                       decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(4)),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<String>(
-                          value: ['dynamic', 'couple', 'family_parent_child', 'friends', 'formal', 'custom'].contains(config.pronounMode)
-                              ? config.pronounMode
+                          value: ['dynamic', 'couple', 'family_parent_child', 'friends', 'formal', 'custom'].contains(widget.state.pronounMode)
+                              ? widget.state.pronounMode
                               : 'dynamic',
                           dropdownColor: c.surface,
                           style: TextStyle(color: c.primary, fontSize: 10, fontWeight: FontWeight.w500),
@@ -192,7 +190,7 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                           ],
                           onChanged: (v) {
                             if (v != null) {
-                              configNotifier.setField((cfg) => cfg.copyWith(pronounMode: v));
+                              widget.notifier.setPronounMode(v);
                             }
                           },
                         ),
@@ -205,29 +203,21 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: c.primary,
-                        side: BorderSide(color: c.primary.withOpacity(0.5)),
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                      ),
-                      icon: const Icon(Icons.download_rounded, size: 13),
-                      label: const Text('Nạp từ Bước 8c', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                    child: AppButton.secondary(
+                      icon: Icons.download_rounded,
+                      label: 'Nạp từ Bước 8c',
+                      height: AppSize.control,
+                      fontSize: 10,
                       onPressed: widget.onReloadPipeline,
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.xs),
                   Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: c.primary,
-                        foregroundColor: c.primaryText,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 13),
-                      label: const Text('Thêm câu', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                    child: AppButton.primary(
+                      icon: Icons.add_rounded,
+                      label: 'Thêm câu',
+                      height: AppSize.control,
+                      fontSize: 10,
                       onPressed: _handleAddSegment,
                     ),
                   ),
@@ -244,12 +234,12 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
             children: [
               Text(
                 'Danh Sách Phụ Đề (${widget.state.subtitles.length} câu):',
-                style: TextStyle(color: c.textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600),
+                style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
               Text(
                 'Click timecode để nhảy • ⏱️ In/Out bắt giờ',
-                style: TextStyle(color: c.textMuted, fontSize: 9.5),
+                style: t.caption.copyWith(color: c.textMuted),
               ),
             ],
           ),
@@ -265,35 +255,29 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                 children: [
                   Icon(Icons.subtitles_off_outlined, size: 36, color: c.textMuted),
                   const SizedBox(height: 8),
-                  Text('Chưa có câu phụ đề nào', style: TextStyle(color: c.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
+                  Text('Chưa có câu phụ đề nào', style: t.bodyStrong.copyWith(color: c.textSecondary)),
+                  const SizedBox(height: AppSpace.xs),
                   Text('Bạn có thể nạp từ bước 8c hoặc bấm "Thêm câu" để soạn thảo.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: c.textMuted, fontSize: 10)),
-                  const SizedBox(height: 12),
+                      style: t.caption.copyWith(color: c.textMuted)),
+                  const SizedBox(height: AppSpace.md),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       if (widget.onReloadPipeline != null)
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: c.surfaceLight,
-                            foregroundColor: c.textPrimary,
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          ),
-                          icon: const Icon(Icons.download_rounded, size: 12),
-                          label: const Text('Nạp từ Bước 8c', style: TextStyle(fontSize: 10.5)),
+                        AppButton.secondary(
+                          icon: Icons.download_rounded,
+                          label: 'Nạp từ Bước 8c',
+                          height: AppSize.control,
+                          fontSize: 11,
                           onPressed: widget.onReloadPipeline,
                         ),
-                      const SizedBox(width: 8),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: c.primary,
-                          foregroundColor: c.primaryText,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        ),
-                        icon: const Icon(Icons.add_rounded, size: 12),
-                        label: const Text('Thêm câu đầu tiên', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
+                      const SizedBox(width: AppSpace.sm),
+                      AppButton.primary(
+                        icon: Icons.add_rounded,
+                        label: 'Thêm câu đầu tiên',
+                        height: AppSize.control,
+                        fontSize: 11,
                         onPressed: _handleAddSegment,
                       ),
                     ],
@@ -328,24 +312,24 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                     // Dòng 1: Index, ⏱️ In, Timecode Seek, ⏱️ Out, Speaker Badge, Delete
                     Row(
                       children: [
-                        Text('#${idx + 1}', style: TextStyle(color: c.primary, fontSize: 10, fontWeight: FontWeight.bold)),
-                        const SizedBox(width: 4),
+                        Text('#${idx + 1}', style: t.num(size: 10, weight: FontWeight.w600, color: c.accentText)),
+                        const SizedBox(width: AppSpace.xs),
 
                         // Nút bắt nhanh In
                         InkWell(
                           onTap: () => _grabInTime(idx),
-                          borderRadius: BorderRadius.circular(3),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                             decoration: BoxDecoration(
                               color: c.surface,
-                              borderRadius: BorderRadius.circular(3),
-                              border: Border.all(color: c.primary.withOpacity(0.5)),
+                              borderRadius: BorderRadius.circular(AppRadius.chip),
+                              border: Border.all(color: c.accent.tint(0.5)),
                             ),
-                            child: Text('⏱️ In', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: c.primary)),
+                            child: Text('⏱️ In', style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpace.xs),
 
                         // Timecode clickable
                         InkWell(
@@ -354,29 +338,28 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                             padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                             child: Text(
                               '${TimeFormatUtils.formatSubtitleTime(sub.start)} ➔ ${TimeFormatUtils.formatSubtitleTime(sub.end)}',
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                color: isCurrent ? c.primary : c.textSecondary,
-                                fontSize: 9.5,
-                                fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                              style: t.mono(
+                                size: 10,
+                                weight: isCurrent ? FontWeight.w600 : FontWeight.w400,
+                                color: isCurrent ? c.accentText : c.textSecondary,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpace.xs),
 
                         // Nút bắt nhanh Out
                         InkWell(
                           onTap: () => _grabOutTime(idx),
-                          borderRadius: BorderRadius.circular(3),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                             decoration: BoxDecoration(
                               color: c.surface,
-                              borderRadius: BorderRadius.circular(3),
-                              border: Border.all(color: c.primaryDark.withOpacity(0.5)),
+                              borderRadius: BorderRadius.circular(AppRadius.chip),
+                              border: Border.all(color: c.accentText.withOpacity(0.5)),
                             ),
-                            child: Text('⏱️ Out', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: c.primaryDark)),
+                            child: Text('⏱️ Out', style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText)),
                           ),
                         ),
 
@@ -410,18 +393,18 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFACC15).withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(3),
+                            color: c.accent.tint(0.2),
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
                           ),
-                          child: const Text('Chính', style: TextStyle(color: Color(0xFFFACC15), fontSize: 9, fontWeight: FontWeight.bold)),
+                          child: Text('Chính', style: t.caption.copyWith(color: c.accentText, fontWeight: FontWeight.w600)),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.xs),
                         Expanded(
                           child: StudioSubtitleInlineEditor(
                             text: sub.textVi,
-                            style: TextStyle(color: c.textPrimary, fontSize: 11, fontWeight: FontWeight.w500),
+                            style: t.label.copyWith(color: c.text),
                             decoration: const InputDecoration(
                               hintText: 'Nhập phụ đề tiếng Việt...',
                               isDense: true,
@@ -443,18 +426,18 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF38BDF8).withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(3),
+                            color: c.info.tint(0.2),
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
                           ),
-                          child: const Text('Phụ', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 9, fontWeight: FontWeight.bold)),
+                          child: Text('Phụ', style: t.caption.copyWith(color: c.info, fontWeight: FontWeight.w600)),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.xs),
                         Expanded(
                           child: StudioSubtitleInlineEditor(
                             text: sub.textSecondary,
-                            style: TextStyle(color: c.textSecondary, fontSize: 10.5),
+                            style: t.label.copyWith(color: c.textSecondary),
                             decoration: const InputDecoration(
                               hintText: 'Nhập phụ đề song ngữ...',
                               isDense: true,
@@ -476,12 +459,12 @@ class _StudioSubtitleTabState extends ConsumerState<StudioSubtitleTab> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF94A3B8).withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(3),
+                            color: c.surfaceRaised,
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
                           ),
-                          child: const Text('Gốc', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 9, fontWeight: FontWeight.bold)),
+                          child: Text('Gốc', style: t.caption.copyWith(color: c.textMuted, fontWeight: FontWeight.w600)),
                         ),
                         const SizedBox(width: 6),
                         Expanded(

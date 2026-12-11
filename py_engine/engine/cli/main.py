@@ -51,32 +51,42 @@ import yaml
 from rich.console import Console
 from rich.table import Table
 
+import importlib
 from engine.core.config_adapter import wrap_config, ConfigDict
 from engine.core.job_state import JobState
 from engine.core.pipeline_runner import PipelineRunner
 from engine.core.project_manager import ProjectManager
-from engine.pipeline.steps.s01_probe import StepProbe
-from engine.pipeline.steps.s02_demux import StepDemux
-from engine.pipeline.steps.s03_subtitle_detect import StepSubtitleDetect
-from engine.pipeline.steps.s04_audio_separate import StepAudioSeparate
-from engine.pipeline.steps.s05_asr import StepASR
-from engine.pipeline.steps.s05b_gender_detect import StepGenderDetect
-from engine.pipeline.steps.s06_ocr import StepOCR
-from engine.pipeline.steps.s07_transcript_merge import StepTranscriptMerge
-from engine.pipeline.steps.s08_translation import StepTranslation
-from engine.pipeline.steps.s08b_metadata_gen import StepMetadataGen
-from engine.pipeline.steps.s08c_timing import StepSubtitleTiming
-from engine.pipeline.steps.s09_subtitle_gen import StepSubtitleGen
-from engine.pipeline.steps.s10_inpaint import StepInpaint
-from engine.pipeline.steps.s11_subtitle_render import StepSubtitleRender
-from engine.pipeline.steps.s12_tts import StepTTS
-from engine.pipeline.steps.s13_audio_mix import StepAudioMix
-from engine.pipeline.steps.s14_encode import StepEncode
 
 from engine.shared.process_guardian import install_guardian, cleanup_orphaned_processes
 
-# Install automatic signal & child process killer
-install_guardian()
+_STEP_IMPORT_MAP = {
+    "StepProbe": ("engine.pipeline.steps.s01_probe", "StepProbe"),
+    "StepDemux": ("engine.pipeline.steps.s02_demux", "StepDemux"),
+    "StepSubtitleDetect": ("engine.pipeline.steps.s03_subtitle_detect", "StepSubtitleDetect"),
+    "StepAudioSeparate": ("engine.pipeline.steps.s04_audio_separate", "StepAudioSeparate"),
+    "StepASR": ("engine.pipeline.steps.s05_asr", "StepASR"),
+    "StepGenderDetect": ("engine.pipeline.steps.s05b_gender_detect", "StepGenderDetect"),
+    "StepOCR": ("engine.pipeline.steps.s06_ocr", "StepOCR"),
+    "StepTranscriptMerge": ("engine.pipeline.steps.s07_transcript_merge", "StepTranscriptMerge"),
+    "StepTranslation": ("engine.pipeline.steps.s08_translation", "StepTranslation"),
+    "StepMetadataGen": ("engine.pipeline.steps.s08b_metadata_gen", "StepMetadataGen"),
+    "StepSubtitleTiming": ("engine.pipeline.steps.s08c_timing", "StepSubtitleTiming"),
+    "StepSubtitleGen": ("engine.pipeline.steps.s09_subtitle_gen", "StepSubtitleGen"),
+    "StepInpaint": ("engine.pipeline.steps.s10_inpaint", "StepInpaint"),
+    "StepSubtitleRender": ("engine.pipeline.steps.s11_subtitle_render", "StepSubtitleRender"),
+    "StepTTS": ("engine.pipeline.steps.s12_tts", "StepTTS"),
+    "StepAudioMix": ("engine.pipeline.steps.s13_audio_mix", "StepAudioMix"),
+    "StepEncode": ("engine.pipeline.steps.s14_encode", "StepEncode"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    spec = _STEP_IMPORT_MAP.get(name)
+    if spec is not None:
+        module_name, attr_name = spec
+        mod = importlib.import_module(module_name)
+        return getattr(mod, attr_name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 console = Console()
 
@@ -110,6 +120,24 @@ def load_config(config_path: Path) -> ConfigDict:
 
 
 def get_default_steps() -> List[Any]:
+    from engine.pipeline.steps.s01_probe import StepProbe
+    from engine.pipeline.steps.s02_demux import StepDemux
+    from engine.pipeline.steps.s03_subtitle_detect import StepSubtitleDetect
+    from engine.pipeline.steps.s04_audio_separate import StepAudioSeparate
+    from engine.pipeline.steps.s05_asr import StepASR
+    from engine.pipeline.steps.s05b_gender_detect import StepGenderDetect
+    from engine.pipeline.steps.s06_ocr import StepOCR
+    from engine.pipeline.steps.s07_transcript_merge import StepTranscriptMerge
+    from engine.pipeline.steps.s08_translation import StepTranslation
+    from engine.pipeline.steps.s08b_metadata_gen import StepMetadataGen
+    from engine.pipeline.steps.s08c_timing import StepSubtitleTiming
+    from engine.pipeline.steps.s09_subtitle_gen import StepSubtitleGen
+    from engine.pipeline.steps.s10_inpaint import StepInpaint
+    from engine.pipeline.steps.s11_subtitle_render import StepSubtitleRender
+    from engine.pipeline.steps.s12_tts import StepTTS
+    from engine.pipeline.steps.s13_audio_mix import StepAudioMix
+    from engine.pipeline.steps.s14_encode import StepEncode
+
     return [
         StepProbe(),
         StepDemux(),
@@ -160,6 +188,9 @@ def cmd_translate(args, base_config: Dict[str, Any]):
         config["ocr_only"] = True
     elif getattr(args, "voice", False):
         config["ocr_only"] = False
+
+    if getattr(args, "force_translate", False):
+        config["force_translate"] = True
 
     duration = getattr(args, "duration", None)
     
@@ -475,6 +506,7 @@ def cmd_run_step(args, base_config: Dict[str, Any]):
 
     project_paths = ProjectManager.resolve_project_paths(workspace_dir)
     config = project_paths.load_config()
+    config["_standalone_run_step"] = True
     job_state = JobState(workspace=workspace_dir, job_id=job_id)
 
     step_id = args.step_id
@@ -576,6 +608,16 @@ def cmd_delete_job(args, base_config: Dict[str, Any]):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "daemon":
+        from engine.cli.worker_daemon import main as worker_daemon_main
+        raise SystemExit(worker_daemon_main(sys.argv[2:]))
+
+    if len(sys.argv) > 1 and sys.argv[1] == "review":
+        install_guardian()
+        from engine.features.movie_review.orchestrator import main as movie_review_main
+        movie_review_main(sys.argv[2:])
+        return
+
     parser = argparse.ArgumentParser(description="Sub-Video AI Python Sidecar Engine CLI")
     parser.add_argument("--config", default="config.yaml", help="Path to config.yaml")
     parser.add_argument("--json", action="store_true", default=False, help="Emit structured JSON lines output for GUI bridges")
@@ -591,6 +633,7 @@ def main():
     p_trans.add_argument("--voice", dest="voice", action="store_true", default=None, help="Force full Voice AI translation with TTS voiceover")
     p_trans.add_argument("--chunk-mins", type=float, default=None, help="Target duration per chunk in minutes")
     p_trans.add_argument("--force-chunk", action="store_true", default=False, help="Force chunking even if video is short (<10 min)")
+    p_trans.add_argument("--force-translate", dest="force_translate", action="store_true", default=False, help="Force re-translation even if s08_translation.json exists")
     p_trans.add_argument("--json", action="store_true", default=False, help="Emit JSON lines")
 
     # translate-long command (Smart Chunker & Resumable Orchestrator)
@@ -646,7 +689,32 @@ def main():
     p_clean = subparsers.add_parser("cleanup-orphans", help="Find and kill dangling orphan Python/Demucs/FFmpeg processes")
     p_clean.add_argument("--json", action="store_true", default=False, help="Emit JSON lines")
 
+    # review command (AI Movie Review Studio: Phim lẻ & Phim bộ nhiều tập)
+    p_review = subparsers.add_parser(
+        "review",
+        help="AI Movie Review Studio (Phim lẻ & Phim bộ nhiều tập)",
+        add_help=False,
+    )
+    p_review.add_argument("review_args", nargs=argparse.REMAINDER, help="Arguments forwarded to movie review orchestrator")
+
+    # daemon command (Persistent NDJSON JSON-RPC 2.0 Worker Daemon)
+    p_daemon = subparsers.add_parser("daemon", help="Run persistent NDJSON JSON-RPC 2.0 worker daemon")
+    p_daemon.add_argument("--config", dest="daemon_config", default=None, help="Optional config.yaml path")
+    p_daemon.add_argument("--max-models", type=int, default=None, help="Max models retained in ModelLRUCache")
+
     args = parser.parse_args()
+    if args.command == "daemon":
+        from engine.cli.worker_daemon import main as worker_daemon_main
+        daemon_argv: List[str] = []
+        cfg_val = getattr(args, "daemon_config", None) or (args.config if args.config != "config.yaml" else None)
+        if cfg_val:
+            daemon_argv.extend(["--config", cfg_val])
+        if getattr(args, "max_models", None) is not None:
+            daemon_argv.extend(["--max-models", str(args.max_models)])
+        raise SystemExit(worker_daemon_main(daemon_argv))
+
+    # Install automatic signal & child process killer only for non-daemon CLI commands
+    install_guardian()
     config = load_config(Path(args.config))
 
     # Auto-propagate root --json flag to subcommands
@@ -675,6 +743,12 @@ def main():
         cmd_delete_step(args, config)
     elif args.command == "delete-job":
         cmd_delete_job(args, config)
+    elif args.command == "review":
+        from engine.features.movie_review.orchestrator import main as movie_review_main
+        review_argv = list(getattr(args, "review_args", []) or [])
+        if getattr(args, "config", None) and "--config" not in review_argv and "-c" not in review_argv:
+            review_argv.extend(["--config", args.config])
+        movie_review_main(review_argv)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../widgets/video_gizmo_toolbar.dart';
 import '../../../../widgets/video_player_widget.dart';
 import '../controllers/lecture_illustrator_controller.dart';
@@ -32,6 +32,8 @@ class LectureVideoHeroCard extends ConsumerWidget {
   }
 
   Widget _buildTextViewer(BuildContext context, String filePath) {
+    final c = context.colors;
+    final t = context.text;
     String content = '';
     try {
       content = File(filePath).readAsStringSync();
@@ -43,38 +45,33 @@ class LectureVideoHeroCard extends ConsumerWidget {
     final wordCount = content.trim().isEmpty ? 0 : RegExp(r'\S+').allMatches(content).length;
 
     return Container(
-      color: AppColors.surfaceDark,
+      color: c.inset,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
-              color: AppColors.surfaceLight.withOpacity(0.5),
-              border: const Border(bottom: BorderSide(color: AppColors.border, width: 0.5)),
+              color: c.surfaceRaised.withOpacity(0.5),
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.description_outlined, size: 14, color: AppColors.primary),
-                const SizedBox(width: 6),
+                Icon(Icons.description_outlined, size: 14, color: c.accentText),
+                const SizedBox(width: AppSpace.xs),
                 Text(
                   'Xem trước kịch bản (${lines.length} dòng • $wordCount từ)',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
               ],
             ),
           ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpace.lg),
               child: SelectableText(
                 content,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  height: 1.6,
-                  color: AppColors.textPrimary,
-                  fontFamily: 'monospace',
-                ),
+                style: t.mono(size: 12, color: c.text, height: 1.6),
               ),
             ),
           ),
@@ -85,7 +82,8 @@ class LectureVideoHeroCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final renderedVideo = controller.outputVideoPath;
     final hasRendered = renderedVideo != null && File(renderedVideo).existsSync();
 
@@ -98,22 +96,22 @@ class LectureVideoHeroCard extends ConsumerWidget {
     final isAudio = {'.wav', '.mp3', '.m4a', '.aac', '.flac'}.contains(ext);
 
     IconData headerIcon = Icons.video_library_outlined;
-    Color headerIconColor = AppColors.primary;
+    Color headerIconColor = c.accentText;
     if (hasRendered) {
       headerIcon = Icons.check_circle_outline;
-      headerIconColor = AppColors.statusCompleted;
+      headerIconColor = c.success;
     } else if (isText) {
       headerIcon = Icons.description_outlined;
-      headerIconColor = AppColors.primary;
+      headerIconColor = c.accentText;
     } else if (isAudio) {
       headerIcon = Icons.audiotrack_outlined;
-      headerIconColor = Colors.orangeAccent;
+      headerIconColor = c.warning;
     }
 
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: c.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -122,15 +120,15 @@ class LectureVideoHeroCard extends ConsumerWidget {
         children: [
           // 1. Info Bar
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
             decoration: BoxDecoration(
-              color: c.surfaceLight.withOpacity(0.4),
+              color: c.surfaceRaised.withOpacity(0.4),
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
                 Icon(headerIcon, size: 16, color: headerIconColor),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Text(
                     hasRendered
@@ -138,25 +136,23 @@ class LectureVideoHeroCard extends ConsumerWidget {
                         : ((state.videoName != null && state.videoName!.isNotEmpty)
                             ? state.videoName!
                             : 'Xem trước bài giảng'),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                      color: hasRendered ? AppColors.statusCompleted : c.textPrimary,
+                    style: t.bodyStrong.copyWith(
+                      color: hasRendered ? c.success : c.text,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (state.videoDuration > 0)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                     decoration: BoxDecoration(
                       color: c.surface,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                       border: Border.all(color: c.border),
                     ),
                     child: Text(
                       _formatDuration(state.videoDuration),
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.textSecondary),
+                      style: t.mono(size: 10, weight: FontWeight.w600, color: c.textSecondary),
                     ),
                   ),
               ],
@@ -166,7 +162,7 @@ class LectureVideoHeroCard extends ConsumerWidget {
           // 2. Video / Text / Audio View Area
           Expanded(
             child: Container(
-              color: Colors.black,
+              color: hasFile && isText ? c.inset : c.canvasBg,
               child: hasRendered
                   ? VideoPlayerWidget(
                       key: playerKey,
@@ -188,15 +184,15 @@ class LectureVideoHeroCard extends ConsumerWidget {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(Icons.dashboard_customize_outlined, size: 48, color: c.textMuted),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: AppSpace.sm),
                               Text(
                                 'Chưa chọn tài sản bài giảng',
-                                style: TextStyle(color: c.textSecondary, fontSize: 13, fontWeight: FontWeight.w500),
+                                style: t.subtitle.copyWith(color: c.textSecondary),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: AppSpace.xs),
                               Text(
                                 'Hỗ trợ Video (.mp4), Âm thanh (.mp3, .wav) hoặc Văn bản (.md, .txt)',
-                                style: TextStyle(color: c.textMuted, fontSize: 11),
+                                style: t.label.copyWith(color: c.textMuted),
                               ),
                             ],
                           ),
@@ -206,24 +202,24 @@ class LectureVideoHeroCard extends ConsumerWidget {
 
           // 3. Gizmo Toolbar
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.surfaceDark,
+              color: c.inset,
               border: Border(top: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
                 const Expanded(child: VideoGizmoToolbar()),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                   decoration: BoxDecoration(
-                    color: c.surfaceLight,
-                    borderRadius: BorderRadius.circular(4),
+                    color: c.surfaceRaised,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                     border: Border.all(color: c.border.withOpacity(0.5)),
                   ),
                   child: Text(
                     'Preset: ${state.config.visualLayoutPreset.toUpperCase()}',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: c.primary),
+                    style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                   ),
                 ),
               ],

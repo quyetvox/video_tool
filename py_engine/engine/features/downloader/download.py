@@ -15,6 +15,7 @@ Features:
 
 from __future__ import annotations
 
+import os as _os
 import re
 import sys
 import time
@@ -31,8 +32,20 @@ import ssl
 try:
     import requests
     HAS_REQUESTS = True
+    _ORIG_REQUESTS_GET = requests.get
 except ImportError:
     HAS_REQUESTS = False
+    _ORIG_REQUESTS_GET = None
+
+
+def _get_rust_core():
+    if _os.environ.get("SUBVIDEO_DISABLE_RUST") == "1":
+        return None
+    try:
+        import sub_video_rust as _mod
+        return _mod
+    except ImportError:
+        return None
 
 # Request settings
 CONNECT_TIMEOUT = 10          # seconds to establish connection
@@ -62,11 +75,53 @@ class VideoLink(NamedTuple):
     filename:     str   # Computed filename e.g. "20260816_112513_8fa7d616.mp4"
 
 
+def _to_video_link(item) -> VideoLink:
+    if isinstance(item, VideoLink):
+        return item
+    if isinstance(item, dict):
+        return VideoLink(
+            raw_url=item["raw_url"],
+            content_hash=item["content_hash"],
+            bitrate=int(item["bitrate"]),
+            post_time=item["post_time"],
+            unix_ts=int(item["unix_ts"]),
+            filename=item["filename"],
+        )
+    if isinstance(item, (tuple, list)) and len(item) == 6:
+        return VideoLink(
+            raw_url=item[0],
+            content_hash=item[1],
+            bitrate=int(item[2]),
+            post_time=item[3],
+            unix_ts=int(item[4]),
+            filename=item[5],
+        )
+    return VideoLink(
+        raw_url=item.raw_url,
+        content_hash=item.content_hash,
+        bitrate=int(item.bitrate),
+        post_time=item.post_time,
+        unix_ts=int(item.unix_ts),
+        filename=item.filename,
+    )
+
+
 def parse_url(url: str) -> VideoLink | None:
     """Extract content_hash, bitrate, and publishing timestamp from any Douyin/ByteDance URL."""
     url = url.strip()
     if not url or not url.startswith("http"):
         return None
+
+    rust_core = _get_rust_core()
+    if rust_core is not None and hasattr(rust_core, "parse_douyin_url"):
+        try:
+            res = rust_core.parse_douyin_url(url)
+            if res is None:
+                return None
+            return _to_video_link(res)
+        except Exception:
+            pass
+
     try:
         parsed = urlparse(url)
         segments = [s for s in parsed.path.split("/") if s]
@@ -83,8 +138,8 @@ def parse_url(url: str) -> VideoLink | None:
         unix_ts = None
         post_time_str = ""
 
-        # Strategy A: Douyin Web Video ID / modal_id (Snowflake 64-bit ID)
-        vid_match = re.search(r'(?:video/|modal_id=|aweme_id=)(\d{18,20})', url)
+        # Strategy A: Douyin Web Video ID / modal_id / vid (Snowflake 64-bit ID)
+        vid_match = re.search(r'(?:video/|modal_id=|aweme_id=|vid=)(\d{18,20})', url)
         if vid_match:
             try:
                 vid_int = int(vid_match.group(1))
@@ -151,6 +206,22 @@ def parse_url(url: str) -> VideoLink | None:
 def load_and_deduplicate(links_file: Path) -> tuple[list[VideoLink], dict]:
     """Parse URLs from file, deduplicate by content_hash keeping max bitrate, and sort chronologically."""
     raw_lines = [l.strip() for l in links_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+    rust_core = _get_rust_core()
+    if rust_core is not None and hasattr(rust_core, "deduplicate_urls"):
+        try:
+            res = rust_core.deduplicate_urls(raw_lines)
+            if isinstance(res, tuple) and len(res) == 2:
+                unique_raw, report = res
+            elif isinstance(res, dict):
+                unique_raw, report = res["unique"], res["report"]
+            else:
+                raise ValueError("Unexpected deduplicate_urls return shape")
+            unique = [_to_video_link(item) for item in unique_raw]
+            return unique, dict(report)
+        except Exception:
+            pass
+
     total_raw = len(raw_lines)
 
     parsed: list[VideoLink] = []
@@ -203,6 +274,39 @@ def format_bytes(n: int) -> str:
 
 def download_one(video: VideoLink, out_path: Path, prefix: str = "") -> tuple[bool, str]:
     """Download a single video. Returns (success, message)."""
+    rust_core = _get_rust_core()
+    if (
+        rust_core is not None
+        and hasattr(rust_core, "download_file_parallel")
+        and (not HAS_REQUESTS or requests.get is _ORIG_REQUESTS_GET)
+    ):
+        try:
+            res = rust_core.download_file_parallel(video.raw_url, str(out_path), HEADERS)
+            if isinstance(res, dict):
+                ok = bool(res.get("success"))
+                if not ok:
+                    err = str(res.get("error") or "Download failed")
+                    out_path.unlink(missing_ok=True)
+                    return False, err
+                sz = int(res.get("size_bytes") or (out_path.stat().st_size if out_path.exists() else 0))
+                if sz < 10_000:
+                    out_path.unlink(missing_ok=True)
+                    return False, f"File too small ({sz} bytes) — likely broken"
+                chunks_used = int(res.get("chunks_used") or 1)
+                return True, f"OK ({chunks_used} chunks, {format_bytes(sz)})"
+            if isinstance(res, tuple) and len(res) == 2:
+                ok, msg = bool(res[0]), str(res[1])
+                if not ok:
+                    out_path.unlink(missing_ok=True)
+                    return False, msg
+                sz = out_path.stat().st_size if out_path.exists() else 0
+                if sz < 10_000:
+                    out_path.unlink(missing_ok=True)
+                    return False, f"File too small ({sz} bytes) — likely broken"
+                return True, msg or format_bytes(sz)
+        except Exception:
+            pass
+
     for attempt in range(1, RETRY + 1):
         try:
             if HAS_REQUESTS:

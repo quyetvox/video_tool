@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../../models/app_config.dart';
+import '../../../../theme/app_palette.dart';
 import '../../../../utils/color_parser_utils.dart';
+import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/region_picker_dialog.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../../../../widgets/smart_color_picker_row.dart';
@@ -58,9 +60,9 @@ class ConfigInpaintSection extends StatelessWidget {
           label: 'Màu nền hộp che (bg_color):',
           currentColor: cfg.boxBgColor,
           presets: const [
-            ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black),
-            ColorPreset(label: '🌑 Đen Slate (#0f172a)', code: '#0f172a', previewColor: Color(0xFF0F172A)),
-            ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white),
+            ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black), // ui-exempt: user-selectable box color preset
+            ColorPreset(label: '🌑 Đen Slate (#0f172a)', code: '#0f172a', previewColor: Color(0xFF0F172A)), // ui-exempt: user-selectable box color preset
+            ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white), // ui-exempt: user-selectable box color preset
           ],
           onChanged: (val) => onUpdate((c) => c.copyWith(boxBgColor: val)),
         ),
@@ -112,12 +114,12 @@ class ConfigInpaintSection extends StatelessWidget {
             Expanded(
               child: Text(
                 'Vùng Inpaint: ${cfg.inpaintRegion != null ? "[${cfg.inpaintRegion!.map((v) => '${(v * 100).toInt()}%').join(', ')}]" : "Tự động phát hiện (Auto Detect)"}',
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500),
+                style: context.text.body.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.crop, size: 14),
-              label: const Text('Chọn Vùng Inpaint (9:16)'),
+            AppButton.secondary(
+              icon: Icons.crop,
+              label: 'Chọn Vùng Inpaint (9:16)',
               onPressed: () async {
                 final res = await RegionPickerDialog.show(
                   context,

@@ -1,10 +1,21 @@
 import datetime
 import json
+import os as _os
 from pathlib import Path
 from typing import Any, Dict, List
 
 from engine.core.step_base import StepBase
 from engine.shared.safe_cast import safe_float, safe_int
+
+
+def _get_rust_core():
+    if _os.environ.get("SUBVIDEO_DISABLE_RUST") == "1":
+        return None
+    try:
+        import sub_video_rust as _mod
+        return _mod
+    except ImportError:
+        return None
 
 
 class StepSubtitleGen(StepBase):
@@ -54,6 +65,12 @@ class StepSubtitleGen(StepBase):
     @staticmethod
     def _make_box_path(w: int, h: int, radius: int) -> str:
         """Generates ASS vector drawing commands for a rounded rectangle."""
+        rust_core = _get_rust_core()
+        if rust_core is not None and hasattr(rust_core, "make_box_path"):
+            try:
+                return rust_core.make_box_path(int(w), int(h), int(radius))
+            except Exception:
+                pass
         r = max(0, min(int(radius), h // 2, w // 2))
         if r <= 0:
             return f"m 0 0 l {w} 0 l {w} {h} l 0 {h}"
@@ -112,9 +129,8 @@ class StepSubtitleGen(StepBase):
         box_gap = safe_int(config.get("subtitle_box_gap") or sub_cfg.get("box_gap"), 8)
 
         # Parse & adjust segments according to show toggles
-        srt_blocks = []
         adjusted_segments = []
-        for i, seg in enumerate(segments):
+        for seg in segments:
             raw_pri = str(seg.get("text_vi") or seg.get("translated_text") or seg.get("text") or "").strip()
             raw_sec = str(seg.get("text_secondary") or seg.get("secondary") or seg.get("secondary_text") or "").strip()
 
@@ -135,25 +151,39 @@ class StepSubtitleGen(StepBase):
                 "end": s_end
             })
 
-            start_str = self._format_srt_time(s_start)
-            end_str = self._format_srt_time(s_end)
+        rust_core = _get_rust_core()
+        srt_content = None
+        if rust_core is not None and hasattr(rust_core, "build_srt_content"):
+            try:
+                srt_content = rust_core.build_srt_content(segments, show_primary, show_secondary, order)
+            except Exception:
+                srt_content = None
 
-            if primary_text and secondary_text:
-                if order == "secondary_top":
-                    combined_srt = f"{secondary_text}\n{primary_text}"
+        if srt_content is None:
+            srt_blocks = []
+            for i, item in enumerate(adjusted_segments):
+                primary_text = item["primary_text"]
+                secondary_text = item["secondary_text"]
+                start_str = self._format_srt_time(item["start"])
+                end_str = self._format_srt_time(item["end"])
+
+                if primary_text and secondary_text:
+                    if order == "secondary_top":
+                        combined_srt = f"{secondary_text}\n{primary_text}"
+                    else:
+                        combined_srt = f"{primary_text}\n{secondary_text}"
+                elif primary_text:
+                    combined_srt = primary_text
+                elif secondary_text:
+                    combined_srt = secondary_text
                 else:
-                    combined_srt = f"{primary_text}\n{secondary_text}"
-            elif primary_text:
-                combined_srt = primary_text
-            elif secondary_text:
-                combined_srt = secondary_text
-            else:
-                combined_srt = ""
+                    combined_srt = ""
 
-            if combined_srt:
-                srt_blocks.append(f"{i + 1}\n{start_str} --> {end_str}\n{combined_srt}\n")
+                if combined_srt:
+                    srt_blocks.append(f"{i + 1}\n{start_str} --> {end_str}\n{combined_srt}\n")
 
-        srt_content = "\n".join(srt_blocks)
+            srt_content = "\n".join(srt_blocks)
+
         with open(out_srt, "w", encoding="utf-8") as f:
             f.write(srt_content)
         with open(workspace / "subtitles.srt", "w", encoding="utf-8") as f:
@@ -164,6 +194,28 @@ class StepSubtitleGen(StepBase):
 
         detect_info = job_state.get_step_output("s03_subtitle_detect") or {}
         probe_info = job_state.get_step_output("s01_probe") or {}
+
+        video_height = probe_info.get("height") or getattr(job_state, "data", {}).get("video_height") or 1080
+        video_width = probe_info.get("width") or getattr(job_state, "data", {}).get("video_width") or 1920
+
+        if rust_core is not None and hasattr(rust_core, "build_ass_content"):
+            try:
+                params_dict = dict(config)
+                params_dict["detect_info"] = detect_info
+                params_dict["probe_info"] = probe_info
+                params_dict["video_width"] = video_width
+                params_dict["video_height"] = video_height
+                ass_content = rust_core.build_ass_content(segments, params_dict)
+                with open(out_ass, "w", encoding="utf-8") as f:
+                    f.write(ass_content)
+                return {
+                    "srt_file": str(out_srt),
+                    "ass_file": str(out_ass),
+                    "segment_count": len(segments),
+                    "is_bilingual": bool(has_secondary and (has_primary or has_secondary)),
+                }
+            except Exception:
+                pass
 
         # ── 2. Box / Subtitle Region Resolutions ───────────────────────
         raw_box_region = config.get("inpaint_region") or inpaint_cfg.get("region") or detect_info.get("burnin_region")
@@ -578,6 +630,12 @@ class StepSubtitleGen(StepBase):
         }
 
     def _format_srt_time(self, seconds: float) -> str:
+        rust_core = _get_rust_core()
+        if rust_core is not None and hasattr(rust_core, "format_srt_time"):
+            try:
+                return rust_core.format_srt_time(float(seconds))
+            except Exception:
+                pass
         h = int(seconds // 3600)
         m = int((seconds % 3600) // 60)
         s = int(seconds % 60)
@@ -588,6 +646,12 @@ class StepSubtitleGen(StepBase):
         return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
 
     def _format_ass_time(self, seconds: float) -> str:
+        rust_core = _get_rust_core()
+        if rust_core is not None and hasattr(rust_core, "format_ass_time"):
+            try:
+                return rust_core.format_ass_time(float(seconds))
+            except Exception:
+                pass
         h = int(seconds // 3600)
         m = int((seconds % 3600) // 60)
         s = int(seconds % 60)

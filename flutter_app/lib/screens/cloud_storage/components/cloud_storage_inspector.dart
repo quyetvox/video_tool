@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
 import '../../../core/cloud_storage_state.dart';
 import '../../../models/cloud_item.dart';
+import '../../../theme/app_theme.dart';
 import '../../../utils/time_format_utils.dart';
+import '../../../widgets/app_kit.dart';
 import 'cloud_storage_components.dart';
 
 /// Right Inspector detail panel for selected CloudItem.
@@ -26,11 +27,14 @@ class CloudStorageInspector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
+
     if (item == null) {
-      return const Center(
+      return Center(
         child: Text(
           'Chọn tệp để xem chi tiết',
-          style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+          style: t.body.copyWith(color: c.textMuted),
         ),
       );
     }
@@ -38,52 +42,53 @@ class CloudStorageInspector extends StatelessWidget {
     final current = item!;
 
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       children: [
         // Big Icon Preview
         Center(
           child: Container(
-            width: 44,
-            height: 44,
+            width: AppSize.rail,
+            height: AppSize.rail,
             decoration: BoxDecoration(
-              color: AppColors.surfaceDark,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: AppColors.border, width: 0.8),
+              color: c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.border, width: 1),
             ),
             child: Icon(
               current.isFolder
-                  ? Icons.folder
-                  : (current.isVideo ? Icons.videocam : Icons.insert_drive_file),
-              size: 22,
-              color: current.isFolder ? AppColors.primary : const Color(0xFF60A5FA),
+                  ? Icons.folder_outlined
+                  : (current.isVideo ? Icons.videocam_outlined : Icons.insert_drive_file_outlined),
+              size: 20,
+              color: current.isFolder ? c.accentText : c.info,
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         Center(
           child: Text(
             current.name,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+            style: t.bodyStrong,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
         Center(
           child: CloudStorageStatusBadge(item: current),
         ),
 
-        const Divider(color: AppColors.border, height: 18),
+        const SizedBox(height: AppSpace.sm),
+        const AppDivider(),
+        const SizedBox(height: AppSpace.sm),
 
-        const Text(
+        Text(
           'CHI TIẾT',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 10,
+          style: t.caption.copyWith(
+            color: c.textSecondary,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+            letterSpacing: 0.6,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: AppSpace.xs),
 
         CloudStorageDetailRow(
           label: 'Đường dẫn GCS',
@@ -102,24 +107,26 @@ class CloudStorageInspector extends StatelessWidget {
         CloudStorageDetailRow(label: 'Lớp lưu trữ', value: current.storageClass),
         const CloudStorageDetailRow(label: 'Vị trí Bucket', value: 'asia-southeast1 (Singapore)'),
 
-        const Divider(color: AppColors.border, height: 18),
+        const SizedBox(height: AppSpace.sm),
+        const AppDivider(),
+        const SizedBox(height: AppSpace.sm),
 
-        const Text(
+        Text(
           'THAO TÁC',
-          style: TextStyle(
-            color: AppColors.statusCompleted,
-            fontSize: 10,
+          style: t.caption.copyWith(
+            color: c.textSecondary,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
+            letterSpacing: 0.6,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpace.sm),
 
         // Action: Copy URI
         _buildInspectorActionButton(
-          icon: Icons.copy,
+          t: t,
+          icon: Icons.copy_outlined,
           label: 'Sao chép URI (gs://)',
-          color: const Color(0xFF60A5FA),
+          color: c.info,
           onTap: () {
             final uri = current.gcsUri.isNotEmpty
                 ? current.gcsUri
@@ -130,43 +137,47 @@ class CloudStorageInspector extends StatelessWidget {
           },
         ),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
 
         // Action: Sync-Up
         _buildInspectorActionButton(
-          icon: Icons.cloud_upload,
+          t: t,
+          icon: Icons.cloud_upload_outlined,
           label: 'Tải lên Cloud (Sync-Up)',
-          color: AppColors.primary,
+          color: c.accentText,
           onTap: onSyncUp,
         ),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
 
         // Action: Sync-Down
         _buildInspectorActionButton(
-          icon: Icons.cloud_download,
+          t: t,
+          icon: Icons.cloud_download_outlined,
           label: 'Đồng bộ về máy (Sync-Down)',
-          color: const Color(0xFF60A5FA),
+          color: c.info,
           onTap: onSyncDown,
         ),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
 
         // Action: Offload
         _buildInspectorActionButton(
-          icon: Icons.cleaning_services,
+          t: t,
+          icon: Icons.cleaning_services_outlined,
           label: 'Giải phóng bộ nhớ SSD',
-          color: const Color(0xFFFBBF24),
+          color: c.warning,
           onTap: onOffload,
         ),
 
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpace.xs),
 
         // Action: Delete
         _buildInspectorActionButton(
+          t: t,
           icon: Icons.delete_outline,
           label: 'Xóa vĩnh viễn trên Cloud',
-          color: AppColors.statusFailed,
+          color: c.danger,
           onTap: onDelete,
         ),
       ],
@@ -174,6 +185,7 @@ class CloudStorageInspector extends StatelessWidget {
   }
 
   Widget _buildInspectorActionButton({
+    required AppText t,
     required IconData icon,
     required String label,
     required Color color,
@@ -181,23 +193,23 @@ class CloudStorageInspector extends StatelessWidget {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(AppRadius.chip),
       child: Container(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        height: AppSize.control,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: color.withOpacity(0.3), width: 0.8),
+          color: color.tint(),
+          borderRadius: BorderRadius.circular(AppRadius.chip),
+          border: Border.all(color: color.tint(0.28), width: 1),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 12.5, color: color),
-            const SizedBox(width: 8),
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: AppSpace.sm),
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w600),
+                style: t.label.copyWith(color: color, fontWeight: FontWeight.w600),
                 overflow: TextOverflow.ellipsis,
               ),
             ),

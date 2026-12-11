@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
+import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/confirm_dialog.dart';
 import '../models/movie_review_model.dart';
 
@@ -112,6 +113,11 @@ class ReviewStepProgressWidget extends StatelessWidget {
 
   String? _resolveCurrentRunningStep(Set<String> completed) {
     if (state.isAnalyzing) {
+      if (state.statusMessage.toLowerCase().contains('quét cảnh') ||
+          state.statusMessage.toLowerCase().contains('kịch bản')) {
+        if (!completed.contains('mr02_scene_detect')) return 'mr02_scene_detect';
+        return 'mr03_script_gen';
+      }
       if (!completed.contains('mr01_blueprint')) return 'mr01_blueprint';
       if (!completed.contains('mr02_scene_detect')) return 'mr02_scene_detect';
       return 'mr03_script_gen';
@@ -125,54 +131,82 @@ class ReviewStepProgressWidget extends StatelessWidget {
     return null;
   }
 
+  String? _extractEpisodeProgressBadge() {
+    if (!state.isSeriesMode) return null;
+    final match = RegExp(r'tập\s*(\d+\s*/\s*\d+)', caseSensitive: false).firstMatch(state.statusMessage);
+    if (match != null) {
+      return 'Tập ${match.group(1)!.replaceAll(' ', '')}';
+    }
+    if (state.episodes.isNotEmpty) {
+      return '${state.episodes.length} tập';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final completedSteps = _resolveCompletedSteps();
     final runningStep = _resolveCurrentRunningStep(completedSteps);
+    final epBadge = _extractEpisodeProgressBadge();
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.account_tree_outlined, size: 15, color: AppColors.primary),
-              const SizedBox(width: 8),
-              const Text(
+              Icon(Icons.account_tree_outlined, size: 16, color: c.accentText),
+              const SizedBox(width: AppSpace.sm),
+              Text(
                 'Tiến Trình 7 Bước Review Phim',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
+                style: t.bodyStrong,
               ),
+              if (epBadge != null) ...[
+                const SizedBox(width: AppSpace.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
+                  decoration: BoxDecoration(
+                    color: c.accent.tint(),
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
+                  ),
+                  child: Text(
+                    epBadge,
+                    style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
+                  ),
+                ),
+              ],
               const Spacer(),
               Text(
                 '${completedSteps.length}/${movieReviewSteps.length} hoàn tất',
-                style: TextStyle(fontSize: 10.5, color: c.textMuted),
+                style: t.label.copyWith(color: c.textMuted),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpace.sm),
           ...movieReviewSteps.map((step) {
             final stepId = step['id']!;
             final isCompleted = completedSteps.contains(stepId);
             final isRunning = runningStep == stepId;
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 5),
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              margin: const EdgeInsets.only(bottom: AppSpace.xs),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
               decoration: BoxDecoration(
-                color: c.surfaceLight,
-                borderRadius: BorderRadius.circular(6),
+                color: c.surfaceRaised,
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 border: Border.all(
                   color: isCompleted
-                      ? AppColors.statusCompleted.withOpacity(0.4)
-                      : (isRunning ? AppColors.primary.withOpacity(0.5) : c.border),
-                  width: isCompleted || isRunning ? 1.0 : 0.6,
+                      ? c.success.tint(0.4)
+                      : (isRunning ? c.accent.tint(0.5) : c.border),
+                  width: 1,
                 ),
               ),
               child: Row(
@@ -183,37 +217,35 @@ class ReviewStepProgressWidget extends StatelessWidget {
                         : (isRunning ? Icons.sync : Icons.radio_button_unchecked),
                     size: 14,
                     color: isCompleted
-                        ? AppColors.statusCompleted
-                        : (isRunning ? AppColors.primary : c.textMuted),
+                        ? c.success
+                        : (isRunning ? c.accentText : c.textMuted),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           step['label']!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isCompleted ? FontWeight.bold : FontWeight.w500,
-                            color: isCompleted ? Colors.white : c.textSecondary,
+                          style: t.label.copyWith(
+                            fontWeight: isCompleted ? FontWeight.w600 : FontWeight.w500,
+                            color: isCompleted ? c.text : c.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 1),
+                        const SizedBox(height: AppSpace.xxs),
                         Text(
                           step['desc']!,
-                          style: TextStyle(fontSize: 9.5, color: c.textMuted),
+                          style: t.caption.copyWith(color: c.textMuted),
                         ),
                       ],
                     ),
                   ),
                   if (!state.isAnalyzing && !state.isRendering) ...[
-                    IconButton(
-                      icon: const Icon(Icons.replay, size: 14, color: AppColors.primary),
+                    AppIconButton(
+                      icon: Icons.replay,
+                      size: 14,
+                      color: c.accentText,
                       tooltip: 'Chạy lại từ bước này',
-                      splashRadius: 16,
-                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                      padding: EdgeInsets.zero,
                       onPressed: () async {
                         final ok = await ConfirmDialog.show(
                           context,
@@ -227,12 +259,11 @@ class ReviewStepProgressWidget extends StatelessWidget {
                       },
                     ),
                     if (isCompleted)
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 14, color: AppColors.statusFailed),
+                      AppIconButton(
+                        icon: Icons.delete_outline,
+                        size: 14,
+                        color: c.danger,
                         tooltip: 'Xóa cache bước này & các bước sau',
-                        splashRadius: 16,
-                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                        padding: EdgeInsets.zero,
                         onPressed: () async {
                           final ok = await ConfirmDialog.show(
                             context,

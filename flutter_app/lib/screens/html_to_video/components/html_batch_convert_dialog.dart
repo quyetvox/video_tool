@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/python_bridge.dart';
 import '../../../../models/job_info.dart';
@@ -435,7 +435,8 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final customVoices = ref.watch(enabledCustomVoicesProvider);
 
     final completedItems = _queue.where((e) => e.status == HtmlBatchStatus.completed).length;
@@ -443,23 +444,23 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
     final overallProgress = totalItems > 0 ? (completedItems / totalItems) : 0.0;
 
     return Dialog(
-      backgroundColor: c.background,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      backgroundColor: c.bg,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: AppSpace.xl),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         side: BorderSide(color: c.border),
       ),
       child: Container(
         width: 1060,
         height: 680,
         decoration: BoxDecoration(
-          color: c.background,
-          borderRadius: BorderRadius.circular(12),
+          color: c.bg,
+          borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: Column(
           children: [
             // Header Bar
-            _buildDialogHeader(c),
+            _buildDialogHeader(c, t),
             const Divider(height: 1),
 
             // Top Action & Global Settings Bar
@@ -468,55 +469,48 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
 
             // Table Body
             Expanded(
-              child: _queue.isEmpty ? _buildEmptyState(c) : _buildQueueList(c),
+              child: _queue.isEmpty ? _buildEmptyState(c, t) : _buildQueueList(c, t),
             ),
             const Divider(height: 1),
 
             // Footer Bar
-            _buildFooterBar(c, completedItems, totalItems, overallProgress),
+            _buildFooterBar(c, t, completedItems, totalItems, overallProgress),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildDialogHeader(AppFallbackPalette c) {
+  Widget _buildDialogHeader(AppThemeColors c, AppText t) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
       decoration: BoxDecoration(
-        color: c.surfaceDark,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        color: c.inset,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(AppSpace.xs),
             decoration: BoxDecoration(
-              color: c.primary.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(6),
+              color: c.accent.tint(),
+              borderRadius: BorderRadius.circular(AppRadius.control),
             ),
-            child: Icon(Icons.playlist_play_rounded, size: 20, color: c.primary),
+            child: Icon(Icons.playlist_play_rounded, size: 20, color: c.accentText),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Chuyển Đổi Hàng Loạt HTML & Script sang MP4',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.bold,
-                    color: c.textPrimary,
-                  ),
+                  style: t.title.copyWith(color: c.text),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.xxs),
                 Text(
                   'Tự động nhận diện file script -vi.txt trong cùng thư mục với file HTML để kết xuất video có thuyết minh & phụ đề.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: c.textSecondary,
-                  ),
+                  style: t.label.copyWith(color: c.textSecondary),
                 ),
               ],
             ),
@@ -536,7 +530,7 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
     );
   }
 
-  Widget _buildBatchToolbar(AppFallbackPalette c, List<dynamic> customVoices) {
+  Widget _buildBatchToolbar(AppThemeColors c, List<dynamic> customVoices) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       color: c.surface,
@@ -549,7 +543,7 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
             onPressed: _isProcessing ? null : _pickHtmlFiles,
           ),
           const SizedBox(width: 8),
-          AppButton.outlined(
+          AppButton.secondary(
             icon: Icons.folder_copy_outlined,
             label: 'Quét Thư Mục',
             height: 32,
@@ -662,7 +656,7 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
     );
   }
 
-  Widget _buildEmptyState(AppFallbackPalette c) {
+  Widget _buildEmptyState(AppThemeColors c, AppText t) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -697,14 +691,14 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
               AppButton.primary(
                 icon: Icons.add_rounded,
                 label: 'Chọn Tệp HTML',
-                height: 34,
+                height: AppSize.form,
                 onPressed: _pickHtmlFiles,
               ),
-              const SizedBox(width: 10),
-              AppButton.outlined(
+              const SizedBox(width: AppSpace.sm),
+              AppButton.secondary(
                 icon: Icons.folder_open_rounded,
                 label: 'Quét Thư Mục',
-                height: 34,
+                height: AppSize.form,
                 onPressed: _scanFolderForHtml,
               ),
             ],
@@ -714,7 +708,7 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
     );
   }
 
-  Widget _buildQueueList(AppFallbackPalette c) {
+  Widget _buildQueueList(AppThemeColors c, AppText t) {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       itemCount: _queue.length,
@@ -726,14 +720,14 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
         final hasScript = item.scriptPath.isNotEmpty;
 
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
           decoration: BoxDecoration(
-            color: isItemRunning ? c.primary.withOpacity(0.06) : c.surface,
-            borderRadius: BorderRadius.circular(8),
+            color: isItemRunning ? c.accent.withOpacity(0.06) : c.surface,
+            borderRadius: BorderRadius.circular(AppRadius.control),
             border: Border.all(
               color: isItemRunning
-                  ? c.primary.withOpacity(0.4)
-                  : (item.status == HtmlBatchStatus.completed ? c.statusCompleted.withOpacity(0.3) : c.border),
+                  ? c.accent.withOpacity(0.4)
+                  : (item.status == HtmlBatchStatus.completed ? c.success.withOpacity(0.3) : c.border),
             ),
           ),
           child: Row(
@@ -743,17 +737,13 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
                 width: 28,
                 child: Text(
                   '${index + 1}.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: c.textMuted,
-                  ),
+                  style: t.num(size: 11, weight: FontWeight.w600, color: c.textMuted),
                 ),
               ),
 
               // Status Icon / Spinner
               _buildStatusIndicator(c, item),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpace.sm),
 
               // HTML Info
               Expanded(
@@ -763,43 +753,38 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.html_rounded, size: 14, color: c.primary),
-                        const SizedBox(width: 4),
+                        Icon(Icons.html_rounded, size: 14, color: c.accentText),
+                        const SizedBox(width: AppSpace.xs),
                         Flexible(
                           child: Text(
                             item.htmlName,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
-                            ),
+                            style: t.bodyStrong.copyWith(color: c.text),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.xs),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: 1),
                           decoration: BoxDecoration(
                             color: item.isShorts9x16
-                                ? Colors.cyan.withOpacity(0.15)
-                                : c.primary.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(3),
+                                ? c.info.tint()
+                                : c.accent.tint(),
+                            borderRadius: BorderRadius.circular(AppRadius.chip),
                           ),
                           child: Text(
                             item.isShorts9x16 ? '9:16' : '16:9',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                              color: item.isShorts9x16 ? Colors.cyanAccent : c.primary,
+                            style: t.caption.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: item.isShorts9x16 ? c.info : c.accentText,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpace.xxs),
                     Text(
                       p.dirname(item.htmlPath),
-                      style: TextStyle(fontSize: 10, color: c.textMuted),
+                      style: t.caption.copyWith(color: c.textMuted),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -813,45 +798,44 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
                   children: [
                     if (item.isShorts9x16) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                         decoration: BoxDecoration(
-                          color: Colors.cyan.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.cyan.withOpacity(0.3), width: 0.8),
+                          color: c.info.tint(),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                          border: Border.all(color: c.info.tint(0.28), width: 1),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.flash_on_rounded, size: 12, color: Colors.cyanAccent),
-                            SizedBox(width: 4),
+                            Icon(Icons.flash_on_rounded, size: 12, color: c.info),
+                            const SizedBox(width: AppSpace.xs),
                             Text(
                               'Không cần kịch bản (9x16)',
-                              style: TextStyle(fontSize: 10, color: Colors.cyanAccent),
+                              style: t.caption.copyWith(color: c.info),
                             ),
                           ],
                         ),
                       ),
                     ] else if (hasScript) ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                         decoration: BoxDecoration(
-                          color: c.statusCompletedBg,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: c.statusCompleted.withOpacity(0.4), width: 0.8),
+                          color: c.success.tint(),
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                          border: Border.all(color: c.success.tint(0.28), width: 1),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.check_circle_outline_rounded, size: 12, color: c.statusCompleted),
-                            const SizedBox(width: 4),
+                            Icon(Icons.check_circle_outline_rounded, size: 12, color: c.success),
+                            const SizedBox(width: AppSpace.xs),
                             ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 160),
                               child: Text(
                                 item.scriptName,
-                                style: TextStyle(
-                                  fontSize: 10.5,
+                                style: t.label.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: c.statusCompleted,
+                                  color: c.success,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -859,7 +843,7 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
                           ],
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpace.xs),
                       AppIconButton(
                         icon: Icons.edit_note_rounded,
                         tooltip: 'Đổi kịch bản',
@@ -869,18 +853,18 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
                       ),
                     ] else ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                         decoration: BoxDecoration(
-                          color: c.surfaceDark,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: c.border, width: 0.8),
+                          color: c.inset,
+                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                          border: Border.all(color: c.border, width: 1),
                         ),
                         child: Text(
                           'Không có script',
-                          style: TextStyle(fontSize: 10, color: c.textMuted),
+                          style: t.caption.copyWith(color: c.textMuted),
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpace.xs),
                       AppButton.ghost(
                         icon: Icons.add_rounded,
                         label: 'Gán Script',
@@ -900,35 +884,34 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
                   children: [
                     if (isItemRunning) ...[
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
                         child: LinearProgressIndicator(
                           value: item.progress,
                           minHeight: 4,
-                          backgroundColor: c.surfaceDark,
-                          valueColor: AlwaysStoppedAnimation<Color>(c.primary),
+                          backgroundColor: c.inset,
+                          valueColor: AlwaysStoppedAnimation<Color>(c.accent),
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: AppSpace.xxs),
                       Text(
                         item.statusMessage,
-                        style: TextStyle(fontSize: 10, color: c.primary, fontWeight: FontWeight.w500),
+                        style: t.caption.copyWith(color: c.accentText),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ] else ...[
                       Text(
                         item.statusMessage,
-                        style: TextStyle(
-                          fontSize: 10.5,
+                        style: t.label.copyWith(
                           fontWeight: FontWeight.w600,
                           color: item.status == HtmlBatchStatus.completed
-                              ? c.statusCompleted
-                              : (item.status == HtmlBatchStatus.failed ? c.statusFailed : c.textSecondary),
+                              ? c.success
+                              : (item.status == HtmlBatchStatus.failed ? c.danger : c.textSecondary),
                         ),
                       ),
                       if (item.error != null)
                         Text(
                           item.error!,
-                          style: TextStyle(fontSize: 9.5, color: c.statusFailed),
+                          style: t.caption.copyWith(color: c.danger),
                           overflow: TextOverflow.ellipsis,
                         ),
                     ],
@@ -976,7 +959,7 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
     );
   }
 
-  Widget _buildStatusIndicator(AppFallbackPalette c, HtmlBatchItem item) {
+  Widget _buildStatusIndicator(AppThemeColors c, HtmlBatchItem item) {
     switch (item.status) {
       case HtmlBatchStatus.running:
         return SizedBox(
@@ -997,7 +980,8 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
   }
 
   Widget _buildFooterBar(
-    AppFallbackPalette c,
+    AppThemeColors c,
+    AppText t,
     int completed,
     int total,
     double progress,
@@ -1008,19 +992,23 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
     );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
       decoration: BoxDecoration(
-        color: c.surfaceDark,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+        color: c.inset,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.card)),
       ),
       child: Row(
         children: [
           // Summary
-          Text(
-            'Tổng cộng: $total mục  •  Đã xong: $completed  •  Chờ: ${total - completed}',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.textSecondary),
+          Flexible(
+            child: Text(
+              'Tổng cộng: $total mục  •  Đã xong: $completed  •  Chờ: ${total - completed}',
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              style: t.bodyStrong.copyWith(color: c.textSecondary),
+            ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpace.lg),
 
           // Overall progress
           if (_isProcessing) ...[
@@ -1029,24 +1017,24 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
                 children: [
                   Expanded(
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius: BorderRadius.circular(AppRadius.chip),
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 6,
                         backgroundColor: c.surface,
-                        valueColor: AlwaysStoppedAnimation<Color>(c.primary),
+                        valueColor: AlwaysStoppedAnimation<Color>(c.accent),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpace.sm),
                   Text(
                     '${(progress * 100).toStringAsFixed(0)}%',
-                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: c.primary),
+                    style: t.num(size: 12, weight: FontWeight.w600, color: c.accentText),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 16),
+            const SizedBox(width: AppSpace.lg),
           ] else
             const Spacer(),
 
@@ -1054,7 +1042,7 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
           AppButton.secondary(
             icon: Icons.folder_special_outlined,
             label: 'Mở Thư Mục Xuất',
-            height: 34,
+            height: AppSize.form,
             onPressed: () {
               final target = firstCompletedOrTarget.outputPath.isNotEmpty
                   ? firstCompletedOrTarget.outputPath
@@ -1062,21 +1050,21 @@ class _HtmlBatchConvertDialogState extends ConsumerState<HtmlBatchConvertDialog>
               AppPathUtils.openLocalFolder(target, revealFile: false);
             },
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpace.sm),
 
           // Start / Stop Button
           if (_isProcessing)
             AppButton.danger(
               icon: Icons.stop_rounded,
               label: 'Dừng Chuyển Đổi',
-              height: 34,
+              height: AppSize.form,
               onPressed: _stopBatchProcessing,
             )
           else
             AppButton.primary(
               icon: Icons.play_arrow_rounded,
               label: 'Bắt Đầu Chuyển Đổi (${_queue.length})',
-              height: 34,
+              height: AppSize.form,
               onPressed: _queue.isNotEmpty ? _startBatchProcessing : null,
             ),
         ],

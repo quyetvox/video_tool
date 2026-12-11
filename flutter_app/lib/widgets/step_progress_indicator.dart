@@ -1,8 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../core/app_colors.dart';
 import '../core/file_service.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import 'confirm_dialog.dart';
 
 const List<Map<String, String>> pipelineSteps = [
@@ -86,35 +87,37 @@ class _StepProgressIndicatorState extends State<StepProgressIndicator> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     final effectiveSteps = _resolveCompletedSteps();
 
     return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: c.surface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.account_tree_outlined, size: 14, color: AppColors.primary),
-              const SizedBox(width: 6),
+              Icon(Icons.account_tree_outlined, size: 14, color: c.textSecondary),
+              const SizedBox(width: AppSpace.sm),
               Text(
                 'Tiến trình Pipeline (${pipelineSteps.length} bước)',
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: Colors.white),
+                style: t.bodyStrong,
               ),
               const Spacer(),
               Text(
                 '${effectiveSteps.length}/${pipelineSteps.length} xong',
-                style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                style: t.caption.copyWith(color: c.textMuted),
               ),
               if (effectiveSteps.isNotEmpty && (widget.onClearAllSteps != null || (widget.project != null && widget.jobId != null && widget.projectsDir != null))) ...[
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.xs),
                 IconButton(
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                  icon: const Icon(Icons.delete_sweep_outlined, size: 14, color: AppColors.statusFailed),
+                  constraints: const BoxConstraints(minWidth: AppSize.compact, minHeight: AppSize.compact),
+                  icon: Icon(Icons.delete_sweep_outlined, size: 14, color: c.danger),
                   tooltip: 'Xóa toàn bộ cache các bước (Reset Job)',
                   onPressed: () async {
                     final ok = await ConfirmDialog.show(
@@ -137,7 +140,7 @@ class _StepProgressIndicatorState extends State<StepProgressIndicator> {
               ],
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           Expanded(
             child: ListView.builder(
               itemCount: pipelineSteps.length,
@@ -148,43 +151,43 @@ class _StepProgressIndicatorState extends State<StepProgressIndicator> {
                 final isRunning = widget.currentRunningStep == stepId;
 
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 3),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  margin: const EdgeInsets.only(bottom: AppSpace.xs),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(4),
+                    color: c.inset,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                     border: Border.all(
-                      color: isCompleted ? AppColors.statusCompleted.withOpacity(0.3) : AppColors.border,
-                      width: 0.6,
+                      color: isCompleted ? c.success.tint(0.28) : c.border,
+                      width: 1,
                     ),
                   ),
                   child: Row(
                     children: [
                       Icon(
-                        isCompleted ? Icons.check_circle : (isRunning ? Icons.sync : Icons.radio_button_unchecked),
-                        size: 13,
-                        color: isCompleted ? AppColors.statusCompleted : (isRunning ? AppColors.primary : AppColors.textMuted),
+                        isCompleted ? Icons.check_circle_outlined : (isRunning ? Icons.sync_outlined : Icons.radio_button_unchecked_outlined),
+                        size: 14,
+                        color: isCompleted ? c.success : (isRunning ? c.accent : c.textMuted),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpace.sm),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               step['label']!,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: isCompleted ? FontWeight.w600 : FontWeight.w400,
-                                color: isCompleted ? Colors.white : AppColors.textSecondary,
+                              style: (isCompleted ? t.bodyStrong : t.body).copyWith(
+                                color: isCompleted ? c.text : c.textSecondary,
                               ),
                             ),
-                            Text(step['desc']!, style: const TextStyle(fontSize: 9, color: AppColors.textMuted)),
+                            Text(step['desc']!, style: t.caption.copyWith(color: c.textMuted)),
                           ],
                         ),
                       ),
                       if (isCompleted && (widget.onDeleteStepCache != null || (widget.project != null && widget.jobId != null && widget.projectsDir != null)))
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, size: 12, color: AppColors.statusFailed),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: AppSize.compact, minHeight: AppSize.compact),
+                          icon: Icon(Icons.delete_outline, size: 14, color: c.danger),
                           tooltip: 'Xóa cache bước này',
                           onPressed: () async {
                             final ok = await ConfirmDialog.show(

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/app_colors.dart';
 import '../../core/file_service.dart';
 import '../../core/providers.dart';
 import '../../core/library_filter_state.dart';
 import '../../models/app_config.dart';
 import '../../models/subtitle_segment.dart';
 import '../../models/video_file.dart';
+import '../../theme/app_palette.dart';
+import '../../theme/tokens.dart';
 import '../../widgets/app_kit.dart';
 import '../../widgets/asset_table_widget.dart';
 import '../../widgets/confirm_dialog.dart';
@@ -44,7 +45,8 @@ class _VlogStoryScreenState extends ConsumerState<VlogStoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final state = ref.watch(vlogStoryProvider);
     final controller = ref.read(vlogStoryProvider.notifier);
 
@@ -105,7 +107,7 @@ class _VlogStoryScreenState extends ConsumerState<VlogStoryScreen> {
     }
 
     return Scaffold(
-      backgroundColor: c.background,
+      backgroundColor: c.bg,
       body: Stack(
         children: [
           Column(
@@ -140,7 +142,7 @@ class _VlogStoryScreenState extends ConsumerState<VlogStoryScreen> {
                     expandTooltip: 'Mở rộng nhật ký',
                     panel: Container(
                       decoration: BoxDecoration(
-                        color: c.surfaceDark,
+                        color: c.inset,
                         border: Border(
                           top: BorderSide(color: c.border),
                           left: BorderSide(color: c.border),
@@ -230,7 +232,7 @@ class _VlogStoryScreenState extends ConsumerState<VlogStoryScreen> {
                       ),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: c.surfaceDark,
+                          color: c.inset,
                           border: Border(
                             right: BorderSide(color: c.border),
                           ),
@@ -259,9 +261,9 @@ class _VlogStoryScreenState extends ConsumerState<VlogStoryScreen> {
                                       child: Column(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          Icon(Icons.movie_filter_outlined, size: 48, color: c.textMuted),
-                                          const SizedBox(height: 12),
-                                          Text('Chọn video từ danh sách bên trái để bắt đầu', style: TextStyle(color: c.textSecondary, fontSize: 13)),
+                                          Icon(Icons.movie_filter_outlined, size: 20, color: c.textMuted),
+                                          const SizedBox(height: AppSpace.md),
+                                          Text('Chọn video từ danh sách bên trái để bắt đầu', style: t.subtitle.copyWith(fontWeight: FontWeight.w400, color: c.textSecondary)),
                                         ],
                                       ),
                                     ),
@@ -281,17 +283,22 @@ class _VlogStoryScreenState extends ConsumerState<VlogStoryScreen> {
   }
 
   void _handleRenameFile(VideoFile file) {
+    final c = context.colors;
+    final t = context.text;
     final textCtrl = TextEditingController(text: file.basename);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: AppColors.border)),
-        title: const Text('Đổi Tên Video', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+        backgroundColor: c.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(color: c.border),
+        ),
+        title: Text('Đổi Tên Video', style: t.title.copyWith(color: c.text)),
         content: AppTextField(
           controller: textCtrl,
           autofocus: true,
-          height: 34,
+          height: AppSize.form,
           hint: 'Nhập tên video mới...',
         ),
         actions: [
@@ -299,7 +306,7 @@ class _VlogStoryScreenState extends ConsumerState<VlogStoryScreen> {
             label: 'Hủy',
             onPressed: () => Navigator.pop(ctx),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.xs),
           AppButton.primary(
             label: 'Đổi Tên',
             onPressed: () {

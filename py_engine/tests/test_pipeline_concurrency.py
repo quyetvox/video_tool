@@ -36,8 +36,8 @@ class TestPipelineConcurrency(unittest.TestCase):
         # Steps setup simulating pipeline: s02_demux -> s03_subtitle_detect -> s04_audio -> s10_inpaint -> s11_render
         s02 = MockStep("s02_demux", [], delay_sec=0.02)
         s03 = MockStep("s03_subtitle_detect", ["s02_demux"], delay_sec=0.02)
-        s04 = MockStep("s04_audio_separate", ["s02_demux"], delay_sec=0.1)
-        s10 = MockStep("s10_inpaint", ["s02_demux", "s03_subtitle_detect"], delay_sec=0.05)
+        s04 = MockStep("s04_audio_separate", ["s02_demux"], delay_sec=0.18)
+        s10 = MockStep("s10_inpaint", ["s02_demux", "s03_subtitle_detect"], delay_sec=0.10)
         s11 = MockStep("s11_subtitle_render", ["s10_inpaint"], delay_sec=0.02)
 
         steps = [s02, s03, s04, s10, s11]
@@ -52,9 +52,20 @@ class TestPipelineConcurrency(unittest.TestCase):
         self.assertTrue(self.job_state.is_step_done("s10_inpaint"))
         self.assertTrue(self.job_state.is_step_done("s11_subtitle_render"))
 
-        # Sequential would take ~0.02 + 0.02 + 0.1 + 0.05 + 0.02 = ~0.21s
-        # Dual-track overlaps s10 (0.05s) with s04 (0.1s), total ~0.16s
-        self.assertLess(total_time, 0.20, f"Dual-track should overlap s10 and s04: took {total_time:.3f}s")
+        # Sequential would take ~0.02 + 0.02 + 0.18 + 0.10 + 0.02 = ~0.34s
+        # Dual-track overlaps s10 (0.10s) with s04 (0.18s), total ~0.24s
+        self.assertLess(total_time, 0.31, f"Dual-track should overlap s10 and s04: took {total_time:.3f}s")
+
+        # Prove temporal overlap: s10 started after s03 and finished before s04 finished
+        s04_out = self.job_state.get_step_output("s04_audio_separate")
+        s10_out = self.job_state.get_step_output("s10_inpaint")
+        self.assertIsNotNone(s04_out)
+        self.assertIsNotNone(s10_out)
+        self.assertLess(
+            s10_out["timestamp"],
+            s04_out["timestamp"],
+            f"s10_inpaint ({s10_out['timestamp']:.4f}) should finish before s04_audio_separate ({s04_out['timestamp']:.4f}) when overlapped",
+        )
 
     def test_dual_track_disabled_runs_sequentially(self):
         s02 = MockStep("s02_demux", [], delay_sec=0.01)

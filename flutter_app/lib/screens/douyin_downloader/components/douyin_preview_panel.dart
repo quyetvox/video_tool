@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import '../../../core/app_colors.dart';
 import '../../../models/douyin_video_item.dart';
+import '../../../theme/app_theme.dart';
+import '../../../widgets/app_kit.dart';
 import '../../../widgets/video_player_widget.dart';
 
 /// Right Preview Panel for Douyin Downloader screen.
@@ -25,18 +26,19 @@ class DouyinPreviewPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     if (selectedItem == null) {
       return Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.lg),
         alignment: Alignment.center,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.ondemand_video_outlined, size: 40, color: c.textMuted),
-            const SizedBox(height: 10),
-            Text('Chọn video để xem trước', style: TextStyle(color: c.textMuted, fontSize: 12)),
+            Icon(Icons.ondemand_video_outlined, size: 20, color: c.textMuted),
+            const SizedBox(height: AppSpace.sm),
+            Text('Chọn video để xem trước', style: t.body.copyWith(color: c.textMuted)),
           ],
         ),
       );
@@ -48,7 +50,7 @@ class DouyinPreviewPanel extends StatelessWidget {
     final targetPlayPath = isLocal ? selectedItem!.localFilePath! : selectedItem!.directUrl;
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: c.surface,
       ),
@@ -57,72 +59,69 @@ class DouyinPreviewPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.ondemand_video, size: 16, color: c.primary),
-              const SizedBox(width: 8),
+              Icon(Icons.ondemand_video_outlined, size: 16, color: c.accentText),
+              const SizedBox(width: AppSpace.sm),
               Expanded(
                 child: Text(
                   'Xem Trước Video — #${selectedItem!.index}',
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                  style: t.subtitle,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpace.xs),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: isLocal
-                      ? const Color(0xFF059669).withOpacity(0.2)
-                      : const Color(0xFFD97706).withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(4),
+                  color: isLocal ? c.success.tint() : c.warning.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                   border: Border.all(
-                    color: isLocal ? const Color(0xFF059669) : const Color(0xFFD97706),
-                    width: 0.8,
+                    color: isLocal ? c.success.tint(0.28) : c.warning.tint(0.28),
+                    width: 1,
                   ),
                 ),
                 child: Text(
                   isLocal ? '✓ File Local (src/)' : '⚡ Live Stream CDN',
-                  style: TextStyle(
-                    color: isLocal ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
-                    fontSize: 10,
+                  style: t.caption.copyWith(
+                    color: isLocal ? c.success : c.warning,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
 
           // Preview Player (Local File OR Live CDN Stream OR Loading / Error)
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: c.border),
+                color: c.canvasBg,
+                borderRadius: BorderRadius.circular(AppRadius.control),
+                border: Border.all(color: c.border, width: 1),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.control),
                 child: isProbing
                     ? Container(
                         alignment: Alignment.center,
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(AppSpace.lg),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             SizedBox(
-                              width: 36,
-                              height: 36,
-                              child: CircularProgressIndicator(strokeWidth: 3, color: c.primary),
+                              width: 32,
+                              height: 32,
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: c.accent),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: AppSpace.lg),
                             Text(
                               '⚡ Đang bóc tách luồng xem trước...',
-                              style: TextStyle(color: c.textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                              style: t.subtitle,
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpace.xs),
                             Text(
                               'Trích xuất video & âm thanh trực tuyến (Live CDN Stream)...',
-                              style: TextStyle(color: c.textMuted, fontSize: 11),
+                              style: t.label.copyWith(color: c.textMuted),
                               textAlign: TextAlign.center,
                             ),
                           ],
@@ -131,35 +130,29 @@ class DouyinPreviewPanel extends StatelessWidget {
                     : probeError != null
                         ? Container(
                             alignment: Alignment.center,
-                            padding: const EdgeInsets.all(20),
+                            padding: const EdgeInsets.all(AppSpace.lg),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.warning_amber_rounded, size: 40, color: Color(0xFFEF4444)),
-                                const SizedBox(height: 12),
-                                const Text(
+                                Icon(Icons.warning_amber_rounded, size: 20, color: c.danger),
+                                const SizedBox(height: AppSpace.md),
+                                Text(
                                   'Không thể bóc tách luồng xem trước',
-                                  style: TextStyle(color: Color(0xFFEF4444), fontSize: 13, fontWeight: FontWeight.bold),
+                                  style: t.subtitle.copyWith(color: c.danger),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: AppSpace.xs),
                                 Text(
                                   probeError!,
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(color: c.textMuted, fontSize: 11),
+                                  style: t.label.copyWith(color: c.textMuted),
                                 ),
                                 if (onRetryProbe != null) ...[
-                                  const SizedBox(height: 14),
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: c.primary,
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                                      minimumSize: const Size(0, 30),
-                                    ),
-                                    icon: const Icon(Icons.refresh, size: 14),
-                                    label: const Text('Thử Lại', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: AppSpace.md),
+                                  AppButton.primary(
+                                    label: 'Thử Lại',
+                                    icon: Icons.refresh_rounded,
                                     onPressed: onRetryProbe,
                                   ),
                                 ],
@@ -177,41 +170,39 @@ class DouyinPreviewPanel extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
 
           // Specs Table
           Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: c.surfaceDark, borderRadius: BorderRadius.circular(6)),
+            padding: const EdgeInsets.all(AppSpace.sm),
+            decoration: BoxDecoration(
+              color: c.inset,
+              borderRadius: BorderRadius.circular(AppRadius.control),
+              border: Border.all(color: c.border, width: 1),
+            ),
             child: Column(
               children: [
                 if (selectedItem!.title != null && selectedItem!.title!.isNotEmpty)
-                  _buildSpecRow('Tiêu đề video:', selectedItem!.title!, c),
-                _buildSpecRow('Tên file tải về:', selectedItem!.filename, c),
-                _buildSpecRow('Ngày đăng (Timestamp):', selectedItem!.timestampStr ?? 'N/A', c),
-                _buildSpecRow('Video ID / Hash:', selectedItem!.shortHash, c),
-                _buildSpecRow('Chất lượng / Bitrate:', selectedItem!.bitrateStr, c),
-                _buildSpecRow('Lưu về thư mục:', 'resources/$activeProject/src/', c),
+                  _buildSpecRow('Tiêu đề video:', selectedItem!.title!, c, t),
+                _buildSpecRow('Tên file tải về:', selectedItem!.filename, c, t),
+                _buildSpecRow('Ngày đăng (Timestamp):', selectedItem!.timestampStr ?? 'N/A', c, t),
+                _buildSpecRow('Video ID / Hash:', selectedItem!.shortHash, c, t),
+                _buildSpecRow('Chất lượng / Bitrate:', selectedItem!.bitrateStr, c, t),
+                _buildSpecRow('Lưu về thư mục:', 'resources/$activeProject/src/', c, t),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
 
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isLocal ? const Color(0xFF059669) : const Color(0xFF2563EB),
-              foregroundColor: Colors.white,
-              minimumSize: const Size(double.infinity, 38),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-            ),
-            icon: Icon(isLocal ? Icons.check_circle : Icons.download, size: 16),
-            label: Text(
-              isLocal
-                  ? '✓ Đã Có Trong src/ (Tải Lại Đè Video #${selectedItem!.index})'
-                  : '📥 Tải Ngay Video #${selectedItem!.index} Về src/',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-            ),
+          AppButton(
+            label: isLocal
+                ? '✓ Đã Có Trong src/ (Tải Lại Đè Video #${selectedItem!.index})'
+                : 'Tải Ngay Video #${selectedItem!.index} Về src/',
+            icon: isLocal ? Icons.check_circle_outline : Icons.download_outlined,
+            variant: isLocal ? AppButtonVariant.secondary : AppButtonVariant.primary,
+            width: double.infinity,
+            height: AppSize.form,
             onPressed: () => onDownloadSingle(selectedItem!),
           ),
         ],
@@ -219,20 +210,20 @@ class DouyinPreviewPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildSpecRow(String label, String val, AppFallbackPalette c) {
+  Widget _buildSpecRow(String label, String val, AppThemeColors c, AppText t) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 11)),
-          const SizedBox(width: 8),
+          Text(label, style: t.label.copyWith(color: c.textSecondary)),
+          const SizedBox(width: AppSpace.sm),
           Expanded(
             child: Text(
               val,
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'monospace', color: c.textPrimary, fontSize: 11),
+              style: t.mono(size: 11, color: c.text),
             ),
           ),
         ],

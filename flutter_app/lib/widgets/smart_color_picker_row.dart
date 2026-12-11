@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/color_parser_utils.dart';
+import 'app_kit.dart';
 import 'interactive_color_picker_dialog.dart';
 
 class SmartColorPickerRow extends StatefulWidget {
@@ -62,6 +64,8 @@ class _SmartColorPickerRowState extends State<SmartColorPickerRow> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     final parsedColor = ColorParserUtils.parse(widget.currentColor);
     final isNone = widget.currentColor.trim().toLowerCase() == 'none' ||
         widget.currentColor.trim().toLowerCase() == 'transparent' ||
@@ -76,36 +80,36 @@ class _SmartColorPickerRowState extends State<SmartColorPickerRow> {
     final dropdownValue = matchedPreset != null ? matchedPreset.code : 'custom';
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             widget.label,
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w500),
+            style: t.label.copyWith(color: c.textSecondary),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: AppSpace.xs),
           Row(
             children: [
-              // 1. Preset Dropdown (34px)
+              // 1. Preset Dropdown
               Expanded(
                 flex: 5,
                 child: Container(
-                  height: 34,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  height: AppSize.control,
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.border, width: 0.8),
+                    color: c.inset,
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    border: Border.all(color: c.border, width: 1),
                   ),
                   child: DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       value: dropdownValue,
                       isExpanded: true,
-                      dropdownColor: AppColors.surfaceLight,
-                      style: const TextStyle(color: Colors.white, fontSize: 11.5),
-                      icon: const Icon(Icons.arrow_drop_down, size: 16, color: AppColors.textSecondary),
+                      dropdownColor: c.surfaceRaised,
+                      style: t.body.copyWith(color: c.text),
+                      icon: Icon(Icons.arrow_drop_down, size: 16, color: c.textSecondary),
                       items: [
                         ...widget.presets.map(
                           (p) => DropdownMenuItem(
@@ -116,24 +120,27 @@ class _SmartColorPickerRowState extends State<SmartColorPickerRow> {
                                   width: 10,
                                   height: 10,
                                   decoration: BoxDecoration(
-                                    color: p.previewColor,
+                                    color: p.previewColor, // ui-exempt: color swatch
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: AppColors.border, width: 0.5),
+                                    border: Border.all(color: c.border, width: 1),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpace.sm),
                                 Expanded(child: Text(p.label, overflow: TextOverflow.ellipsis)),
                               ],
                             ),
                           ),
                         ),
-                        const DropdownMenuItem(
+                        DropdownMenuItem(
                           value: 'custom',
                           child: Row(
                             children: [
-                              Icon(Icons.palette_outlined, size: 13, color: AppColors.primary),
-                              SizedBox(width: 6),
-                              Text('🎨 Bảng Màu 2D...', style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 11.5)),
+                              Icon(Icons.palette_outlined, size: 14, color: c.accentText),
+                              const SizedBox(width: AppSpace.xs),
+                              Text(
+                                '🎨 Bảng Màu 2D...',
+                                style: t.bodyStrong.copyWith(color: c.accentText),
+                              ),
                             ],
                           ),
                         ),
@@ -151,78 +158,48 @@ class _SmartColorPickerRowState extends State<SmartColorPickerRow> {
                 ),
               ),
 
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpace.xs),
 
-              // 2. Code Text Field (34px, Strict Vertical Centering)
+              // 2. Code Text Field
               Expanded(
                 flex: 4,
-                child: Container(
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.border, width: 0.8),
-                  ),
-                  child: TextField(
-                    controller: _textCtrl,
-                    textAlignVertical: TextAlignVertical.center,
-                    cursorColor: AppColors.primary,
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 11.5,
-                      color: Colors.white,
-                      height: 1.0,
-                    ),
-                    strutStyle: const StrutStyle(
-                      fontSize: 11.5,
-                      height: 1.0,
-                      forceStrutHeight: true,
-                    ),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      filled: false,
-                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      hintText: 'Mã màu...',
-                      hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 11, height: 1.0),
-                    ),
-                    onChanged: (val) {
-                      widget.onChanged(val);
-                      setState(() {});
-                    },
-                  ),
+                child: AppTextField(
+                  controller: _textCtrl,
+                  height: AppSize.control,
+                  isMonospace: true,
+                  hint: 'Mã màu...',
+                  onChanged: (val) {
+                    widget.onChanged(val);
+                    setState(() {});
+                  },
                 ),
               ),
 
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpace.xs),
 
-              // 3. Interactive Color Preview Square (34px)
+              // 3. Interactive Color Preview Square
               Tooltip(
                 message: 'Nhấp để mở Bảng màu 2D kéo thả...',
                 child: InkWell(
                   onTap: _openInteractiveColorPicker,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
                   child: Container(
-                    width: 34,
-                    height: 34,
+                    width: AppSize.control,
+                    height: AppSize.control,
                     decoration: BoxDecoration(
-                      color: isNone ? AppColors.surfaceDark : parsedColor,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: AppColors.border, width: 0.8),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Colors.black26,
-                          blurRadius: 2,
-                          offset: Offset(0, 1),
-                        ),
-                      ],
+                      color: isNone ? c.inset : parsedColor, // ui-exempt: color swatch
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      border: Border.all(color: c.border, width: 1),
                     ),
                     child: isNone
-                        ? const Icon(Icons.block, size: 14, color: AppColors.textMuted)
-                        : const Icon(Icons.colorize, size: 13, color: Colors.white70),
+                        ? Icon(Icons.block, size: 14, color: c.textMuted)
+                        : Icon(
+                            Icons.colorize,
+                            size: 14,
+                            color: ThemeData.estimateBrightnessForColor(parsedColor) == Brightness.light
+                                ? const Color(0xFF14161A) // ui-exempt: contrast icon over user color
+                                : const Color(0xFFECEDEF), // ui-exempt: contrast icon over user color
+                          ),
                   ),
                 ),
               ),

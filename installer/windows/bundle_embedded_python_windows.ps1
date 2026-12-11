@@ -47,15 +47,17 @@ if (-not (Test-Path $PYTHON_EXE)) {
     Write-Error "[ERROR] python.exe not found in $TargetDir after extraction."
 }
 
-Write-Host "[4/4] Installing Python requirements into runtime..." -ForegroundColor Yellow
+$PY_VER = (& "$PYTHON_EXE" -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')").Trim()
+if ($PY_VER -ne "3.11") {
+    Write-Error "[ERROR] Expected Python 3.11 in $TargetDir, found $PY_VER."
+}
+
+Write-Host "[4/4] Installing base Python requirements into runtime..." -ForegroundColor Yellow
 if (-not $ReqFile) {
-    if (Test-Path "$ROOT_DIR\py_engine\requirements-base.txt") {
-        $ReqFile = "$ROOT_DIR\py_engine\requirements-base.txt"
-    } elseif (Test-Path "$ROOT_DIR\py_engine\requirements-windows.txt") {
-        $ReqFile = "$ROOT_DIR\py_engine\requirements-windows.txt"
-    } else {
-        $ReqFile = "$ROOT_DIR\py_engine\requirements.txt"
-    }
+    $ReqFile = "$ROOT_DIR\py_engine\requirements-base.txt"
+}
+if (-not (Test-Path $ReqFile)) {
+    Write-Error "[ERROR] Base requirements file not found: $ReqFile"
 }
 Write-Host "Using requirements file: $ReqFile" -ForegroundColor Cyan
 & "$PYTHON_EXE" -m pip install --no-cache-dir --upgrade pip

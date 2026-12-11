@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../core/providers.dart';
 import '../../../../core/studio_state_notifier.dart';
 import '../../../../models/studio_state.dart';
@@ -22,28 +22,28 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
   });
 
   Widget _buildAlignBtn(BuildContext context, String alignKey, String label, bool isSelected, VoidCallback onTap) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(AppRadius.chip),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
           decoration: BoxDecoration(
-            color: isSelected ? c.primary.withOpacity(0.2) : c.surfaceDark,
-            borderRadius: BorderRadius.circular(4),
+            color: isSelected ? c.accent.tint(0.2) : c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.chip),
             border: Border.all(
-              color: isSelected ? c.primary : c.border,
-              width: isSelected ? 1.0 : 0.6,
+              color: isSelected ? c.accent : c.border,
+              width: 1,
             ),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
-            style: TextStyle(
-              color: isSelected ? c.primary : c.textSecondary,
-              fontSize: 10,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            style: t.caption.copyWith(
+              color: isSelected ? c.accentText : c.textSecondary,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
         ),
@@ -53,7 +53,8 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final s = state.subStyle;
     final availableFonts = ref.watch(availableFontsProvider);
 
@@ -101,9 +102,8 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 6, top: 2),
               child: Text(
                 '↳ Tự động căn giữa theo Hộp Inpaint (Auto Focus)',
-                style: TextStyle(
+                style: t.label.copyWith(
                   color: c.textMuted,
-                  fontSize: 10.5,
                   fontStyle: FontStyle.italic,
                 ),
               ),
@@ -120,7 +120,7 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
                 child: Row(
                   children: [
                     if (f.isCustom) ...[
-                      Icon(Icons.folder, size: 12, color: c.primary),
+                      Icon(Icons.folder, size: 12, color: c.accentText),
                       const SizedBox(width: 4),
                     ],
                     Text(f.name, overflow: TextOverflow.ellipsis),
@@ -146,11 +146,11 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
             label: 'Màu Chữ Sub Chính:',
             currentColor: s.fontColor,
             presets: const [
-              ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white),
-              ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)),
-              ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)),
-              ColorPreset(label: '🔴 Đỏ (#EF4444)', code: '#EF4444', previewColor: Color(0xFFEF4444)),
-              ColorPreset(label: '⚫ Đen (#000000)', code: '#000000', previewColor: Colors.black),
+              ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white), // ui-exempt: user-selected subtitle color preset
+              ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)), // ui-exempt: user-selected subtitle color preset
+              ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)), // ui-exempt: user-selected subtitle color preset
+              ColorPreset(label: '🔴 Đỏ (#EF4444)', code: '#EF4444', previewColor: Color(0xFFEF4444)), // ui-exempt: user-selected subtitle color preset
+              ColorPreset(label: '⚫ Đen (#000000)', code: '#000000', previewColor: Colors.black), // ui-exempt: user-selected subtitle color preset
             ],
             onChanged: (v) => notifier.updateSubStyle(s.copyWith(fontColor: v)),
           ),
@@ -211,7 +211,7 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
           ),
         ],
 
-        const Divider(color: AppColors.border, height: 20),
+        Divider(color: c.border, height: 20),
 
         // ── 🅱️ PHỤ ĐỀ PHỤ SONG NGỮ ──
         const StudioSectionHeader('🅱️ PHỤ ĐỀ PHỤ SONG NGỮ (SECONDARY SUBTITLE)'),
@@ -252,9 +252,8 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 6, top: 2),
               child: Text(
                 '↳ Tự động bám theo Sub Chính (cách box_gap px)',
-                style: TextStyle(
+                style: t.label.copyWith(
                   color: c.textMuted,
-                  fontSize: 10.5,
                   fontStyle: FontStyle.italic,
                 ),
               ),
@@ -271,7 +270,7 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
                 child: Row(
                   children: [
                     if (f.isCustom) ...[
-                      Icon(Icons.folder, size: 12, color: c.primary),
+                      Icon(Icons.folder, size: 12, color: c.accentText),
                       const SizedBox(width: 4),
                     ],
                     Text(f.name, overflow: TextOverflow.ellipsis),
@@ -297,10 +296,10 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
             label: 'Màu Chữ Phụ:',
             currentColor: s.origColor,
             presets: const [
-              ColorPreset(label: '⚪ Trắng Xám (#D0D0D0)', code: '#D0D0D0', previewColor: Color(0xFFD0D0D0)),
-              ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white),
-              ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)),
-              ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)),
+              ColorPreset(label: '⚪ Trắng Xám (#D0D0D0)', code: '#D0D0D0', previewColor: Color(0xFFD0D0D0)), // ui-exempt: user-selected subtitle color preset
+              ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white), // ui-exempt: user-selected subtitle color preset
+              ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)), // ui-exempt: user-selected subtitle color preset
+              ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)), // ui-exempt: user-selected subtitle color preset
             ],
             onChanged: (v) => notifier.updateSubStyle(s.copyWith(origColor: v)),
           ),
@@ -323,7 +322,7 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
           ],
         ],
 
-        const Divider(color: AppColors.border, height: 20),
+        Divider(color: c.border, height: 20),
 
         // ── 🔀 BỐ CỤC SONG NGỮ & KÍCH THƯỚC ──
         const StudioSectionHeader('🔀 BỐ CỤC SONG NGỮ & KÍCH THƯỚC'),
@@ -353,7 +352,7 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
           format: (v) => '${v.toInt()}%',
         ),
 
-        const Divider(color: AppColors.border, height: 20),
+        Divider(color: c.border, height: 20),
 
         // ── 📦 HỘP NỀN SUBTITLE (SUBBOX) ──
         const StudioSectionHeader('📦 HỘP NỀN SUBTITLE (SUBBOX)'),
@@ -372,10 +371,10 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
             label: 'Màu Nền Box (bg_color):',
             currentColor: s.boxBgColor,
             presets: const [
-              ColorPreset(label: '⚫ Đen (#000000)', code: '#000000', previewColor: Colors.black),
-              ColorPreset(label: '🌑 Đen Slate (#0F172A)', code: '#0F172A', previewColor: Color(0xFF0F172A)),
-              ColorPreset(label: '🔘 Xám Đậm (#1E1E1E)', code: '#1E1E1E', previewColor: Color(0xFF1E1E1E)),
-              ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white),
+              ColorPreset(label: '⚫ Đen (#000000)', code: '#000000', previewColor: Colors.black), // ui-exempt: user-selected subbox color preset
+              ColorPreset(label: '🌑 Đen Slate (#0F172A)', code: '#0F172A', previewColor: Color(0xFF0F172A)), // ui-exempt: user-selected subbox color preset
+              ColorPreset(label: '🔘 Xám Đậm (#1E1E1E)', code: '#1E1E1E', previewColor: Color(0xFF1E1E1E)), // ui-exempt: user-selected subbox color preset
+              ColorPreset(label: '⚪ Trắng (#FFFFFF)', code: '#FFFFFF', previewColor: Colors.white), // ui-exempt: user-selected subbox color preset
             ],
             onChanged: (v) => notifier.updateSubStyle(s.copyWith(boxBgColor: v)),
           ),
@@ -393,9 +392,9 @@ class StudioSubtitleStyleTab extends ConsumerWidget {
             label: 'Màu Viền Hộp (border_color):',
             currentColor: s.boxBorderColor,
             presets: const [
-              ColorPreset(label: '⚪ Trắng Mờ (#40FFFFFF)', code: '#40FFFFFF', previewColor: Color(0x66FFFFFF)),
-              ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)),
-              ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)),
+              ColorPreset(label: '⚪ Trắng Mờ (#40FFFFFF)', code: '#40FFFFFF', previewColor: Color(0x66FFFFFF)), // ui-exempt: user-selected subbox border preset
+              ColorPreset(label: '🟡 Vàng (#FACC15)', code: '#FACC15', previewColor: Color(0xFFFACC15)), // ui-exempt: user-selected subbox border preset
+              ColorPreset(label: '🔵 Cyan (#00FFFF)', code: '#00FFFF', previewColor: Color(0xFF00FFFF)), // ui-exempt: user-selected subbox border preset
               ColorPreset(label: '🚫 Không Viền (transparent)', code: '#00000000', previewColor: Colors.transparent),
             ],
             onChanged: (v) => notifier.updateSubStyle(s.copyWith(boxBorderColor: v)),

@@ -1,13 +1,24 @@
 import logging
+import os as _os
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
-import cv2
-import numpy as np
+if TYPE_CHECKING:
+    import numpy as np
 
 from engine.core.step_base import StepBase
 
 logger = logging.getLogger("sub_video")
+
+
+def _get_rust_core():
+    if _os.environ.get("SUBVIDEO_DISABLE_RUST") == "1":
+        return None
+    try:
+        import sub_video_rust as _mod
+        return _mod
+    except ImportError:
+        return None
 
 
 class StepSubtitleDetect(StepBase):
@@ -151,7 +162,7 @@ class StepSubtitleDetect(StepBase):
             logger.warning(f"[s03_subtitle_detect] OCR auto-detect failed, falling back to FrameDiff: {e}")
             return None
 
-    def _find_clusters(self, active_rows: np.ndarray, gap_tolerance: int = 5) -> list:
+    def _find_clusters(self, active_rows: "np.ndarray", gap_tolerance: int = 5) -> list:
         """Group consecutive row indices into clusters, tolerating small gaps."""
         if len(active_rows) == 0:
             return []
@@ -186,6 +197,9 @@ class StepSubtitleDetect(StepBase):
         if not video_path.exists():
             return None
 
+        import cv2
+        import numpy as np
+
         cap = cv2.VideoCapture(str(video_path))
         if not cap.isOpened():
             return None
@@ -207,8 +221,12 @@ class StepSubtitleDetect(StepBase):
 
         frame_indices = np.linspace(skip_start, skip_end, sample_count, dtype=int)
 
-        # Accumulate absolute frame diffs into one heat map
-        heat_map = np.zeros((video_h, video_w), dtype=np.float32)
+        rust_core = _get_rust_core()
+        use_rust_acc = rust_core is not None and hasattr(rust_core, "accumulate_row_activity")
+
+        # Accumulate absolute frame diffs into one heat map (or collect gray frames for Rust)
+        gray_frames = [] if use_rust_acc else None
+        heat_map = None if use_rust_acc else np.zeros((video_h, video_w), dtype=np.float32)
         prev_gray = None
         valid_diffs = 0
 
@@ -221,19 +239,59 @@ class StepSubtitleDetect(StepBase):
             if fh != video_h or fw != video_w:
                 frame = cv2.resize(frame, (video_w, video_h))
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            if prev_gray is not None:
-                diff = cv2.absdiff(gray, prev_gray)
-                heat_map += diff.astype(np.float32)
-                valid_diffs += 1
-            prev_gray = gray
+            if use_rust_acc:
+                gray_frames.append(np.ascontiguousarray(gray))
+            else:
+                if prev_gray is not None:
+                    diff = cv2.absdiff(gray, prev_gray)
+                    heat_map += diff.astype(np.float32)
+                    valid_diffs += 1
+                prev_gray = gray
 
         cap.release()
 
-        if valid_diffs < 5:
-            return None
+        row_activity = None
+        if use_rust_acc:
+            valid_diffs = max(0, len(gray_frames) - 1)
+            if valid_diffs < 5:
+                return None
+            try:
+                row_activity = rust_core.accumulate_row_activity(gray_frames, int(video_w), int(video_h))
+            except TypeError:
+                try:
+                    row_activity = rust_core.accumulate_row_activity(
+                        [g.tobytes() for g in gray_frames], int(video_w), int(video_h)
+                    )
+                except Exception:
+                    row_activity = None
+            except Exception:
+                row_activity = None
 
-        # Row-wise activity sum
-        row_activity = heat_map.sum(axis=1)
+            if row_activity is None:
+                heat_map = np.zeros((video_h, video_w), dtype=np.float32)
+                for i in range(1, len(gray_frames)):
+                    diff = cv2.absdiff(gray_frames[i], gray_frames[i - 1])
+                    heat_map += diff.astype(np.float32)
+                row_activity = heat_map.sum(axis=1)
+        else:
+            if valid_diffs < 5:
+                return None
+            # Row-wise activity sum
+            row_activity = heat_map.sum(axis=1)
+
+        padding_y = float(self.config.get("blur_box_padding_y", 0.02)) if hasattr(self, "config") else 0.02
+        if rust_core is not None and hasattr(rust_core, "detect_subtitle_band"):
+            try:
+                band = rust_core.detect_subtitle_band(
+                    row_activity.tolist() if hasattr(row_activity, "tolist") else list(row_activity),
+                    int(video_h),
+                    float(padding_y),
+                )
+                return list(band) if band is not None else None
+            except Exception:
+                pass
+
+        row_activity = np.asarray(row_activity, dtype=np.float32)
 
         # Threshold: mean + 1.2 std (more sensitive to thin/middle subtitles)
         threshold = row_activity.mean() + 1.2 * row_activity.std()

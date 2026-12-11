@@ -378,7 +378,7 @@ def concat_videos(
         "-map", "[vout]",
         "-map", "[aout]",
         "-c:v", hw_encoder, "-b:v", str(effective_bitrate),
-        "-c:a", "aac", "-b:a", "192k",
+        "-c:a", "aac", "-b:a", FFmpegUtils.DEFAULT_AUDIO_BITRATE,
         str(actual_export_path)
     ]
 
@@ -392,7 +392,7 @@ def concat_videos(
             "-map", "[vout]",
             "-map", "[aout]",
             "-c:v", "libx264", "-preset", "ultrafast", "-b:v", str(effective_bitrate),
-            "-c:a", "aac", "-b:a", "192k",
+            "-c:a", "aac", "-b:a", FFmpegUtils.DEFAULT_AUDIO_BITRATE,
             str(actual_export_path)
         ]
         subprocess.run(cmd_sw, capture_output=True, check=True)
@@ -527,7 +527,7 @@ def remove_video_ranges(
             if target_fps_val is not None:
                 cmd_chunk.extend(["-r", str(target_fps_val)])
             cmd_chunk.extend([
-                "-c:a", "aac", "-b:a", "192k",
+                "-c:a", "aac", "-b:a", FFmpegUtils.DEFAULT_AUDIO_BITRATE,
                 chunk_p
             ])
             res_chunk = subprocess.run(cmd_chunk, capture_output=True)
@@ -542,7 +542,7 @@ def remove_video_ranges(
                 if target_fps_val is not None:
                     cmd_sw.extend(["-r", str(target_fps_val)])
                 cmd_sw.extend([
-                    "-c:a", "aac", "-b:a", "192k",
+                    "-c:a", "aac", "-b:a", FFmpegUtils.DEFAULT_AUDIO_BITRATE,
                     chunk_p
                 ])
                 subprocess.run(cmd_sw, capture_output=True, check=True)

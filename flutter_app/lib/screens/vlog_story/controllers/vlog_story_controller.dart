@@ -206,49 +206,42 @@ class VlogStoryController extends StateNotifier<VlogStoryState> {
   void setCustomPrompt(String prompt) => state = state.copyWith(customPrompt: prompt);
   void setBgmPath(String? path) => state = state.copyWith(bgmPath: path, clearBgm: path == null);
 
-  // ── Config fields (Lưu xuống config.yaml của dự án) ──
+  // ── Session-buffered config fields (chỉ lưu xuống config.yaml khi người dùng bấm Lưu) ──
   void setEngine(VlogStoryEngine engine) {
     state = state.copyWith(engine: engine);
     _ref?.read(configProvider.notifier).setField(
       (c) => c.copyWith(translatorType: engine == VlogStoryEngine.ollama ? 'ollama' : 'gemini'),
     );
-    _ref?.read(configProvider.notifier).save();
   }
 
   void setVoice(String voice) {
     state = state.copyWith(voice: voice);
     _ref?.read(configProvider.notifier).setField((c) => c.copyWith(ttsVoice: voice));
-    _ref?.read(configProvider.notifier).save();
   }
 
   void setTtsSpeed(double speed) {
     state = state.copyWith(ttsSpeed: speed);
     _ref?.read(configProvider.notifier).setField((c) => c.copyWith(ttsSpeed: speed));
-    _ref?.read(configProvider.notifier).save();
   }
 
   void setBgmVolume(double vol) {
     state = state.copyWith(bgmVolume: vol);
     _ref?.read(configProvider.notifier).setField((c) => c.copyWith(musicVol: vol));
-    _ref?.read(configProvider.notifier).save();
   }
 
   void setTtsVolume(double vol) {
     state = state.copyWith(ttsVolume: vol);
     _ref?.read(configProvider.notifier).setField((c) => c.copyWith(audioTtsVoiceVolume: vol));
-    _ref?.read(configProvider.notifier).save();
   }
 
   void setBurnSubtitles(bool burn) {
     state = state.copyWith(burnSubtitles: burn);
     _ref?.read(configProvider.notifier).setField((c) => c.copyWith(showSubtitle: burn));
-    _ref?.read(configProvider.notifier).save();
   }
 
   void setEnableInpaint(bool val) {
     state = state.copyWith(enableInpaint: val);
     _ref?.read(configProvider.notifier).setField((c) => c.copyWith(inpaintShowBox: val));
-    _ref?.read(configProvider.notifier).save();
   }
 
   void updateSegmentText(int segmentId, String newText) {

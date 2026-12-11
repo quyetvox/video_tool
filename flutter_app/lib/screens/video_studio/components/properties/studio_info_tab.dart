@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../models/studio_state.dart';
 import '../../../../models/video_file.dart';
 import '../../../../utils/time_format_utils.dart';
@@ -28,57 +28,58 @@ class StudioInfoTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           '📊 Thông tin chi tiết video:',
-          style: TextStyle(color: c.textSecondary, fontSize: 11, fontWeight: FontWeight.bold),
+          style: t.label.copyWith(color: c.textSecondary, fontWeight: FontWeight.w600),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
 
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: c.surfaceDark,
-            borderRadius: BorderRadius.circular(6),
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.control),
             border: Border.all(color: c.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildInfoRow(c, 'Tên tệp:', video?.basename ?? 'Chưa chọn'),
-              _buildInfoRow(c, 'Định dạng:', video != null ? p.extension(video!.fullPath).toUpperCase() : 'N/A'),
-              _buildInfoRow(c, 'Dung lượng:', video != null ? TimeFormatUtils.formatFileSize(video!.sizeBytes) : '0 MB'),
-              _buildInfoRow(c, 'Thời lượng:', TimeFormatUtils.formatSubtitleTime(duration)),
-              _buildInfoRow(c, 'Vị trí Playhead:', TimeFormatUtils.formatSubtitleTime(currentTime)),
-              _buildInfoRow(c, 'Độ phân giải xuất:', exportResolution),
-              _buildInfoRow(c, 'Tỷ lệ khung hình:', exportRatio),
-              _buildInfoRow(c, 'Tốc độ khung hình:', exportFps),
+              _buildInfoRow(c, t, 'Tên tệp:', video?.basename ?? 'Chưa chọn'),
+              _buildInfoRow(c, t, 'Định dạng:', video != null ? p.extension(video!.fullPath).toUpperCase() : 'N/A'),
+              _buildInfoRow(c, t, 'Dung lượng:', video != null ? TimeFormatUtils.formatFileSize(video!.sizeBytes) : '0 MB'),
+              _buildInfoRow(c, t, 'Thời lượng:', TimeFormatUtils.formatSubtitleTime(duration)),
+              _buildInfoRow(c, t, 'Vị trí Playhead:', TimeFormatUtils.formatSubtitleTime(currentTime)),
+              _buildInfoRow(c, t, 'Độ phân giải xuất:', exportResolution),
+              _buildInfoRow(c, t, 'Tỷ lệ khung hình:', exportRatio),
+              _buildInfoRow(c, t, 'Tốc độ khung hình:', exportFps),
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpace.sm),
 
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(AppSpace.sm),
           decoration: BoxDecoration(
-            color: c.surfaceDark,
-            borderRadius: BorderRadius.circular(6),
+            color: c.inset,
+            borderRadius: BorderRadius.circular(AppRadius.control),
             border: Border.all(color: c.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Đa lớp (Layers count):', style: TextStyle(color: c.primary, fontSize: 10.5, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              Text('• Lớp phủ hình ảnh: ${state.overlayClips.length} ảnh', style: TextStyle(color: c.textSecondary, fontSize: 10)),
-              Text('• Nhạc nền / SFX: ${state.audioClips.length} clip', style: TextStyle(color: c.textSecondary, fontSize: 10)),
-              Text('• Câu phụ đề: ${state.subtitles.length} câu', style: TextStyle(color: c.textSecondary, fontSize: 10)),
-              Text('• Vùng cắt rác: ${state.cutSegments.length} đoạn', style: TextStyle(color: c.textSecondary, fontSize: 10)),
-              Text('• Phân đoạn chia: ${state.splitSegments.length} đoạn', style: TextStyle(color: c.textSecondary, fontSize: 10)),
+              Text('Đa lớp (Layers count):', style: t.label.copyWith(color: c.accentText, fontWeight: FontWeight.w600)),
+              const SizedBox(height: AppSpace.xs),
+              Text('• Lớp phủ hình ảnh: ${state.overlayClips.length} ảnh', style: t.caption.copyWith(color: c.textSecondary)),
+              Text('• Nhạc nền / SFX: ${state.audioClips.length} clip', style: t.caption.copyWith(color: c.textSecondary)),
+              Text('• Câu phụ đề: ${state.subtitles.length} câu', style: t.caption.copyWith(color: c.textSecondary)),
+              Text('• Vùng cắt rác: ${state.cutSegments.length} đoạn', style: t.caption.copyWith(color: c.textSecondary)),
+              Text('• Phân đoạn chia: ${state.splitSegments.length} đoạn', style: t.caption.copyWith(color: c.textSecondary)),
             ],
           ),
         ),
@@ -86,21 +87,16 @@ class StudioInfoTab extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoRow(AppColorTokens c, String label, String value) {
+  Widget _buildInfoRow(AppThemeColors c, AppText t, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: c.textSecondary, fontSize: 10)),
+          Text(label, style: t.caption.copyWith(color: c.textSecondary)),
           Text(
             value,
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 10,
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.w500,
-            ),
+            style: t.mono(size: 10, weight: FontWeight.w500, color: c.text),
           ),
         ],
       ),

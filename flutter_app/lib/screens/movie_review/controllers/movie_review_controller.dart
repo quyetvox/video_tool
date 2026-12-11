@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import '../../../core/engine_resolver.dart';
+import '../../../core/media_link_service.dart';
 import '../../../core/providers.dart';
 import '../../../core/python_bridge.dart';
 import '../../../utils/yaml_config_parser.dart';
@@ -24,6 +25,34 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
   MovieReviewState get currentState => state;
   Process? get activeProcess => _activeProcess;
 
+  static String _mapConfigVoiceToReviewVoice(String cfgVoice) {
+    final v = cfgVoice.trim();
+    final low = v.toLowerCase();
+    if (low == 'vi-vn-banmai' || low == 'banmai' || low == 'ban_mai' || low == 'vi') {
+      return 'ban_mai';
+    }
+    if (low == 'vi-vn-hoaimyneural' || low == 'hoai_my' || low == 'hoaimy') {
+      return 'hoai_my';
+    }
+    if (low == 'vi-vn-namminhneural' || low == 'nam_minh' || low == 'namminh') {
+      return 'nam_minh';
+    }
+    return v.isNotEmpty ? v : 'hoai_my';
+  }
+
+  static String _mapReviewVoiceToConfigVoice(String reviewVoice) {
+    switch (reviewVoice) {
+      case 'ban_mai':
+        return 'vi-VN-BanMai';
+      case 'hoai_my':
+        return 'vi-VN-HoaiMyNeural';
+      case 'nam_minh':
+        return 'vi-VN-NamMinhNeural';
+      default:
+        return reviewVoice;
+    }
+  }
+
   void selectVideoFromProject({
     required String projectName,
     required String videoPath,
@@ -31,10 +60,23 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
     double? duration,
     String? apiKey,
     String? aiModel,
+    String? translatorType,
+    int? numWorkers,
   }) {
     final vName = videoName ?? p.basename(videoPath);
     String resolvedApiKey = (apiKey != null && apiKey.isNotEmpty) ? apiKey : state.apiKey;
     String resolvedModel = (aiModel != null && aiModel.isNotEmpty) ? aiModel : state.aiModel;
+    String resolvedTranslatorType = (translatorType != null && translatorType.isNotEmpty) ? translatorType : state.translatorType;
+    int resolvedNumWorkers = numWorkers ?? state.numWorkers;
+    String resolvedRatio = state.aspectRatio;
+    String resolvedLang = state.targetLang;
+    String resolvedVoice = state.ttsVoice;
+    double resolvedSpeed = state.ttsSpeed;
+    double resolvedTtsVol = state.ttsVolume;
+    double resolvedOrigVol = state.originalAudioVolume;
+    double resolvedBgmVol = state.bgmVolume;
+    bool resolvedBurnSubs = state.burnSubtitles;
+    bool resolvedInpaint = state.enableInpaint;
 
     // Đồng bộ activeProjectProvider để configProvider nạp đúng config.yaml của project này
     if (_ref != null) {
@@ -57,6 +99,28 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
         if (parsed.translatorModel.isNotEmpty) {
           resolvedModel = parsed.translatorModel;
         }
+        if (parsed.translatorType.isNotEmpty) {
+          resolvedTranslatorType = parsed.translatorType;
+        }
+        final parsedWorkers = int.tryParse(parsed.numWorkers);
+        if (parsedWorkers != null && parsedWorkers > 0) {
+          resolvedNumWorkers = parsedWorkers.clamp(1, 16);
+        }
+        if (parsed.aspectRatio.isNotEmpty) {
+          resolvedRatio = parsed.aspectRatio == '9:16' ? '9:16' : '16:9';
+        }
+        if (parsed.targetLang.isNotEmpty) {
+          resolvedLang = parsed.targetLang;
+        }
+        if (parsed.ttsVoice.isNotEmpty) {
+          resolvedVoice = _mapConfigVoiceToReviewVoice(parsed.ttsVoice);
+        }
+        resolvedSpeed = parsed.ttsSpeed.clamp(1.0, 1.5);
+        resolvedTtsVol = parsed.ttsVol.clamp(0.0, 1.0);
+        resolvedOrigVol = parsed.origVoiceVol.clamp(0.0, 1.0);
+        resolvedBgmVol = parsed.musicVol.clamp(0.0, 1.0);
+        resolvedBurnSubs = parsed.showSubtitle;
+        resolvedInpaint = parsed.inpaintShowBox;
       }
     } catch (_) {}
 
@@ -69,9 +133,22 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
     state = state.copyWith(
       projectName: projectName,
       videoPath: videoPath,
+      clearStreamInfo: true,
+      isProbingUrl: false,
       videoName: vName,
       videoDuration: vDur,
       targetDurationSec: targetDur,
+      aspectRatio: resolvedRatio,
+      targetLang: resolvedLang,
+      ttsVoice: resolvedVoice,
+      ttsSpeed: resolvedSpeed,
+      ttsVolume: resolvedTtsVol,
+      originalAudioVolume: resolvedOrigVol,
+      bgmVolume: resolvedBgmVol,
+      burnSubtitles: resolvedBurnSubs,
+      enableInpaint: resolvedInpaint,
+      numWorkers: resolvedNumWorkers,
+      translatorType: resolvedTranslatorType,
       apiKey: resolvedApiKey,
       aiModel: resolvedModel,
       statusMessage: 'Đã chọn video: $vName',
@@ -80,6 +157,157 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
       availableScenes: [],
     );
     checkAndRestoreCache();
+  }
+
+  Future<bool> selectVideoFromUrl(
+    String rawInput, {
+    String? projectName,
+  }) async {
+    final match = RegExp(r'https?://[^\s]+').firstMatch(rawInput.trim());
+    final cleanUrl = match?.group(0) ?? rawInput.trim();
+    if (cleanUrl.isEmpty || !cleanUrl.startsWith('http')) {
+      state = state.copyWith(
+        statusMessage: 'Link không hợp lệ (cần bắt đầu bằng http:// hoặc https://)',
+      );
+      return false;
+    }
+
+    final resolvedProj = projectName ??
+        state.projectName ??
+        _ref?.read(activeProjectProvider) ??
+        'default';
+
+    state = state.copyWith(
+      projectName: resolvedProj,
+      isProbingUrl: true,
+      statusMessage: '🌐 Đang kết nối luồng video trực tuyến (Zero-Download)...',
+    );
+    _addLog('🌐 [STREAM] Đang phân giải luồng trực tiếp: $cleanUrl');
+
+    final info = await MediaLinkService.probeUrl(cleanUrl);
+    if (!info.success) {
+      final errMsg = info.error ?? 'Không thể phân giải link video';
+      state = state.copyWith(
+        isProbingUrl: false,
+        statusMessage: 'Lỗi phân giải link: $errMsg',
+      );
+      _addLog('❌ [STREAM] Lỗi probe URL: $errMsg');
+      return false;
+    }
+
+    String resolvedApiKey = state.apiKey;
+    String resolvedModel = state.aiModel;
+    String resolvedTranslatorType = state.translatorType;
+    int resolvedNumWorkers = state.numWorkers;
+    String resolvedRatio = state.aspectRatio;
+    String resolvedLang = state.targetLang;
+    String resolvedVoice = state.ttsVoice;
+    double resolvedSpeed = state.ttsSpeed;
+    double resolvedTtsVol = state.ttsVolume;
+    double resolvedOrigVol = state.originalAudioVolume;
+    double resolvedBgmVol = state.bgmVolume;
+    bool resolvedBurnSubs = state.burnSubtitles;
+    bool resolvedInpaint = state.enableInpaint;
+    try {
+      final root = PythonBridge.resolveRootDir();
+      final projConfigFile = File(p.join(root, 'resources', resolvedProj, 'config.yaml'));
+      if (projConfigFile.existsSync()) {
+        final yamlStr = projConfigFile.readAsStringSync();
+        final parsed = YamlConfigParser.parse(yamlStr);
+        if (resolvedApiKey.isEmpty && parsed.translatorApiKey.isNotEmpty) {
+          resolvedApiKey = parsed.translatorApiKey;
+        }
+        if (resolvedModel.isEmpty && parsed.translatorModel.isNotEmpty) {
+          resolvedModel = parsed.translatorModel;
+        }
+        if (parsed.translatorType.isNotEmpty) {
+          resolvedTranslatorType = parsed.translatorType;
+        }
+        final parsedWorkers = int.tryParse(parsed.numWorkers);
+        if (parsedWorkers != null && parsedWorkers > 0) {
+          resolvedNumWorkers = parsedWorkers.clamp(1, 16);
+        }
+        if (parsed.aspectRatio.isNotEmpty) {
+          resolvedRatio = parsed.aspectRatio == '9:16' ? '9:16' : '16:9';
+        }
+        if (parsed.targetLang.isNotEmpty) {
+          resolvedLang = parsed.targetLang;
+        }
+        if (parsed.ttsVoice.isNotEmpty) {
+          resolvedVoice = _mapConfigVoiceToReviewVoice(parsed.ttsVoice);
+        }
+        resolvedSpeed = parsed.ttsSpeed.clamp(1.0, 1.5);
+        resolvedTtsVol = parsed.ttsVol.clamp(0.0, 1.0);
+        resolvedOrigVol = parsed.origVoiceVol.clamp(0.0, 1.0);
+        resolvedBgmVol = parsed.musicVol.clamp(0.0, 1.0);
+        resolvedBurnSubs = parsed.showSubtitle;
+        resolvedInpaint = parsed.inpaintShowBox;
+      }
+    } catch (_) {}
+
+    final vDur = info.duration;
+    int targetDur = state.targetDurationSec;
+    if (vDur > 0 && (targetDur == 360 || targetDur == 0)) {
+      targetDur = WordBudget.calculateOptimalDuration(vDur);
+    }
+
+    final vName = info.title.trim().isNotEmpty ? info.title.trim() : 'stream_video';
+    final playableUrl = info.streamUrl.isNotEmpty ? info.streamUrl : cleanUrl;
+
+    state = state.copyWith(
+      projectName: resolvedProj,
+      videoUrl: cleanUrl,
+      videoPath: playableUrl,
+      streamUrl: playableUrl,
+      audioUrl: info.audioUrl,
+      thumbnailUrl: info.thumbnailUrl,
+      httpHeaders: info.httpHeaders,
+      isProbingUrl: false,
+      videoName: vName,
+      videoDuration: vDur,
+      targetDurationSec: targetDur,
+      aspectRatio: resolvedRatio,
+      targetLang: resolvedLang,
+      ttsVoice: resolvedVoice,
+      ttsSpeed: resolvedSpeed,
+      ttsVolume: resolvedTtsVol,
+      originalAudioVolume: resolvedOrigVol,
+      bgmVolume: resolvedBgmVol,
+      burnSubtitles: resolvedBurnSubs,
+      enableInpaint: resolvedInpaint,
+      numWorkers: resolvedNumWorkers,
+      translatorType: resolvedTranslatorType,
+      apiKey: resolvedApiKey,
+      aiModel: resolvedModel,
+      statusMessage: '🌐 Đã kết nối Stream: $vName',
+      outputVideoPath: null,
+      segments: [],
+      availableScenes: [],
+    );
+
+    // Ghi sẵn stream_context.json vào workspace để Python Engine tái sử dụng ngay lập tức
+    try {
+      final wsDir = Directory(_workspacePath);
+      if (!wsDir.existsSync()) {
+        wsDir.createSync(recursive: true);
+      }
+      final ctxFile = File(p.join(_workspacePath, 'stream_context.json'));
+      final ctxPayload = {
+        'raw_url': cleanUrl,
+        'stream_url': playableUrl,
+        'audio_url': info.audioUrl,
+        'title': vName,
+        'duration': vDur,
+        'thumbnail': info.thumbnailUrl,
+        'http_headers': info.httpHeaders ?? <String, String>{},
+        'probed_at': DateTime.now().millisecondsSinceEpoch / 1000.0,
+      };
+      ctxFile.writeAsStringSync(jsonEncode(ctxPayload));
+    } catch (_) {}
+
+    _addLog('✅ [STREAM] Kết nối thành công: "$vName" (${vDur.toStringAsFixed(1)}s) — Không cần tải toàn bộ video.');
+    checkAndRestoreCache();
+    return true;
   }
 
   void checkAndRestoreCache() {
@@ -115,40 +343,126 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
     state = state.copyWith(targetDurationSec: durationSec);
   }
 
-  void setTtsSpeed(double speed) {
+  void setTtsSpeed(double speed, {bool syncToConfig = true}) {
     state = state.copyWith(ttsSpeed: speed);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.ttsSpeed != speed) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(ttsSpeed: double.parse(speed.toStringAsFixed(2))));
+      }
+    }
   }
 
-  void setTtsVoice(String voice) {
+  void setTtsVoice(String voice, {bool syncToConfig = true}) {
     state = state.copyWith(ttsVoice: voice);
+    if (syncToConfig && _ref != null) {
+      final cfgVoice = _mapReviewVoiceToConfigVoice(voice);
+      final cfg = _ref.read(configProvider);
+      if (cfg.ttsVoice != cfgVoice) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(ttsVoice: cfgVoice));
+      }
+    }
   }
 
-  void setAspectRatio(String ratio) {
-    state = state.copyWith(aspectRatio: ratio);
+  void setAspectRatio(String ratio, {bool syncToConfig = true}) {
+    final norm = ratio == '9:16' ? '9:16' : '16:9';
+    state = state.copyWith(aspectRatio: norm);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.aspectRatio != norm) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(aspectRatio: norm));
+      }
+    }
   }
 
-  void setApiKey(String key) {
+  void setNumWorkers(int workers, {bool syncToConfig = true}) {
+    final clamped = workers.clamp(1, 16);
+    state = state.copyWith(numWorkers: clamped);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.numWorkers != clamped.toString()) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(numWorkers: clamped.toString()));
+      }
+    }
+  }
+
+  void setTranslatorType(String type, {bool syncToConfig = true}) {
+    final norm = type.trim().toLowerCase();
+    String nextModel = state.aiModel;
+    if (norm == 'ollama' && (nextModel.isEmpty || nextModel.startsWith('gemini'))) {
+      nextModel = 'gemma4:31b-cloud';
+    } else if (norm == 'gemini' && (nextModel.isEmpty || nextModel.contains('gemma') || nextModel.contains('qwen'))) {
+      nextModel = 'gemini-3.5-flash-lite';
+    }
+    state = state.copyWith(translatorType: norm, aiModel: nextModel);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.translatorType != norm || cfg.translatorModel != nextModel) {
+        _ref.read(configProvider.notifier).setField(
+              (c) => c.copyWith(
+                translatorType: norm,
+                translatorModel: nextModel,
+              ),
+            );
+      }
+    }
+  }
+
+  void setApiKey(String key, {bool syncToConfig = true}) {
     state = state.copyWith(apiKey: key);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.translatorApiKey != key) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(translatorApiKey: key));
+      }
+    }
   }
 
-  void setAiModel(String model) {
+  void setAiModel(String model, {bool syncToConfig = true}) {
     state = state.copyWith(aiModel: model);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.translatorModel != model) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(translatorModel: model));
+      }
+    }
   }
 
   void setCustomPrompt(String prompt) {
     state = state.copyWith(customPrompt: prompt);
   }
 
-  void setTtsVolume(double vol) {
-    state = state.copyWith(ttsVolume: vol.clamp(0.0, 1.0));
+  void setTtsVolume(double vol, {bool syncToConfig = true}) {
+    final clamped = vol.clamp(0.0, 1.0);
+    state = state.copyWith(ttsVolume: clamped);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.ttsVol != clamped) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(ttsVol: double.parse(clamped.toStringAsFixed(2))));
+      }
+    }
   }
 
-  void setOriginalAudioVolume(double vol) {
-    state = state.copyWith(originalAudioVolume: vol.clamp(0.0, 1.0));
+  void setOriginalAudioVolume(double vol, {bool syncToConfig = true}) {
+    final clamped = vol.clamp(0.0, 1.0);
+    state = state.copyWith(originalAudioVolume: clamped);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.origVoiceVol != clamped) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(origVoiceVol: double.parse(clamped.toStringAsFixed(2))));
+      }
+    }
   }
 
-  void setBgmVolume(double vol) {
-    state = state.copyWith(bgmVolume: vol.clamp(0.0, 1.0));
+  void setBgmVolume(double vol, {bool syncToConfig = true}) {
+    final clamped = vol.clamp(0.0, 1.0);
+    state = state.copyWith(bgmVolume: clamped);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.musicVol != clamped) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(musicVol: double.parse(clamped.toStringAsFixed(2))));
+      }
+    }
   }
 
   void setActConfig(ActStructureConfig config) {
@@ -175,16 +489,34 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
     state = state.copyWith(actConfig: state.actConfig.resetToDefault(state.reviewStyle));
   }
 
-  void setTargetLang(String lang) {
+  void setTargetLang(String lang, {bool syncToConfig = true}) {
     state = state.copyWith(targetLang: lang);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.targetLang != lang) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(targetLang: lang));
+      }
+    }
   }
 
-  void setBurnSubtitles(bool val) {
+  void setBurnSubtitles(bool val, {bool syncToConfig = true}) {
     state = state.copyWith(burnSubtitles: val);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.showSubtitle != val) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(showSubtitle: val));
+      }
+    }
   }
 
-  void setEnableInpaint(bool val) {
+  void setEnableInpaint(bool val, {bool syncToConfig = true}) {
     state = state.copyWith(enableInpaint: val);
+    if (syncToConfig && _ref != null) {
+      final cfg = _ref.read(configProvider);
+      if (cfg.inpaintShowBox != val) {
+        _ref.read(configProvider.notifier).setField((c) => c.copyWith(inpaintShowBox: val));
+      }
+    }
   }
 
   void setActiveTab(String tab) {
@@ -193,6 +525,114 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
 
   void setContentDriven(bool value) {
     state = state.copyWith(isContentDriven: value);
+  }
+
+  void setSeriesMode(bool enabled) {
+    if (state.isSeriesMode == enabled) return;
+    var nextEpisodes = List<String>.from(state.episodes);
+    var nextSeriesName = state.seriesName;
+    if (enabled && nextEpisodes.isEmpty) {
+      final currentSrc = state.isRemoteStream ? state.videoUrl : state.videoPath;
+      if (currentSrc != null && currentSrc.trim().isNotEmpty) {
+        nextEpisodes.add(currentSrc.trim());
+      }
+      if (nextSeriesName.trim().isEmpty && state.videoName != null && state.videoName!.isNotEmpty) {
+        nextSeriesName = p.withoutExtension(state.videoName!);
+      }
+    }
+    state = state.copyWith(
+      isSeriesMode: enabled,
+      episodes: nextEpisodes,
+      seriesName: nextSeriesName,
+      statusMessage: enabled
+          ? 'Chế độ Phim bộ (${nextEpisodes.length} tập)'
+          : 'Chế độ Phim lẻ 1 tập',
+    );
+    checkAndRestoreCache();
+  }
+
+  void setSeriesName(String name) {
+    state = state.copyWith(seriesName: name);
+    checkAndRestoreCache();
+  }
+
+  void addEpisodesFromSources(
+    List<String> rawSources, {
+    String? projectName,
+  }) {
+    final cleaned = rawSources
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (cleaned.isEmpty) return;
+
+    final resolvedProj = projectName ??
+        state.projectName ??
+        _ref?.read(activeProjectProvider) ??
+        'default';
+
+    final nextEpisodes = List<String>.from(state.episodes);
+    for (final src in cleaned) {
+      if (!nextEpisodes.contains(src)) {
+        nextEpisodes.add(src);
+      }
+    }
+
+    var nextSeriesName = state.seriesName;
+    if (nextSeriesName.trim().isEmpty && nextEpisodes.isNotEmpty) {
+      final first = nextEpisodes.first;
+      if (!first.startsWith('http')) {
+        nextSeriesName = p.basenameWithoutExtension(first);
+      } else {
+        nextSeriesName = 'phim_bo_series';
+      }
+    }
+
+    String? nextVideoPath = state.videoPath;
+    String? nextVideoName = state.videoName;
+    if ((nextVideoPath == null || nextVideoPath.isEmpty) && nextEpisodes.isNotEmpty) {
+      final first = nextEpisodes.first;
+      if (!first.startsWith('http')) {
+        nextVideoPath = first;
+        nextVideoName = p.basename(first);
+      }
+    }
+
+    state = state.copyWith(
+      projectName: resolvedProj,
+      isSeriesMode: true,
+      episodes: nextEpisodes,
+      seriesName: nextSeriesName,
+      videoPath: nextVideoPath,
+      videoName: nextVideoName,
+      statusMessage: 'Đã cập nhật danh sách: ${nextEpisodes.length} tập phim',
+    );
+    checkAndRestoreCache();
+  }
+
+  void removeEpisodeAt(int index) {
+    if (index < 0 || index >= state.episodes.length) return;
+    final next = List<String>.from(state.episodes)..removeAt(index);
+    state = state.copyWith(
+      episodes: next,
+      statusMessage: 'Còn lại ${next.length} tập phim',
+    );
+    checkAndRestoreCache();
+  }
+
+  void reorderEpisodes(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= state.episodes.length) return;
+    if (newIndex > oldIndex) {
+      newIndex -= 1;
+    }
+    if (newIndex < 0 || newIndex >= state.episodes.length) return;
+    final next = List<String>.from(state.episodes);
+    final item = next.removeAt(oldIndex);
+    next.insert(newIndex, item);
+    state = state.copyWith(
+      episodes: next,
+      statusMessage: 'Đã sắp xếp lại thứ tự ${next.length} tập phim',
+    );
   }
 
   void updateSegmentText(int id, String text) {
@@ -303,6 +743,7 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
       section: seg.section,
       voiceoverText: part2,
       scenesToUse: scenesPart2,
+      episode: seg.episode,
     );
 
     final updated = List<ScriptSegment>.from(state.segments);
@@ -320,7 +761,7 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
 
     final mergedScenes = [...seg1.scenesToUse];
     for (final s in seg2.scenesToUse) {
-      if (!mergedScenes.any((m) => m.sceneId == s.sceneId)) {
+      if (!mergedScenes.any((m) => m.sceneId == s.sceneId && m.episode == s.episode)) {
         mergedScenes.add(s);
       }
     }
@@ -408,11 +849,59 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
     }
   }
 
+  String _resolveSafeVideoKey() {
+    if (state.isSeriesMode) {
+      final rawSeries = state.seriesName.trim().isNotEmpty
+          ? state.seriesName.trim()
+          : (state.episodes.isNotEmpty
+              ? p.basenameWithoutExtension(state.episodes.first)
+              : 'series_review');
+      var safeSeries = rawSeries.replaceAll(RegExp(r'[^\w\-]+'), '_');
+      final stripped = safeSeries.replaceAll('_', '');
+      if (stripped.isEmpty) {
+        final hash = state.episodes.join('|').hashCode.abs().toRadixString(16);
+        safeSeries = 'series_$hash';
+      } else if (safeSeries.length > 64) {
+        safeSeries = safeSeries.substring(0, 64);
+      }
+      return safeSeries;
+    }
+
+    final vName = state.videoName ?? 'project';
+    var safeName = p.withoutExtension(vName).replaceAll(RegExp(r'[^\w\-]+'), '_');
+    if (state.isRemoteStream) {
+      final stripped = safeName.replaceAll('_', '');
+      if (stripped.isEmpty) {
+        final hash = state.videoUrl!.hashCode.abs().toRadixString(16);
+        safeName = 'stream_$hash';
+      } else if (safeName.length > 64) {
+        safeName = safeName.substring(0, 64);
+      }
+    }
+    return safeName;
+  }
+
+  String _writeSeriesManifestFile() {
+    final wsDir = Directory(_workspacePath);
+    if (!wsDir.existsSync()) {
+      wsDir.createSync(recursive: true);
+    }
+    final manifestPath = p.join(_workspacePath, 'series.json');
+    final effectiveSeriesName = state.seriesName.trim().isNotEmpty
+        ? state.seriesName.trim()
+        : _resolveSafeVideoKey();
+    final payload = {
+      'series_name': effectiveSeriesName,
+      'episodes': state.episodes,
+    };
+    File(manifestPath).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(payload));
+    return manifestPath;
+  }
+
   String get _workspacePath {
     final root = PythonBridge.resolveRootDir();
     final pName = state.projectName ?? 'default';
-    final vName = state.videoName ?? 'project';
-    final safeName = p.withoutExtension(vName).replaceAll(RegExp(r'[^\w\-]+'), '_');
+    final safeName = _resolveSafeVideoKey();
     return p.join(root, 'resources', pName, 'workspace', 'movie_review', safeName);
   }
 
@@ -421,8 +910,7 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
   String get _outputMp4Path {
     final root = PythonBridge.resolveRootDir();
     final pName = state.projectName ?? 'default';
-    final vName = state.videoName ?? 'project';
-    final safeName = p.withoutExtension(vName).replaceAll(RegExp(r'[^\w\-]+'), '_');
+    final safeName = _resolveSafeVideoKey();
     final ratioSuffix = state.aspectRatio == '9:16' ? 'vertical' : 'landscape';
     return p.join(root, 'resources', pName, 'output', '${safeName}_review_$ratioSuffix.mp4');
   }
@@ -469,17 +957,32 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
 
     final wsDir = Directory(_workspacePath);
     if (wsDir.existsSync()) {
+      final targetDirs = <Directory>[wsDir];
+      for (final entity in wsDir.listSync()) {
+        if (entity is Directory && RegExp(r'^ep\d+$').hasMatch(p.basename(entity.path))) {
+          targetDirs.add(entity);
+        }
+      }
+
       for (int i = idx; i < stepOrder.length; i++) {
         final currentStep = stepOrder[i];
         final artifacts = stepArtifactFiles[currentStep] ?? [];
-        for (final art in artifacts) {
-          final f = File(p.join(_workspacePath, art));
-          if (f.existsSync()) {
-            try { f.deleteSync(); } catch (_) {}
+        for (final dir in targetDirs) {
+          for (final art in artifacts) {
+            final f = File(p.join(dir.path, art));
+            if (f.existsSync()) {
+              try { f.deleteSync(); } catch (_) {}
+            }
+            final d = Directory(p.join(dir.path, art));
+            if (d.existsSync()) {
+              try { d.deleteSync(recursive: true); } catch (_) {}
+            }
           }
-          final d = Directory(p.join(_workspacePath, art));
-          if (d.existsSync()) {
-            try { d.deleteSync(recursive: true); } catch (_) {}
+          if (currentStep == 'mr01_blueprint' || currentStep == 'mr02_scene_detect') {
+            final seriesMeta = File(p.join(dir.path, 'series_meta.json'));
+            if (seriesMeta.existsSync()) {
+              try { seriesMeta.deleteSync(); } catch (_) {}
+            }
           }
         }
       }
@@ -506,7 +1009,7 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
   }
 
   Future<bool> rerunFromStep(String stepId) async {
-    if (state.videoPath == null || state.isAnalyzing || state.isRendering) return false;
+    if (!state.hasValidSource || state.isAnalyzing || state.isRendering) return false;
 
     final wsDir = Directory(_workspacePath);
     if (!wsDir.existsSync()) {
@@ -545,24 +1048,16 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
   }
 
   Future<void> startAnalysis({String? fromStep}) async {
-    if (state.videoPath == null || state.isAnalyzing) return;
+    if (!state.hasValidSource || state.isAnalyzing) return;
 
     state = state.copyWith(
       isAnalyzing: true,
       progress: 0.05,
-      statusMessage: 'Bắt đầu phân tích AI Two-Stage...',
+      statusMessage: state.isSeriesMode
+          ? 'Bắt đầu phân tích AI Phim bộ (${state.episodes.length} tập)...'
+          : 'Bắt đầu phân tích AI Two-Stage...',
       consoleLogs: ['[AI Review] Khởi động bộ điều phối phân tích...'],
     );
-
-    // Tự động lưu cấu hình mới nhất từ configProvider xuống config.yaml trước khi phân tích
-    if (_ref != null) {
-      try {
-        await _ref.read(configProvider.notifier).save();
-        _addLog('💾 [CONFIG] Đã tự động lưu cấu hình mới nhất vào config.yaml trước khi phân tích.');
-      } catch (e) {
-        _addLog('⚠️ [CONFIG] Không thể tự động lưu config.yaml: $e');
-      }
-    }
 
     final rootDir = PythonBridge.resolveRootDir();
     final pythonBin = PythonBridge.resolvePythonBin();
@@ -586,23 +1081,35 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
     }
 
     final actsJson = jsonEncode(state.actConfig.toJson());
-    final args = [
+    final args = <String>[
       scriptPath,
       '--action', 'analyze',
-      '--video', state.videoPath!,
+    ];
+    if (state.isSeriesMode) {
+      final manifestPath = _writeSeriesManifestFile();
+      args.addAll(['--series-manifest', manifestPath]);
+    } else {
+      final videoInput = state.isRemoteStream ? state.videoUrl! : state.videoPath!;
+      args.addAll([
+        '--video', videoInput,
+        if (state.isRemoteStream) ...['--video-url', state.videoUrl!],
+      ]);
+    }
+    args.addAll([
       '--workspace', _workspacePath,
       '--genre', state.genre.id,
-      if (!state.isContentDriven) ...['--duration', state.targetDurationSec.toString()],
+      if (!state.isContentDriven && !state.isSeriesMode) ...['--duration', state.targetDurationSec.toString()],
       '--speed', state.ttsSpeed.toStringAsFixed(2),
       '--voice', state.ttsVoice,
       '--style', state.reviewStyle.id,
       '--ratio', state.aspectRatio,
       '--lang', state.targetLang,
+      '--num-workers', state.numWorkers.toString(),
       '--acts-config', actsJson,
       if (configPath != null) ...['--config', configPath],
       if (state.customPrompt.trim().isNotEmpty) ...['--prompt', state.customPrompt.trim()],
       if (fromStep != null) ...['--from-step', fromStep],
-    ];
+    ]);
 
     if (state.apiKey.isNotEmpty) {
       args.addAll(['--api-key', state.apiKey]);
@@ -659,7 +1166,7 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
   }
 
   Future<void> startRender({String? fromStep}) async {
-    if (state.videoPath == null || state.isRendering || state.segments.isEmpty) return;
+    if (!state.hasValidSource || state.isRendering || state.segments.isEmpty) return;
 
     state = state.copyWith(
       isRendering: true,
@@ -667,24 +1174,20 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
       statusMessage: 'Bắt đầu dựng & xuất video review...',
     );
 
-    // Tự động lưu cấu hình mới nhất từ configProvider xuống config.yaml
-    if (_ref != null) {
-      try {
-        await _ref.read(configProvider.notifier).save();
-        _addLog('💾 [CONFIG] Đã tự động lưu cấu hình mới nhất vào config.yaml trước khi render.');
-      } catch (e) {
-        _addLog('⚠️ [CONFIG] Không thể tự động lưu config.yaml: $e');
-      }
-    }
-
     // Lưu lại review_script.json đã chỉnh sửa vào workspace
     final scriptFile = File(p.join(_workspacePath, 'review_script.json'));
     final scriptJson = {
-      'title': state.videoName ?? 'Movie Review',
+      'title': state.isSeriesMode && state.seriesName.trim().isNotEmpty
+          ? state.seriesName.trim()
+          : (state.videoName ?? 'Movie Review'),
       'genre': state.genre.id,
       'style': state.reviewStyle.id,
       'target_duration_sec': state.targetDurationSec,
       'total_word_count': state.currentWordCount,
+      if (state.isSeriesMode) ...{
+        'series_name': state.seriesName.trim().isNotEmpty ? state.seriesName.trim() : _resolveSafeVideoKey(),
+        'episode_count': state.episodes.length,
+      },
       'script': state.segments.map((s) => s.toJson()).toList(),
     };
     await scriptFile.parent.create(recursive: true);
@@ -719,10 +1222,21 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
       await outParent.create(recursive: true);
     }
 
-    final args = [
+    final args = <String>[
       scriptPath,
       '--action', 'render',
-      '--video', state.videoPath!,
+    ];
+    if (state.isSeriesMode) {
+      final manifestPath = _writeSeriesManifestFile();
+      args.addAll(['--series-manifest', manifestPath]);
+    } else {
+      final videoInput = state.isRemoteStream ? state.videoUrl! : state.videoPath!;
+      args.addAll([
+        '--video', videoInput,
+        if (state.isRemoteStream) ...['--video-url', state.videoUrl!],
+      ]);
+    }
+    args.addAll([
       '--workspace', _workspacePath,
       '--output', outMp4,
       '--voice', state.ttsVoice,
@@ -731,6 +1245,7 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
       '--tts-volume', state.ttsVolume.toStringAsFixed(2),
       '--original-audio-volume', state.originalAudioVolume.toStringAsFixed(2),
       '--bgm-volume', state.bgmVolume.toStringAsFixed(2),
+      '--num-workers', state.numWorkers.toString(),
       if (configPath != null) ...['--config', configPath],
       if (state.burnSubtitles) '--burn-subtitles' else '--no-subtitles',
       if (state.enableInpaint) '--enable-inpaint' else '--no-inpaint',
@@ -738,7 +1253,7 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
       if (state.cropZoom) '--crop-zoom',
       if (state.muteMovieAudio) '--mute-movie-audio',
       if (fromStep != null) ...['--from-step', fromStep],
-    ];
+    ]);
 
     if (state.apiKey.isNotEmpty) {
       args.addAll(['--api-key', state.apiKey]);
@@ -874,6 +1389,14 @@ class MovieReviewController extends StateNotifier<MovieReviewState> {
       }
 
       List<Map<String, dynamic>> chapters = [];
+      final bpFile = File(p.join(_workspacePath, 'blueprint.json'));
+      if (bpFile.existsSync()) {
+        try {
+          final bpRaw = jsonDecode(bpFile.readAsStringSync()) as Map<String, dynamic>;
+          final rawCh = bpRaw['chapters'] as List? ?? [];
+          chapters = rawCh.whereType<Map<String, dynamic>>().toList();
+        } catch (_) {}
+      }
       final metaFile = File(p.join(_workspacePath, 'metadata.json'));
       String loadedTitle = '';
       String loadedDesc = '';

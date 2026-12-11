@@ -97,7 +97,7 @@ class DouyinVideoItem {
       }
 
       // Check Snowflake ID from url regex
-      final snMatch = RegExp(r'(?:video/|modal_id=|aweme_id=)(\d{18,20})').firstMatch(url);
+      final snMatch = RegExp(r'(?:video/|modal_id=|aweme_id=|vid=)(\d{18,20})').firstMatch(url);
       if (snMatch != null) {
         try {
           final bigId = BigInt.parse(snMatch.group(1)!);

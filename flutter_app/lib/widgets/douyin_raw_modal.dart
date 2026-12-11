@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
-import '../core/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import 'app_kit.dart';
 
 class DouyinRawModal extends StatefulWidget {
@@ -42,78 +43,67 @@ class _DouyinRawModalState extends State<DouyinRawModal> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
       ),
       child: Container(
         width: 650,
         height: 500,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(Icons.edit_note, color: AppColors.primary, size: 20),
-                const SizedBox(width: 8),
+                Icon(Icons.edit_note_outlined, color: c.accentText, size: 20),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Text(
                     'Sửa File Link Raw: ${widget.filePath.split('/').last}',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                    style: t.title.copyWith(color: c.text),
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.textSecondary, size: 16),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  tooltip: 'Đóng',
                   onPressed: () => Navigator.pop(context),
-                )
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            const Text(
+            const SizedBox(height: AppSpace.sm),
+            Text(
               'Mỗi dòng là 1 đường link Douyin / TikTok hoặc URL trực tiếp:',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 11),
+              style: t.label.copyWith(color: c.textMuted),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpace.md),
             Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: AppColors.border, width: 0.8),
-                ),
-                child: TextField(
-                  controller: _controller,
-                  maxLines: null,
-                  expands: true,
-                  cursorColor: AppColors.primary,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Colors.white),
-                  decoration: const InputDecoration(
-                    contentPadding: EdgeInsets.all(12),
-                    border: InputBorder.none,
-                    hintText: 'https://v.douyin.com/...',
-                    hintStyle: TextStyle(color: AppColors.textMuted),
-                  ),
-                ),
+              child: AppTextField(
+                controller: _controller,
+                maxLines: null,
+                isMonospace: true,
+                hint: 'https://v.douyin.com/...',
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 AppButton.ghost(
                   label: 'Hủy',
+                  height: AppSize.form,
                   onPressed: () => Navigator.pop(context),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 AppButton.primary(
-                  icon: Icons.save,
+                  icon: Icons.save_outlined,
                   label: 'Lưu File',
+                  height: AppSize.form,
                   isLoading: _isSaving,
                   onPressed: _isSaving
                       ? null

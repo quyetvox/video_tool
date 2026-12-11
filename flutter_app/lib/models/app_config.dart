@@ -4,10 +4,12 @@ class AppConfig {
   // 1. App
   final String device;
   final String numWorkers;
+  final String aspectRatio;
   final String targetLang;
   final String secondaryLang;
   final bool ocrOnly;
   final String videoBitrate;
+  final String videoCodec;
   final String outputSuffix;
   final String batchCooldownSec;
 
@@ -116,10 +118,12 @@ class AppConfig {
   const AppConfig({
     required this.device,
     this.numWorkers = 'auto',
+    this.aspectRatio = '16:9',
     required this.targetLang,
     required this.secondaryLang,
     required this.ocrOnly,
     required this.videoBitrate,
+    this.videoCodec = 'auto',
     required this.outputSuffix,
     required this.inpaintShowBox,
     required this.inpaintEngine,
@@ -216,10 +220,12 @@ class AppConfig {
   factory AppConfig.defaults() => const AppConfig(
         device: 'auto',
         numWorkers: 'auto',
+        aspectRatio: '16:9',
         targetLang: 'vi',
         secondaryLang: '',
         ocrOnly: false,
-        videoBitrate: '4.0M',
+        videoBitrate: 'auto',
+        videoCodec: 'auto',
         outputSuffix: '_vi',
         inpaintShowBox: true,
         inpaintEngine: 'box_color',
@@ -309,10 +315,12 @@ class AppConfig {
   AppConfig copyWith({
     String? device,
     String? numWorkers,
+    String? aspectRatio,
     String? targetLang,
     String? secondaryLang,
     bool? ocrOnly,
     String? videoBitrate,
+    String? videoCodec,
     String? outputSuffix,
     bool? inpaintShowBox,
     String? inpaintEngine,
@@ -410,10 +418,12 @@ class AppConfig {
     return AppConfig(
       device: device ?? this.device,
       numWorkers: numWorkers ?? this.numWorkers,
+      aspectRatio: aspectRatio ?? this.aspectRatio,
       targetLang: targetLang ?? this.targetLang,
       secondaryLang: secondaryLang ?? this.secondaryLang,
       ocrOnly: ocrOnly ?? this.ocrOnly,
       videoBitrate: videoBitrate ?? this.videoBitrate,
+      videoCodec: videoCodec ?? this.videoCodec,
       outputSuffix: outputSuffix ?? this.outputSuffix,
       inpaintShowBox: inpaintShowBox ?? this.inpaintShowBox,
       inpaintEngine: inpaintEngine ?? this.inpaintEngine,

@@ -41,8 +41,15 @@ class StepTTS(StepBase):
                 "segment_count": 0
             }
 
-        trans_info = job_state.get_step_output("s08_translation") or {}
-        trans_file = Path(trans_info.get("translation_file") or workspace / "s08c_timing.json" or workspace / "s08_translation.json")
+        timing_info = job_state.get_step_output("s08c_timing") or {}
+        timing_file_str = timing_info.get("timing_file", "")
+        if timing_file_str and Path(timing_file_str).exists():
+            trans_file = Path(timing_file_str)
+        elif (workspace / "s08c_timing.json").exists():
+            trans_file = workspace / "s08c_timing.json"
+        else:
+            trans_info = job_state.get_step_output("s08_translation") or {}
+            trans_file = Path(trans_info.get("translation_file") or (workspace / "s08_translation.json"))
 
         with open(trans_file, "r", encoding="utf-8") as f:
             segments = json.load(f)
@@ -81,7 +88,11 @@ class StepTTS(StepBase):
             t = text.strip().lower().rstrip(".,!?")
             return t in FILLER_WORDS or (len(t) <= 1 and t not in {"y", "ơ", "ô", "a", "i"})
 
-        base_speed = safe_float(config.get("tts_speed_factor"), 1.2)
+        tts_cfg = config.get("tts") if isinstance(config.get("tts"), dict) else {}
+        base_speed = safe_float(
+            config.get("tts_speed_factor") if config.get("tts_speed_factor") is not None else tts_cfg.get("speed_factor"),
+            1.2,
+        )
         tts_delay = safe_float(config.get("tts_delay_sec") or config.get("delay_sec"), 0.03)
 
         target_lang = str(config.get("target_lang", "vi")).strip().lower()
@@ -164,8 +175,9 @@ class StepTTS(StepBase):
                 required_speed = est_natural_dur / avail_slot
 
                 # Strict Floor: Cannot be lower than base_speed configured in config.yaml
-                # Ceiling: Capped at 2.0x to prevent extreme audio artifacting
-                item_speed = min(2.0, max(base_speed, required_speed))
+                # Ceiling: Capped at max(2.0, base_speed) to prevent extreme audio artifacting while honoring config floor
+                max_ceiling = max(2.0, base_speed)
+                item_speed = min(max_ceiling, max(base_speed, required_speed))
 
                 if item_speed > base_speed + 0.05:
                     print(f"   [Adaptive Speed Boost] Seg #{idx:02d} ({char_count} chars in {avail_slot:.2f}s slot): Boosted {base_speed:.2f}x -> {item_speed:.2f}x", flush=True)
@@ -192,7 +204,12 @@ class StepTTS(StepBase):
             synth_results = []
             for itm in batch_items:
                 try:
-                    tts_plugin.synthesize_segment(itm["text"], itm["output_path"], voice=itm["voice"])
+                    try:
+                        tts_plugin.synthesize_segment(
+                            itm["text"], itm["output_path"], voice=itm["voice"], speed_factor=itm["speed_factor"]
+                        )
+                    except TypeError:
+                        tts_plugin.synthesize_segment(itm["text"], itm["output_path"], voice=itm["voice"])
                     synth_results.append((itm["id"], itm["output_path"], True))
                 except Exception:
                     synth_results.append((itm["id"], itm["output_path"], False))
@@ -261,6 +278,90 @@ class StepTTS(StepBase):
                                 segment_pcm_results[idx] = y_fb
                         except Exception:
                             pass
+
+        # 2b. Apply FFmpeg atempo in parallel for gTTS segments (both single-track and multi-track)
+        # EdgeTTS & custom voices already synthesize at >= base_speed; gTTS synthesizes at 1.0x.
+        def _is_gtts_voice(v: Any) -> bool:
+            vl = str(v or "").strip().lower()
+            return vl in (
+                "gtts_vi", "gtts_en", "google_en", "en_gtts",
+                "vi-vn-banmai", "vi-banmai", "banmai", "gtts", "google", "vi_gtts", "vi", "default", "preset"
+            )
+
+        def _build_atempo_filter(spd: float) -> str:
+            rem = max(0.25, float(spd))
+            parts = []
+            while rem > 2.0:
+                parts.append("atempo=2.0")
+                rem /= 2.0
+            while rem < 0.5:
+                parts.append("atempo=0.5")
+                rem /= 0.5
+            parts.append(f"atempo={rem:.3f}")
+            return ",".join(parts)
+
+        batch_item_by_id = {itm["id"]: itm for itm in batch_items}
+        sorted_segments = sorted(enumerate(segments), key=lambda x: float(x[1].get("start", 0.0)))
+        atempo_tasks = []
+        for seq_idx, (orig_idx, seg) in enumerate(sorted_segments):
+            y_seg = segment_pcm_results[orig_idx]
+            if y_seg is None or len(y_seg) == 0:
+                continue
+            itm = batch_item_by_id.get(orig_idx)
+            if not itm or not _is_gtts_voice(itm.get("voice")):
+                continue
+
+            if enable_gender:
+                speed_factor = base_speed
+            else:
+                seg_start = float(seg.get("start", 0.0))
+                seg_end = float(seg.get("end", seg_start + 1.5))
+                effective_start = seg_start + tts_delay
+                next_effective_start = None
+                if seq_idx + 1 < len(sorted_segments):
+                    next_seg_start = float(sorted_segments[seq_idx + 1][1].get("start", seg_end + 1.0))
+                    next_effective_start = next_seg_start + tts_delay
+
+                if next_effective_start is not None and next_effective_start > effective_start:
+                    target_slot = max(0.35, min(seg_end - seg_start, next_effective_start - effective_start - 0.05))
+                else:
+                    target_slot = max(0.35, seg_end - seg_start)
+
+                audio_dur = len(y_seg) / sr
+                scale_speed = audio_dur / target_slot
+                max_gtts_ceiling = max(2.35, base_speed)
+                speed_factor = min(max_gtts_ceiling, max(base_speed, scale_speed))
+
+            if abs(speed_factor - 1.0) > 0.01:
+                atempo_tasks.append((orig_idx, y_seg, speed_factor))
+
+        if atempo_tasks:
+            from concurrent.futures import ThreadPoolExecutor
+            def _apply_atempo(item):
+                o_idx, y_arr, spd = item
+                temp_in = tts_dir / f"atempo_in_{o_idx:04d}.wav"
+                temp_out = tts_dir / f"atempo_out_{o_idx:04d}.wav"
+                sf.write(str(temp_in), y_arr, sr, subtype="PCM_16")
+                atempo_filter = _build_atempo_filter(spd)
+                cmd = [
+                    "ffmpeg", "-y", "-i", str(temp_in),
+                    "-filter:a", atempo_filter,
+                    "-ar", str(sr), "-ac", "2", "-c:a", "pcm_s16le", str(temp_out)
+                ]
+                subprocess.run(cmd, capture_output=True, check=False)
+                if temp_out.exists() and temp_out.stat().st_size > 500:
+                    try:
+                        y_res, _ = sf.read(str(temp_out), dtype="float32")
+                        if y_res.ndim == 1:
+                            y_res = np.column_stack((y_res, y_res))
+                        segment_pcm_results[o_idx] = _trim_audio_padding_pcm(y_res, sr)
+                    except Exception:
+                        pass
+                temp_in.unlink(missing_ok=True)
+                temp_out.unlink(missing_ok=True)
+
+            with ThreadPoolExecutor(max_workers=min(8, len(atempo_tasks))) as pool:
+                list(pool.map(_apply_atempo, atempo_tasks))
 
         # 3. Audio Alignment & Mixing
         if enable_gender:
@@ -364,65 +465,6 @@ class StepTTS(StepBase):
                 total_samples = max(total_samples, int((s + d + 3.0) * sr))
 
         master_pcm = np.zeros((total_samples, 2), dtype=np.float32)
-        sorted_segments = sorted(enumerate(segments), key=lambda x: float(x[1].get("start", 0.0)))
-
-        is_gtts = str(voice_default).strip().lower() in (
-            "vi-vn-banmai", "vi-banmai", "banmai", "gtts", "google", "vi_gtts", "vi", "default", "preset"
-        )
-
-        # Pre-process atempo in parallel only for gTTS (since EdgeTTS synthesizes with rate pre-scaled)
-        atempo_tasks = []
-        if is_gtts:
-            for seq_idx, (orig_idx, seg) in enumerate(sorted_segments):
-                y_seg = segment_pcm_results[orig_idx]
-                if y_seg is None or len(y_seg) == 0:
-                    continue
-                seg_start = float(seg.get("start", 0.0))
-                seg_end = float(seg.get("end", seg_start + 1.5))
-                effective_start = seg_start + tts_delay
-                next_effective_start = None
-                if seq_idx + 1 < len(sorted_segments):
-                    next_seg_start = float(sorted_segments[seq_idx + 1][1].get("start", seg_end + 1.0))
-                    next_effective_start = next_seg_start + tts_delay
-
-                if next_effective_start is not None and next_effective_start > effective_start:
-                    target_slot = max(0.35, min(seg_end - seg_start, next_effective_start - effective_start - 0.05))
-                else:
-                    target_slot = max(0.35, seg_end - seg_start)
-
-                audio_dur = len(y_seg) / sr
-                scale_speed = audio_dur / target_slot
-                speed_factor = min(2.35, max(base_speed, scale_speed))
-                if abs(speed_factor - 1.0) > 0.03:
-                    atempo_tasks.append((orig_idx, y_seg, speed_factor))
-
-        if atempo_tasks:
-            from concurrent.futures import ThreadPoolExecutor
-            def _apply_atempo(item):
-                o_idx, y_arr, spd = item
-                temp_in = tts_dir / f"atempo_in_{o_idx:04d}.wav"
-                temp_out = tts_dir / f"atempo_out_{o_idx:04d}.wav"
-                sf.write(str(temp_in), y_arr, sr, subtype="PCM_16")
-                atempo_filter = f"atempo={spd:.3f}" if spd <= 2.0 else f"atempo=2.0,atempo={spd / 2.0:.3f}"
-                cmd = [
-                    "ffmpeg", "-y", "-i", str(temp_in),
-                    "-filter:a", atempo_filter,
-                    "-ar", str(sr), "-ac", "2", "-c:a", "pcm_s16le", str(temp_out)
-                ]
-                res = subprocess.run(cmd, capture_output=True, check=False)
-                if temp_out.exists() and temp_out.stat().st_size > 500:
-                    try:
-                        y_res, _ = sf.read(str(temp_out), dtype="float32")
-                        if y_res.ndim == 1:
-                            y_res = np.column_stack((y_res, y_res))
-                        segment_pcm_results[o_idx] = _trim_audio_padding_pcm(y_res, sr)
-                    except Exception:
-                        pass
-                temp_in.unlink(missing_ok=True)
-                temp_out.unlink(missing_ok=True)
-
-            with ThreadPoolExecutor(max_workers=min(8, len(atempo_tasks))) as pool:
-                list(pool.map(_apply_atempo, atempo_tasks))
 
         # Direct absolute timeline mapping (Zero-Drift & Anti-Phantom Leap)
         placed_count = 0

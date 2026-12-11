@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/app_colors.dart';
+import '../../theme/app_theme.dart';
 
 /// Concept 2: Minimalist Apple Studio Splash Screen (Borderless / Seamless Design)
 /// Completely removes any outer card box or border-radius containers.
@@ -113,8 +113,10 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final t = context.text;
     return Scaffold(
-      backgroundColor: const Color(0xFF07080B),
+      backgroundColor: c.bg,
       body: AnimatedBuilder(
         animation: _mainController,
         builder: (context, child) {
@@ -130,9 +132,9 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                         center: Alignment.center,
                         radius: 0.85,
                         colors: [
-                          AppColors.primary.withOpacity(0.09),
-                          const Color(0xFF101218).withOpacity(0.5),
-                          const Color(0xFF07080B),
+                          c.accent.tint(0.09),
+                          c.surfaceRaised.withOpacity(0.5),
+                          c.bg,
                         ],
                         stops: const [0.0, 0.45, 1.0],
                       ),
@@ -161,7 +163,7 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
-                                      color: AppColors.primary.withOpacity(0.28),
+                                      color: c.accent.tint(0.28),
                                       blurRadius: 48,
                                       spreadRadius: 12,
                                     ),
@@ -179,7 +181,7 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                                 animation: _shimmerController,
                                 builder: (context, _) {
                                   return ClipRRect(
-                                    borderRadius: BorderRadius.circular(20),
+                                    borderRadius: BorderRadius.circular(AppRadius.card),
                                     child: SizedBox(
                                       width: 115,
                                       height: 115,
@@ -194,7 +196,7 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                                             gradient: LinearGradient(
                                               colors: [
                                                 Colors.transparent,
-                                                Colors.white.withOpacity(0.28),
+                                                c.text.withOpacity(0.28),
                                                 Colors.transparent,
                                               ],
                                             ),
@@ -208,33 +210,29 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                             ],
                           ),
 
-                          const SizedBox(height: 32),
+                          const SizedBox(height: AppSpace.xl),
 
                           // App Title
-                          const Text(
+                          Text(
                             'SUB-VIDEO AI',
-                            style: TextStyle(
-                              fontSize: 23,
-                              fontWeight: FontWeight.w700,
+                            style: t.display.copyWith(
                               letterSpacing: 3.5,
-                              color: Colors.white,
+                              color: c.text,
                             ),
                           ),
 
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppSpace.sm),
 
                           // Subtitle
                           Text(
                             'Neural Video Translation & Dubbing Studio',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w400,
+                            style: t.body.copyWith(
                               letterSpacing: 0.6,
-                              color: Colors.white.withOpacity(0.55),
+                              color: c.textSecondary,
                             ),
                           ),
 
-                          const SizedBox(height: 40),
+                          const SizedBox(height: AppSize.bar),
 
                           // Hairline Sleek Progress Bar (No container box)
                           SizedBox(
@@ -244,8 +242,8 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                                 Container(
                                   height: 2.5,
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.08),
-                                    borderRadius: BorderRadius.circular(2),
+                                    color: c.border,
+                                    borderRadius: BorderRadius.circular(AppRadius.chip),
                                   ),
                                   child: Align(
                                     alignment: Alignment.centerLeft,
@@ -253,16 +251,11 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                                       widthFactor: _progressAnimation.value.clamp(0.0, 1.0),
                                       child: Container(
                                         decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(2),
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Color(0xFFE5A020),
-                                              Color(0xFFFFD466),
-                                            ],
-                                          ),
+                                          borderRadius: BorderRadius.circular(AppRadius.chip),
+                                          color: c.accent,
                                           boxShadow: [
                                             BoxShadow(
-                                              color: AppColors.primary.withOpacity(0.65),
+                                              color: c.accent.withOpacity(0.5),
                                               blurRadius: 8,
                                               spreadRadius: 1,
                                             ),
@@ -273,16 +266,14 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                                   ),
                                 ),
 
-                                const SizedBox(height: 14),
+                                const SizedBox(height: AppSpace.md),
 
                                 // Dynamic Status text
                                 Text(
                                   _statusText,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
+                                  style: t.label.copyWith(
                                     letterSpacing: 0.3,
-                                    color: Colors.white.withOpacity(0.42),
+                                    color: c.textMuted,
                                   ),
                                 ),
                               ],
@@ -296,7 +287,7 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
 
                 // 3. Bottom Minimalist Engine Capabilities Line (Clean text, No boxes)
                 Positioned(
-                  bottom: 24,
+                  bottom: AppSpace.xl,
                   left: 0,
                   right: 0,
                   child: Center(
@@ -304,11 +295,9 @@ class _SplashScreenAppleStudioState extends State<SplashScreenAppleStudio>
                       opacity: _fadeAnimation,
                       child: Text(
                         '⚡ Metal Accelerated   •   🧠 CoreML / MLX Core   •   🎬 4K Pro VideoToolbox',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
+                        style: t.label.copyWith(
                           letterSpacing: 0.4,
-                          color: Colors.white.withOpacity(0.32),
+                          color: c.textMuted.withOpacity(0.75),
                         ),
                       ),
                     ),

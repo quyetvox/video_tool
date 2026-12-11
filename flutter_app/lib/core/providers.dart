@@ -201,7 +201,7 @@ final modelsStatusProvider = FutureProvider<ModelsStatus>((ref) async {
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   static const _prefKey = 'app_theme_mode';
 
-  ThemeModeNotifier() : super(ThemeMode.dark) {
+  ThemeModeNotifier() : super(ThemeMode.system) {
     _loadTheme();
   }
 
@@ -213,6 +213,8 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
         state = ThemeMode.light;
       } else if (modeStr == 'dark') {
         state = ThemeMode.dark;
+      } else if (modeStr == 'system') {
+        state = ThemeMode.system;
       }
     } catch (_) {}
   }
@@ -221,7 +223,12 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
     state = mode;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefKey, mode == ThemeMode.light ? 'light' : 'dark');
+      final value = switch (mode) {
+        ThemeMode.light => 'light',
+        ThemeMode.dark => 'dark',
+        ThemeMode.system => 'system',
+      };
+      await prefs.setString(_prefKey, value);
     } catch (_) {}
   }
 

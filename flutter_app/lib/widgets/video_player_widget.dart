@@ -4,8 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import '../core/app_colors.dart';
 import '../core/providers.dart';
+import '../theme/app_palette.dart';
+import '../theme/tokens.dart';
 import '../utils/time_format_utils.dart';
 import 'interactive_visual_frame_overlay.dart';
 
@@ -194,6 +195,8 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
   Widget build(BuildContext context) {
     final posSec = _position.inMilliseconds / 1000.0;
     final durSec = _duration.inMilliseconds / 1000.0;
+    final c = context.colors;
+    final t = context.text;
     final isGizmoActive = ref.watch(isGizmoActiveProvider);
     final isFocusMode = ref.watch(appFocusModeProvider);
     final isFullscreenActive = widget.isFullscreen || isFocusMode;
@@ -210,7 +213,7 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
           return KeyEventResult.ignored;
         },
         child: Container(
-          color: Colors.black,
+          color: c.canvasBg,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -232,14 +235,14 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
 
               // Top Exit Fullscreen Button
               Positioned(
-                top: 20,
-                right: 20,
+                top: AppSpace.lg,
+                right: AppSpace.lg,
                 child: IconButton(
                   style: IconButton.styleFrom(
-                    backgroundColor: Colors.black54,
-                    foregroundColor: Colors.white,
+                    backgroundColor: c.canvasBg.tint(0.65),
+                    foregroundColor: Colors.white, // ui-exempt: fullscreen video overlay icon
                   ),
-                  icon: const Icon(Icons.fullscreen_exit_rounded, size: 28),
+                  icon: const Icon(Icons.fullscreen_exit_rounded, size: 20),
                   tooltip: 'Thoát toàn màn hình (ESC)',
                   onPressed: () => widget.onToggleFullscreen?.call(),
                 ),
@@ -247,18 +250,15 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
 
               // Bottom Floating Control Bar
               Positioned(
-                bottom: 24,
-                left: 32,
-                right: 32,
+                bottom: AppSpace.xl,
+                left: AppSpace.xl,
+                right: AppSpace.xl,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
                   decoration: BoxDecoration(
-                    color: AppColors.surface.withOpacity(0.95),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border, width: 1),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black87, blurRadius: 16),
-                    ],
+                    color: c.surface.tint(0.95),
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: c.border, width: 1),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -268,20 +268,20 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                         children: [
                           Text(
                             TimeFormatUtils.formatDuration(posSec),
-                            style: const TextStyle(
-                                color: AppColors.primary,
-                                fontFamily: 'monospace',
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600),
+                            style: t.mono(
+                              size: 12,
+                              weight: FontWeight.w600,
+                              color: c.accentText,
+                            ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppSpace.sm),
                           Expanded(
                             child: SliderTheme(
                               data: SliderTheme.of(context).copyWith(
                                 trackHeight: 3,
-                                activeTrackColor: AppColors.primary,
-                                inactiveTrackColor: AppColors.surfaceLight,
-                                thumbColor: AppColors.primary,
+                                activeTrackColor: c.accent,
+                                inactiveTrackColor: c.surfaceRaised,
+                                thumbColor: c.accent,
                               ),
                               child: Slider(
                                 value: posSec.clamp(0.0, durSec > 0 ? durSec : 0.0),
@@ -292,13 +292,13 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppSpace.sm),
                           Text(
                             TimeFormatUtils.formatDuration(durSec),
-                            style: const TextStyle(
-                                color: AppColors.textSecondary,
-                                fontFamily: 'monospace',
-                                fontSize: 11.5),
+                            style: t.mono(
+                              size: 12,
+                              color: c.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -308,51 +308,48 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.replay_5_rounded),
-                            color: Colors.white,
+                            tooltip: 'Lùi 5s',
+                            icon: const Icon(Icons.replay_5_rounded, size: 16),
+                            color: c.text,
                             onPressed: () => seekTo((posSec - 5).clamp(0.0, durSec)),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpace.md),
                           GestureDetector(
                             onTap: togglePlay,
                             child: Container(
-                              width: 42,
-                              height: 42,
+                              width: 40,
+                              height: 40,
                               decoration: BoxDecoration(
-                                color: AppColors.primary,
+                                color: c.accent,
                                 shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.primary.withOpacity(0.35),
-                                    blurRadius: 8,
-                                  ),
-                                ],
                               ),
                               child: Icon(
                                 _isPlaying
                                     ? Icons.pause_rounded
                                     : Icons.play_arrow_rounded,
-                                color: AppColors.primaryText,
-                                size: 24,
+                                color: c.onAccent,
+                                size: 20,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpace.md),
                           IconButton(
-                            icon: const Icon(Icons.forward_5_rounded),
-                            color: Colors.white,
+                            tooltip: 'Tiến 5s',
+                            icon: const Icon(Icons.forward_5_rounded, size: 16),
+                            color: c.text,
                             onPressed: () => seekTo((posSec + 5).clamp(0.0, durSec)),
                           ),
-                          const SizedBox(width: 24),
+                          const SizedBox(width: AppSpace.xl),
                           IconButton(
+                            tooltip: _volume == 0 ? 'Bật âm thanh' : 'Tắt âm thanh',
                             icon: Icon(
                               _volume == 0
                                   ? Icons.volume_off_rounded
                                   : _volume < 50
                                       ? Icons.volume_down_rounded
                                       : Icons.volume_up_rounded,
-                              color: AppColors.textSecondary,
-                              size: 18,
+                              color: c.textSecondary,
+                              size: 16,
                             ),
                             onPressed: _toggleMute,
                           ),
@@ -361,9 +358,9 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                             child: SliderTheme(
                               data: SliderTheme.of(context).copyWith(
                                 trackHeight: 2,
-                                activeTrackColor: AppColors.primary,
-                                inactiveTrackColor: AppColors.surfaceLight,
-                                thumbColor: AppColors.primary,
+                                activeTrackColor: c.accent,
+                                inactiveTrackColor: c.surfaceRaised,
+                                thumbColor: c.accent,
                                 thumbShape:
                                     const RoundSliderThumbShape(enabledThumbRadius: 4),
                               ),
@@ -378,9 +375,9 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: AppSpace.lg),
                           IconButton(
-                            icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white),
+                            icon: Icon(Icons.fullscreen_exit_rounded, size: 16, color: c.text),
                             tooltip: 'Thoát toàn màn hình (ESC)',
                             onPressed: () => widget.onToggleFullscreen?.call(),
                           ),
@@ -398,16 +395,16 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surfaceDark,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border, width: 1),
+        color: c.canvasBg,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: c.border, width: 1),
       ),
       child: Column(
         children: [
           // ── VIDEO SURFACE ──
           Expanded(
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -448,11 +445,11 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
 
           // ── MODERN CONTROL BAR ──
           Container(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(7)),
-              border: Border(top: BorderSide(color: AppColors.border, width: 1)),
+            padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, AppSpace.sm),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(AppRadius.card)),
+              border: Border(top: BorderSide(color: c.border, width: 1)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -461,32 +458,31 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceDark,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: AppColors.border, width: 0.6),
+                        color: c.inset,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: c.border, width: 1),
                       ),
                       child: Text(
                         TimeFormatUtils.formatDuration(posSec),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontFamily: 'monospace',
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
+                        style: t.mono(
+                          size: 10,
+                          color: c.accentText,
+                          weight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: SliderTheme(
                         data: SliderTheme.of(context).copyWith(
                           trackHeight: 3,
-                          activeTrackColor: AppColors.primary,
-                          inactiveTrackColor: AppColors.surfaceLight,
-                          thumbColor: AppColors.primary,
+                          activeTrackColor: c.accent,
+                          inactiveTrackColor: c.surfaceRaised,
+                          thumbColor: c.accent,
                           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                          overlayColor: AppColors.primary.withOpacity(0.2),
+                          overlayColor: c.accent.tint(0.2),
                           overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
                         ),
                         child: Slider(
@@ -496,73 +492,68 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.sm),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                       decoration: BoxDecoration(
-                        color: AppColors.surfaceDark,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: AppColors.border, width: 0.6),
+                        color: c.inset,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        border: Border.all(color: c.border, width: 1),
                       ),
                       child: Text(
                         TimeFormatUtils.formatDuration(durSec),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontFamily: 'monospace',
-                          color: AppColors.textSecondary,
+                        style: t.mono(
+                          size: 10,
+                          color: c.textSecondary,
                         ),
                       ),
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
 
                 // 2. Playback Action Buttons Row
                 Row(
                   children: [
                     // Rewind 5s
                     _buildRoundIconButton(
+                      c: c,
                       icon: Icons.replay_5_rounded,
                       tooltip: 'Lùi 5s',
-                      size: 26,
+                      size: AppSize.compact,
                       iconSize: 14,
                       onPressed: () => seekTo((posSec - 5).clamp(0.0, durSec)),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.xs),
 
                     // Primary Play/Pause Button
                     GestureDetector(
                       onTap: togglePlay,
                       child: Container(
-                        width: 32,
-                        height: 32,
+                        width: AppSize.form,
+                        height: AppSize.form,
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
+                          color: c.accent,
                           shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withOpacity(0.35),
-                              blurRadius: 6,
-                            ),
-                          ],
                         ),
                         child: Center(
                           child: Icon(
                             _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                            color: AppColors.primaryText,
+                            color: c.onAccent,
                             size: 20,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpace.xs),
 
                     // Forward 5s
                     _buildRoundIconButton(
+                      c: c,
                       icon: Icons.forward_5_rounded,
                       tooltip: 'Tiến 5s',
-                      size: 26,
+                      size: AppSize.compact,
                       iconSize: 14,
                       onPressed: () => seekTo((posSec + 5).clamp(0.0, durSec)),
                     ),
@@ -577,21 +568,18 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                       child: InkWell(
                         onTap: () => ref.read(isGizmoActiveProvider.notifier).state =
                             !isGizmoActive,
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(AppRadius.control),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          duration: AppMotion.fast,
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                           decoration: BoxDecoration(
                             color: isGizmoActive
-                                ? AppColors.primary.withOpacity(0.18)
-                                : AppColors.surfaceLight,
-                            borderRadius: BorderRadius.circular(5),
+                                ? c.accent.tint(0.18)
+                                : c.surfaceRaised,
+                            borderRadius: BorderRadius.circular(AppRadius.control),
                             border: Border.all(
-                              color: isGizmoActive
-                                  ? AppColors.primary
-                                  : AppColors.border,
-                              width: 0.8,
+                              color: isGizmoActive ? c.accent : c.border,
+                              width: 1,
                             ),
                           ),
                           child: Row(
@@ -599,20 +587,14 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                             children: [
                               Icon(
                                 Icons.crop_free_rounded,
-                                size: 13,
-                                color: isGizmoActive
-                                    ? AppColors.primary
-                                    : AppColors.textSecondary,
+                                size: 14,
+                                color: isGizmoActive ? c.accentText : c.textSecondary,
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: AppSpace.xs),
                               Text(
                                 isGizmoActive ? 'Đang Chỉnh Vị Trí' : 'Căn Chỉnh',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: isGizmoActive
-                                      ? AppColors.primary
-                                      : AppColors.textLight,
+                                style: t.label.copyWith(
+                                  color: isGizmoActive ? c.accentText : c.text,
                                 ),
                               ),
                             ],
@@ -621,24 +603,25 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                       ),
                     ),
 
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSpace.sm),
 
                     // Volume Control
-                    InkWell(
-                      onTap: _toggleMute,
-                      borderRadius: BorderRadius.circular(4),
-                      child: Padding(
-                        padding: const EdgeInsets.all(3),
-                        child: Icon(
-                          _volume == 0
-                              ? Icons.volume_off_rounded
-                              : _volume < 50
-                                  ? Icons.volume_down_rounded
-                                  : Icons.volume_up_rounded,
-                          size: 16,
-                          color: _volume == 0
-                              ? AppColors.statusFailed
-                              : AppColors.textSecondary,
+                    Tooltip(
+                      message: _volume == 0 ? 'Bật âm thanh' : 'Tắt âm thanh',
+                      child: InkWell(
+                        onTap: _toggleMute,
+                        borderRadius: BorderRadius.circular(AppRadius.chip),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpace.xs),
+                          child: Icon(
+                            _volume == 0
+                                ? Icons.volume_off_rounded
+                                : _volume < 50
+                                    ? Icons.volume_down_rounded
+                                    : Icons.volume_up_rounded,
+                            size: 16,
+                            color: _volume == 0 ? c.danger : c.textSecondary,
+                          ),
                         ),
                       ),
                     ),
@@ -647,9 +630,9 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                       child: SliderTheme(
                         data: SliderTheme.of(context).copyWith(
                           trackHeight: 2,
-                          activeTrackColor: AppColors.primary,
-                          inactiveTrackColor: AppColors.surfaceLight,
-                          thumbColor: AppColors.primary,
+                          activeTrackColor: c.accent,
+                          inactiveTrackColor: c.surfaceRaised,
+                          thumbColor: c.accent,
                           thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 3.5),
                           overlayShape: const RoundSliderOverlayShape(overlayRadius: 6),
                         ),
@@ -665,15 +648,16 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
                       ),
                     ),
 
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpace.xs),
 
                     // ⛶ Fullscreen Button
                     _buildRoundIconButton(
+                      c: c,
                       icon: isFullscreenActive ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
                       tooltip: isFullscreenActive
                           ? 'Thu nhỏ / Thoát toàn màn hình (ESC)'
                           : 'Xem toàn màn hình (Fullscreen)',
-                      size: 26,
+                      size: AppSize.compact,
                       iconSize: 16,
                       onPressed: () {
                         if (widget.onToggleFullscreen != null) {
@@ -694,10 +678,11 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
   }
 
   Widget _buildRoundIconButton({
+    required AppThemeColors c,
     required IconData icon,
     required String tooltip,
     required VoidCallback onPressed,
-    double size = 26,
+    double size = AppSize.compact,
     double iconSize = 14,
   }) {
     return Tooltip(
@@ -706,16 +691,16 @@ class VideoPlayerWidgetState extends ConsumerState<VideoPlayerWidget> {
         color: Colors.transparent,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(size / 2),
+          customBorder: const CircleBorder(),
           child: Container(
             width: size,
             height: size,
-            decoration: const BoxDecoration(
-              color: AppColors.surfaceLight,
+            decoration: BoxDecoration(
+              color: c.surfaceRaised,
               shape: BoxShape.circle,
             ),
             child: Center(
-              child: Icon(icon, size: iconSize, color: AppColors.textLight),
+              child: Icon(icon, size: iconSize, color: c.text),
             ),
           ),
         ),

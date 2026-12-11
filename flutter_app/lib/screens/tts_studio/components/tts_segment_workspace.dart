@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../core/app_colors.dart';
+import '../../../theme/app_palette.dart';
+import '../../../theme/app_typography.dart';
+import '../../../theme/tokens.dart';
 import '../../../widgets/app_kit.dart';
 import '../controllers/tts_studio_controller.dart';
 import '../models/tts_models.dart';
@@ -32,7 +34,8 @@ class TtsSegmentWorkspace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
     final hasMaster = state.fullAudioPath != null &&
         state.fullAudioPath!.isNotEmpty &&
         File(state.fullAudioPath!).existsSync();
@@ -40,55 +43,54 @@ class TtsSegmentWorkspace extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: c.surfaceDark,
+        color: c.inset,
         border: Border(right: BorderSide(color: c.border)),
       ),
       child: Column(
         children: [
-          // ── 1. HEADER TOOLBAR (38PX) ──
+          // ── 1. HEADER TOOLBAR ──
           Container(
-            height: 38,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            height: AppSize.form,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
             decoration: BoxDecoration(
               color: c.surface,
               border: Border(bottom: BorderSide(color: c.border)),
             ),
             child: Row(
               children: [
-                Icon(Icons.format_list_numbered_rounded, size: 15, color: c.primary),
-                const SizedBox(width: 6),
+                Icon(Icons.format_list_numbered_outlined, size: 16, color: c.textSecondary),
+                const SizedBox(width: AppSpace.xs),
                 Text(
                   'DANH SÁCH CÂU THOẠI (${state.segments.length} câu • $totalWords từ)',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: c.textPrimary,
+                  style: t.label.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: c.text,
                     letterSpacing: 0.4,
                   ),
                 ),
                 const Spacer(),
                 AppButton.ghost(
-                  icon: state.isTimelineLocked ? Icons.lock_rounded : Icons.lock_open_rounded,
+                  icon: state.isTimelineLocked ? Icons.lock_outlined : Icons.lock_open_outlined,
                   label: state.isTimelineLocked ? 'Khóa Timeline (Bật)' : 'Khóa Timeline (Tắt)',
-                  height: 26,
+                  height: AppSize.compact,
                   onPressed: () => controller.toggleLockTimeline(),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.xs),
                 AppButton.ghost(
-                  icon: Icons.add_rounded,
+                  icon: Icons.add,
                   label: 'Thêm câu',
-                  height: 26,
+                  height: AppSize.compact,
                   onPressed: () {
                     if (state.segments.isNotEmpty) {
                       controller.addSegmentBelow(state.segments.last.id);
                     }
                   },
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpace.xs),
                 AppButton.ghost(
                   icon: Icons.delete_sweep_outlined,
                   label: 'Làm mới',
-                  height: 26,
+                  height: AppSize.compact,
                   onPressed: state.segments.isNotEmpty ? controller.clearAll : null,
                 ),
               ],
@@ -98,54 +100,50 @@ class TtsSegmentWorkspace extends StatelessWidget {
           // ── 2. MASTER AUDIO PREVIEW BANNER (NẾU ĐÃ GHÉP XONG) ──
           if (hasMaster)
             Container(
-              margin: const EdgeInsets.fromLTRB(12, 10, 12, 2),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.sm, AppSpace.md, AppSpace.xxs),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.sm),
               decoration: BoxDecoration(
-                color: c.statusCompleted.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: c.statusCompleted.withOpacity(0.45)),
+                color: c.success.tint(),
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(color: c.success.tint(0.28)),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.spatial_audio_off_rounded, size: 16, color: c.statusCompleted),
-                  const SizedBox(width: 8),
+                  Icon(Icons.spatial_audio_off_outlined, size: 16, color: c.success),
+                  const SizedBox(width: AppSpace.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Master Audio: ${p.basename(state.fullAudioPath!)}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                            color: c.textPrimary,
-                          ),
+                          style: t.bodyStrong.copyWith(color: c.text),
                         ),
                         Text(
                           'Tổng thời lượng: ${state.totalDuration.toStringAsFixed(1)}s • Đã tạo kèm phụ đề .SRT/.VTT',
-                          style: TextStyle(fontSize: 10, color: c.textSecondary),
+                          style: t.caption.copyWith(color: c.textSecondary),
                         ),
                       ],
                     ),
                   ),
-                  AppButton.outlined(
-                    icon: state.isPlayingFull ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                  AppButton.secondary(
+                    icon: state.isPlayingFull ? Icons.stop_outlined : Icons.play_arrow_outlined,
                     label: state.isPlayingFull ? 'Dừng' : 'Nghe Toàn Bài',
-                    height: 26,
+                    height: AppSize.compact,
                     onPressed: controller.togglePlayFullAudio,
                   ),
-                  const SizedBox(width: 6),
-                  AppButton.outlined(
-                    icon: Icons.download_rounded,
+                  const SizedBox(width: AppSpace.xs),
+                  AppButton.secondary(
+                    icon: Icons.download_outlined,
                     label: 'Lưu File',
-                    height: 26,
+                    height: AppSize.compact,
                     onPressed: onSaveAudioFile,
                   ),
-                  const SizedBox(width: 6),
-                  AppButton.accent(
+                  const SizedBox(width: AppSpace.xs),
+                  AppButton.ai(
                     icon: Icons.html_rounded,
                     label: 'Gửi sang HTML to MP4',
-                    height: 26,
+                    height: AppSize.compact,
                     onPressed: onSendToHtmlToMp4,
                   ),
                 ],
@@ -161,33 +159,29 @@ class TtsSegmentWorkspace extends StatelessWidget {
                       children: [
                         Icon(
                           Icons.record_voice_over_outlined,
-                          size: 42,
-                          color: c.textMuted.withOpacity(0.4),
+                          size: 20,
+                          color: c.textMuted,
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: AppSpace.sm),
                         Text(
                           'Chưa có phân đoạn câu thoại nào',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: c.textSecondary,
-                          ),
+                          style: t.subtitle.copyWith(color: c.textSecondary),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpace.xs),
                         Text(
                           'Nhập văn bản ở tab "📖 Kịch Bản Nguồn" bên phải rồi bấm "⚡ Phân Tách Kịch Bản Thành Câu".',
-                          style: TextStyle(fontSize: 11, color: c.textMuted),
+                          style: t.label.copyWith(color: c.textMuted),
                         ),
                       ],
                     ),
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppSpace.md),
                     itemCount: state.segments.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, __) => const SizedBox(height: AppSpace.sm),
                     itemBuilder: (context, idx) {
                       final seg = state.segments[idx];
-                      return _buildSegmentCard(context, c, seg, idx);
+                      return _buildSegmentCard(context, c, t, seg, idx);
                     },
                   ),
           ),
@@ -198,7 +192,8 @@ class TtsSegmentWorkspace extends StatelessWidget {
 
   Widget _buildSegmentCard(
     BuildContext context,
-    AppFallbackPalette c,
+    AppThemeColors c,
+    AppText t,
     TtsSegmentItem seg,
     int index,
   ) {
@@ -210,17 +205,17 @@ class TtsSegmentWorkspace extends StatelessWidget {
 
     return Container(
       key: ValueKey('tts_card_${seg.id}'),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: c.surface,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(
           color: isPlaying
-              ? c.primary
+              ? c.accent
               : hasAudio
-                  ? c.statusCompleted.withOpacity(0.45)
+                  ? c.success.tint(0.28)
                   : c.border,
-          width: isPlaying ? 1.2 : 0.8,
+          width: isPlaying ? 1.5 : 1,
         ),
       ),
       child: Column(
@@ -229,82 +224,79 @@ class TtsSegmentWorkspace extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                 decoration: BoxDecoration(
-                  color: c.primary.withOpacity(0.14),
-                  borderRadius: BorderRadius.circular(4),
+                  color: c.accent.tint(),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
                 ),
                 child: Text(
                   '#${(index + 1).toString().padLeft(2, '0')}',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.bold,
-                    color: c.primary,
-                    fontFamily: 'monospace',
+                  style: t.mono(
+                    size: 11,
+                    weight: FontWeight.w600,
+                    color: c.accentText,
                   ),
                 ),
               ),
               if (hasTiming) ...[
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpace.xs),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
-                    color: c.surfaceDark,
-                    borderRadius: BorderRadius.circular(4),
+                    color: c.inset,
+                    borderRadius: BorderRadius.circular(AppRadius.chip),
                     border: Border.all(color: c.border),
                   ),
                   child: Text(
                     '${_formatSec(seg.startSec)} → ${_formatSec(seg.endSec)}',
-                    style: TextStyle(
-                      fontSize: 10,
+                    style: t.mono(
+                      size: 10,
                       color: c.textSecondary,
-                      fontFamily: 'monospace',
                     ),
                   ),
                 ),
               ],
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
               // Voice selector per segment
-              _buildInlineVoiceDropdown(c, seg, effectiveVoiceId),
-              const SizedBox(width: 8),
+              _buildInlineVoiceDropdown(c, t, seg, effectiveVoiceId),
+              const SizedBox(width: AppSpace.sm),
               Text(
                 seg.duration > 0
                     ? '⏱ ${seg.duration.toStringAsFixed(1)}s • ${effectiveSpd.toStringAsFixed(2)}x'
                     : '${seg.wordCount} từ • ${effectiveSpd.toStringAsFixed(2)}x',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: hasAudio ? c.statusCompleted : c.textMuted,
+                style: t.label.copyWith(
+                  color: hasAudio ? c.success : c.textMuted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const Spacer(),
-              AppButton.outlined(
-                icon: isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+              AppButton.secondary(
+                icon: isPlaying ? Icons.stop_outlined : Icons.play_arrow_outlined,
                 label: isPlaying ? 'Dừng' : (hasAudio ? 'Nghe lại' : 'Nghe thử'),
                 isLoading: seg.isSynthesizing,
-                height: 24,
+                height: AppSize.compact,
                 fontSize: 10,
                 onPressed: () => controller.previewSegment(seg.id),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpace.xs),
               AppIconButton(
-                icon: Icons.add_rounded,
-                size: 13,
-                buttonSize: 22,
+                icon: Icons.add,
+                size: 14,
+                buttonSize: AppSize.compact,
                 tooltip: 'Chèn thêm câu bên dưới',
                 onPressed: () => controller.addSegmentBelow(seg.id),
               ),
               if (state.segments.length > 1)
                 AppIconButton(
-                  icon: Icons.close_rounded,
-                  size: 13,
-                  buttonSize: 22,
+                  icon: Icons.close,
+                  size: 14,
+                  buttonSize: AppSize.compact,
                   tooltip: 'Xóa câu này',
                   onPressed: () => controller.deleteSegment(seg.id),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           AppTextField(
             key: ValueKey('tts_seg_${seg.id}'),
             value: seg.text,
@@ -319,19 +311,20 @@ class TtsSegmentWorkspace extends StatelessWidget {
   }
 
   Widget _buildInlineVoiceDropdown(
-    AppFallbackPalette c,
+    AppThemeColors c,
+    AppText t,
     TtsSegmentItem seg,
     String effectiveVoiceId,
   ) {
     return Container(
-      height: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      height: AppSize.compact,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
       decoration: BoxDecoration(
-        color: c.surfaceDark,
-        borderRadius: BorderRadius.circular(4),
+        color: c.inset,
+        borderRadius: BorderRadius.circular(AppRadius.chip),
         border: Border.all(
-          color: seg.voice != null ? c.primary.withOpacity(0.6) : c.border,
-          width: 0.8,
+          color: seg.voice != null ? c.accent.tint(0.6) : c.border,
+          width: 1,
         ),
       ),
       child: DropdownButtonHideUnderline(
@@ -339,18 +332,18 @@ class TtsSegmentWorkspace extends StatelessWidget {
           value: seg.voice,
           isDense: true,
           dropdownColor: c.surface,
-          icon: Icon(Icons.arrow_drop_down, size: 13, color: c.textSecondary),
-          style: TextStyle(fontSize: 10, color: c.textPrimary),
+          icon: Icon(Icons.arrow_drop_down, size: 14, color: c.textSecondary),
+          style: t.caption.copyWith(color: c.text),
           hint: Text(
             'Giọng mặc định',
-            style: TextStyle(fontSize: 10, color: c.textSecondary),
+            style: t.caption.copyWith(color: c.textSecondary),
           ),
           items: [
             DropdownMenuItem<String?>(
               value: null,
               child: Text(
                 'Mặc định (${state.defaultVoice.split("-").last.replaceAll("Neural", "")})',
-                style: TextStyle(fontSize: 10, color: c.textSecondary),
+                style: t.caption.copyWith(color: c.textSecondary),
               ),
             ),
             ...state.availableVoices.map(
@@ -358,7 +351,7 @@ class TtsSegmentWorkspace extends StatelessWidget {
                 value: v.id,
                 child: Text(
                   '${v.flagEmoji} ${v.name} (${v.genderLabel})',
-                  style: const TextStyle(fontSize: 10),
+                  style: t.caption.copyWith(color: c.text),
                 ),
               ),
             ),

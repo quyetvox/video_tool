@@ -1,4 +1,7 @@
 
+import 'dart:io';
+import 'package:path/path.dart' as p;
+
 enum MovieGenre {
   linearAction,
   complexPsychological,
@@ -474,6 +477,9 @@ class SceneMeta {
   final double duration;
   final String imagePath;
   final String act;
+  final String plotRole;
+  final int importanceScore;
+  final int? episode;
 
   const SceneMeta({
     required this.sceneId,
@@ -482,7 +488,18 @@ class SceneMeta {
     required this.duration,
     required this.imagePath,
     this.act = 'storytelling',
+    this.plotRole = 'main_plot',
+    this.importanceScore = 8,
+    this.episode,
   });
+
+  File resolveKeyframeFile(String workspacePath) {
+    if (episode != null && episode! > 0) {
+      final epDir = 'ep${episode!.toString().padLeft(2, '0')}';
+      return File(p.join(workspacePath, epDir, 'keyframes', p.basename(imagePath)));
+    }
+    return File(p.join(workspacePath, 'keyframes', imagePath));
+  }
 
   factory SceneMeta.fromJson(Map<String, dynamic> json) {
     return SceneMeta(
@@ -492,6 +509,9 @@ class SceneMeta {
       duration: (json['duration'] as num?)?.toDouble() ?? 0.0,
       imagePath: json['image_path'] as String? ?? '',
       act: json['act'] as String? ?? 'storytelling',
+      plotRole: json['plot_role'] as String? ?? 'main_plot',
+      importanceScore: (json['importance_score'] as num?)?.toInt() ?? 8,
+      episode: (json['episode'] as num?)?.toInt(),
     );
   }
 
@@ -502,6 +522,9 @@ class SceneMeta {
     'duration': duration,
     'image_path': imagePath,
     'act': act,
+    'plot_role': plotRole,
+    'importance_score': importanceScore,
+    if (episode != null) 'episode': episode,
   };
 }
 
@@ -512,6 +535,9 @@ class ScriptSegment {
   final List<SceneMeta> scenesToUse;
   final String? audioFile;
   final double? audioDuration;
+  final String? sourceTimeRange;
+  final List<int> anchoredSceneIds;
+  final int? episode;
 
   const ScriptSegment({
     required this.id,
@@ -520,6 +546,9 @@ class ScriptSegment {
     required this.scenesToUse,
     this.audioFile,
     this.audioDuration,
+    this.sourceTimeRange,
+    this.anchoredSceneIds = const [],
+    this.episode,
   });
 
   ScriptSegment copyWith({
@@ -529,6 +558,9 @@ class ScriptSegment {
     List<SceneMeta>? scenesToUse,
     String? audioFile,
     double? audioDuration,
+    String? sourceTimeRange,
+    List<int>? anchoredSceneIds,
+    int? episode,
   }) {
     return ScriptSegment(
       id: id ?? this.id,
@@ -537,55 +569,90 @@ class ScriptSegment {
       scenesToUse: scenesToUse ?? this.scenesToUse,
       audioFile: audioFile ?? this.audioFile,
       audioDuration: audioDuration ?? this.audioDuration,
+      sourceTimeRange: sourceTimeRange ?? this.sourceTimeRange,
+      anchoredSceneIds: anchoredSceneIds ?? this.anchoredSceneIds,
+      episode: episode ?? this.episode,
     );
   }
 
   factory ScriptSegment.fromJson(Map<String, dynamic> json, List<SceneMeta> allScenes) {
+    final segEp = (json['episode'] as num?)?.toInt();
     final rawScenes = json['scenes_to_use'] as List? ?? [];
     final parsedScenes = <SceneMeta>[];
 
     for (final rs in rawScenes) {
       if (rs is Map<String, dynamic>) {
         final scId = rs['scene_id'] as int? ?? 0;
+        final scEp = (rs['episode'] as num?)?.toInt() ?? segEp;
         final matched = allScenes.firstWhere(
-          (s) => s.sceneId == scId,
-          orElse: () => SceneMeta.fromJson(rs),
+          (s) => s.sceneId == scId && (scEp == null || s.episode == null || s.episode == scEp),
+          orElse: () => SceneMeta.fromJson({
+            ...rs,
+            if (scEp != null) 'episode': scEp,
+          }),
         );
         parsedScenes.add(matched);
       }
     }
 
+    final rawAnchored = json['anchored_scene_ids'] as List? ?? [];
+    final anchoredIds = rawAnchored
+        .whereType<num>()
+        .map((n) => n.toInt())
+        .toList();
+
+    final rawSec = (json['section'] as String? ?? 'storytelling').toLowerCase();
+    final normSec = rawSec == 'story' ? 'storytelling' : rawSec;
+
     return ScriptSegment(
       id: json['id'] as int? ?? 1,
-      section: json['section'] as String? ?? 'storytelling',
+      section: normSec,
       voiceoverText: json['voiceover_text'] as String? ?? '',
       scenesToUse: parsedScenes,
       audioFile: json['audio_file'] as String?,
       audioDuration: (json['audio_duration'] as num?)?.toDouble(),
+      sourceTimeRange: json['source_time_range']?.toString(),
+      anchoredSceneIds: anchoredIds,
+      episode: segEp,
     );
   }
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'section': section,
+    'voiceoverText': voiceoverText,
     'voiceover_text': voiceoverText,
     'scenes_to_use': scenesToUse.map((s) => s.toJson()).toList(),
     if (audioFile != null) 'audio_file': audioFile,
     if (audioDuration != null) 'audio_duration': audioDuration,
+    if (sourceTimeRange != null) 'source_time_range': sourceTimeRange,
+    if (anchoredSceneIds.isNotEmpty) 'anchored_scene_ids': anchoredSceneIds,
+    if (episode != null) 'episode': episode,
   };
 }
 
 class MovieReviewState {
   final String? projectName;
   final String? videoPath;
+  final String? videoUrl;
+  final String? streamUrl;
+  final String? audioUrl;
+  final String? thumbnailUrl;
+  final Map<String, String>? httpHeaders;
+  final bool isProbingUrl;
   final String? videoName;
   final double videoDuration;
+  final bool isSeriesMode;
+  final String seriesName;
+  final List<String> episodes;
   final MovieGenre genre;
   final ReviewStyle reviewStyle;
   final int targetDurationSec;
   final double ttsSpeed;
   final String ttsVoice;
   final String aspectRatio; // '16:9' or '9:16'
+  final int numWorkers;
+  final String translatorType; // 'ollama' or 'gemini'
   final String apiKey;
   final String aiModel;
   final ActStructureConfig actConfig;
@@ -618,14 +685,25 @@ class MovieReviewState {
   const MovieReviewState({
     this.projectName,
     this.videoPath,
+    this.videoUrl,
+    this.streamUrl,
+    this.audioUrl,
+    this.thumbnailUrl,
+    this.httpHeaders,
+    this.isProbingUrl = false,
     this.videoName,
     this.videoDuration = 0.0,
+    this.isSeriesMode = false,
+    this.seriesName = '',
+    this.episodes = const [],
     this.genre = MovieGenre.linearAction,
     this.reviewStyle = ReviewStyle.storyReview,
     this.targetDurationSec = 360,
     this.ttsSpeed = 1.45,
     this.ttsVoice = 'hoai_my',
     this.aspectRatio = '16:9',
+    this.numWorkers = 6,
+    this.translatorType = 'ollama',
     this.apiKey = '',
     this.aiModel = '',
     this.actConfig = const ActStructureConfig(),
@@ -656,6 +734,11 @@ class MovieReviewState {
     this.metaHashtags = const [],
   });
 
+  bool get isRemoteStream => videoUrl != null && videoUrl!.isNotEmpty;
+
+  bool get hasValidSource =>
+      isSeriesMode ? episodes.isNotEmpty : (videoPath != null && videoPath!.isNotEmpty);
+
   WordBudget get wordBudget => WordBudget.calculate(targetDurationSec, ttsSpeed, reviewStyle, actConfig);
 
   int get currentWordCount {
@@ -676,14 +759,26 @@ class MovieReviewState {
   MovieReviewState copyWith({
     String? projectName,
     String? videoPath,
+    String? videoUrl,
+    String? streamUrl,
+    String? audioUrl,
+    String? thumbnailUrl,
+    Map<String, String>? httpHeaders,
+    bool? isProbingUrl,
+    bool clearStreamInfo = false,
     String? videoName,
     double? videoDuration,
+    bool? isSeriesMode,
+    String? seriesName,
+    List<String>? episodes,
     MovieGenre? genre,
     ReviewStyle? reviewStyle,
     int? targetDurationSec,
     double? ttsSpeed,
     String? ttsVoice,
     String? aspectRatio,
+    int? numWorkers,
+    String? translatorType,
     String? apiKey,
     String? aiModel,
     ActStructureConfig? actConfig,
@@ -717,14 +812,25 @@ class MovieReviewState {
     return MovieReviewState(
       projectName: projectName ?? this.projectName,
       videoPath: videoPath ?? this.videoPath,
+      videoUrl: clearStreamInfo ? null : (videoUrl ?? this.videoUrl),
+      streamUrl: clearStreamInfo ? null : (streamUrl ?? this.streamUrl),
+      audioUrl: clearStreamInfo ? null : (audioUrl ?? this.audioUrl),
+      thumbnailUrl: clearStreamInfo ? null : (thumbnailUrl ?? this.thumbnailUrl),
+      httpHeaders: clearStreamInfo ? null : (httpHeaders ?? this.httpHeaders),
+      isProbingUrl: isProbingUrl ?? this.isProbingUrl,
       videoName: videoName ?? this.videoName,
       videoDuration: videoDuration ?? this.videoDuration,
+      isSeriesMode: isSeriesMode ?? this.isSeriesMode,
+      seriesName: seriesName ?? this.seriesName,
+      episodes: episodes ?? this.episodes,
       genre: genre ?? this.genre,
       reviewStyle: reviewStyle ?? this.reviewStyle,
       targetDurationSec: targetDurationSec ?? this.targetDurationSec,
       ttsSpeed: ttsSpeed ?? this.ttsSpeed,
       ttsVoice: ttsVoice ?? this.ttsVoice,
       aspectRatio: aspectRatio ?? this.aspectRatio,
+      numWorkers: numWorkers ?? this.numWorkers,
+      translatorType: translatorType ?? this.translatorType,
       apiKey: apiKey ?? this.apiKey,
       aiModel: aiModel ?? this.aiModel,
       actConfig: actConfig ?? this.actConfig,

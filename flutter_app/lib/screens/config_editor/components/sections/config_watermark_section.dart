@@ -1,7 +1,10 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../../models/app_config.dart';
+import '../../../../theme/app_palette.dart';
+import '../../../../theme/tokens.dart';
 import '../../../../utils/color_parser_utils.dart';
+import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/region_picker_dialog.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../../../../widgets/smart_color_picker_row.dart';
@@ -37,12 +40,12 @@ class ConfigWatermarkSection extends StatelessWidget {
             Expanded(
               child: Text(
                 'Vùng hiển thị: [${cfg.watermarkRegion.map((v) => '${(v * 100).toInt()}%').join(", ")}]',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                style: context.text.body.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.crop, size: 14),
-              label: const Text('Chọn Vùng 9:16 (Region)'),
+            AppButton.secondary(
+              icon: Icons.crop,
+              label: 'Chọn Vùng 9:16 (Region)',
               onPressed: () async {
                 final res = await RegionPickerDialog.show(
                   context,
@@ -56,7 +59,7 @@ class ConfigWatermarkSection extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
@@ -68,12 +71,12 @@ class ConfigWatermarkSection extends StatelessWidget {
                 onChanged: (val) => onUpdate((c) => c.copyWith(watermarkImage: val)),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.folder_open, size: 14),
-                label: const Text('Chọn Ảnh...'),
+              padding: const EdgeInsets.only(bottom: AppSpace.xxs),
+              child: AppButton.secondary(
+                icon: Icons.folder_open,
+                label: 'Chọn Ảnh...',
                 onPressed: () async {
                   final result = await FilePicker.platform.pickFiles(type: FileType.image);
                   if (result != null && result.files.single.path != null) {
@@ -106,11 +109,11 @@ class ConfigWatermarkSection extends StatelessWidget {
           currentColor: cfg.watermarkFontColor,
           preferAssFormat: false,
           presets: const [
-            ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white),
-            ColorPreset(label: '🟡 Vàng (yellow)', code: 'yellow', previewColor: Color(0xFFFFFF00)),
-            ColorPreset(label: '🔵 Xanh Cyan (cyan)', code: 'cyan', previewColor: Color(0xFF00FFFF)),
-            ColorPreset(label: '🔴 Đỏ (red)', code: 'red', previewColor: Color(0xFFFF0000)),
-            ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black),
+            ColorPreset(label: '⚪ Trắng (white)', code: 'white', previewColor: Colors.white), // ui-exempt: user-selectable watermark color preset
+            ColorPreset(label: '🟡 Vàng (yellow)', code: 'yellow', previewColor: Color(0xFFFFFF00)), // ui-exempt: user-selectable watermark color preset
+            ColorPreset(label: '🔵 Xanh Cyan (cyan)', code: 'cyan', previewColor: Color(0xFF00FFFF)), // ui-exempt: user-selectable watermark color preset
+            ColorPreset(label: '🔴 Đỏ (red)', code: 'red', previewColor: Color(0xFFFF0000)), // ui-exempt: user-selectable watermark color preset
+            ColorPreset(label: '⚫ Đen (black)', code: 'black', previewColor: Colors.black), // ui-exempt: user-selectable watermark color preset
           ],
           onChanged: (val) => onUpdate((c) => c.copyWith(watermarkFontColor: val)),
         ),

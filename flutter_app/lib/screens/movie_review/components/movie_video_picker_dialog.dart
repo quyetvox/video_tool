@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
-import '../../../../core/app_colors.dart';
 import '../../../../core/python_bridge.dart';
 import '../../../../models/video_file.dart';
+import '../../../../theme/app_theme.dart';
+import '../../../../widgets/app_kit.dart';
 import '../../../../widgets/video_thumbnail_widget.dart';
 
 class MovieVideoPickerDialog extends StatefulWidget {
@@ -25,7 +26,9 @@ class MovieVideoPickerDialog extends StatefulWidget {
 }
 
 class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
+  static const String _allFoldersValue = '__all__';
   String _searchQuery = '';
+  String? _selectedFolder;
 
   bool _hasCachedScript(VideoFile file) {
     final root = PythonBridge.resolveRootDir();
@@ -45,74 +48,179 @@ class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppColors.of(context);
+    final c = context.colors;
+    final t = context.text;
+
+    final folderCounts = <String, int>{};
+    for (final file in widget.videoFiles) {
+      final folder = file.folderRelPath.replaceAll('\\', '/').trim();
+      if (folder.isEmpty) continue;
+      folderCounts[folder] = (folderCounts[folder] ?? 0) + 1;
+    }
+    final folderPaths = folderCounts.keys.toList()..sort();
+
     final filtered = widget.videoFiles.where((f) {
+      if (_selectedFolder != null) {
+        final norm = f.folderRelPath.replaceAll('\\', '/').trim();
+        if (norm != _selectedFolder && !norm.startsWith('$_selectedFolder/')) {
+          return false;
+        }
+      }
       if (_searchQuery.isEmpty) return true;
-      return f.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      final q = _searchQuery.toLowerCase();
+      return f.name.toLowerCase().contains(q) ||
+          f.folderRelPath.toLowerCase().contains(q);
     }).toList();
 
     return Dialog(
       backgroundColor: c.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: c.border, width: 1),
       ),
       child: Container(
         width: 740,
         height: 540,
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Header
             Row(
               children: [
-                const Icon(Icons.movie_filter_outlined, size: 22, color: AppColors.primary),
-                const SizedBox(width: 10),
-                const Text(
+                Icon(Icons.movie_filter_outlined, size: 20, color: c.accentText),
+                const SizedBox(width: AppSpace.sm),
+                Text(
                   'Chọn Video Phim Nguồn (src/)',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                  style: t.heading,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpace.sm),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xxs),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: AppColors.primary.withOpacity(0.35)),
+                    color: c.accent.tint(),
+                    borderRadius: BorderRadius.circular(AppRadius.control),
+                    border: Border.all(color: c.accent.tint(0.28), width: 1),
                   ),
                   child: Text(
                     widget.projectName,
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primaryHover),
+                    style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.accentText),
                   ),
                 ),
                 const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: Colors.white70),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  size: 16,
+                  color: c.textSecondary,
                   tooltip: 'Đóng',
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.md),
 
-            // Search Bar
-            TextField(
-              style: const TextStyle(fontSize: 12, color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Tìm kiếm tên phim theo từ khóa...',
-                hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
-                prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.primary),
-                isDense: true,
-                filled: true,
-                fillColor: c.surfaceLight,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: c.border)),
-              ),
-              onChanged: (val) => setState(() => _searchQuery = val.trim()),
+            // Search Bar + Folder Filter
+            Row(
+              children: [
+                Expanded(
+                  child: AppSearchField(
+                    hint: 'Tìm kiếm tên phim theo từ khóa...',
+                    onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                    onClear: () => setState(() => _searchQuery = ''),
+                  ),
+                ),
+                if (folderPaths.isNotEmpty) ...[
+                  const SizedBox(width: AppSpace.sm),
+                  PopupMenuButton<String>(
+                    tooltip: 'Lọc theo thư mục',
+                    onSelected: (val) {
+                      setState(() {
+                        _selectedFolder = val == _allFoldersValue ? null : val;
+                      });
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem<String>(
+                        value: _allFoldersValue,
+                        child: Text(
+                          'Tất cả thư mục (${widget.videoFiles.length})',
+                          style: t.label.copyWith(
+                            color: _selectedFolder == null ? c.accentText : c.text,
+                            fontWeight: _selectedFolder == null
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      for (final path in folderPaths)
+                        PopupMenuItem<String>(
+                          value: path,
+                          child: Text(
+                            '$path (${folderCounts[path] ?? 0})',
+                            style: t.label.copyWith(
+                              color: _selectedFolder == path
+                                  ? c.accentText
+                                  : c.text,
+                              fontWeight: _selectedFolder == path
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                        ),
+                    ],
+                    child: Container(
+                      height: AppSize.control,
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+                      decoration: BoxDecoration(
+                        color: _selectedFolder != null ? c.accent.tint() : c.inset,
+                        borderRadius: BorderRadius.circular(AppRadius.control),
+                        border: Border.all(
+                          color: _selectedFolder != null ? c.accent : c.border,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.folder_outlined,
+                            size: 14,
+                            color: _selectedFolder != null
+                                ? c.accentText
+                                : c.textSecondary,
+                          ),
+                          const SizedBox(width: AppSpace.xs),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: Text(
+                              _selectedFolder ?? 'Tất cả thư mục',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.label.copyWith(
+                                color: _selectedFolder != null
+                                    ? c.accentText
+                                    : c.textSecondary,
+                                fontWeight: _selectedFolder != null
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.xxs),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 14,
+                            color: _selectedFolder != null
+                                ? c.accentText
+                                : c.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.md),
 
             // Video Grid List
             Expanded(
@@ -121,11 +229,11 @@ class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.video_library_outlined, size: 40, color: c.textMuted),
-                          const SizedBox(height: 10),
+                          Icon(Icons.video_library_outlined, size: 20, color: c.textMuted),
+                          const SizedBox(height: AppSpace.sm),
                           Text(
                             'Không tìm thấy video nào trong thư mục src/ của project.',
-                            style: TextStyle(fontSize: 12, color: c.textMuted),
+                            style: t.body.copyWith(color: c.textMuted),
                           ),
                         ],
                       ),
@@ -133,8 +241,8 @@ class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
                   : GridView.builder(
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 3,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
+                        crossAxisSpacing: AppSpace.md,
+                        mainAxisSpacing: AppSpace.md,
                         childAspectRatio: 1.15,
                       ),
                       itemCount: filtered.length,
@@ -144,18 +252,18 @@ class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
                         final hasCache = _hasCachedScript(file);
 
                         return InkWell(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(AppRadius.control),
                           onTap: () {
                             widget.onVideoSelected(file);
                             Navigator.of(context).pop();
                           },
                           child: Container(
                             decoration: BoxDecoration(
-                              color: isSelected ? AppColors.primary.withOpacity(0.08) : c.surfaceLight,
-                              borderRadius: BorderRadius.circular(8),
+                              color: isSelected ? c.accent.tint(0.08) : c.surfaceRaised,
+                              borderRadius: BorderRadius.circular(AppRadius.control),
                               border: Border.all(
-                                color: isSelected ? AppColors.primary : c.border,
-                                width: isSelected ? 2 : 1,
+                                color: isSelected ? c.accent : c.border,
+                                width: isSelected ? 1.5 : 1,
                               ),
                             ),
                             child: Column(
@@ -167,7 +275,7 @@ class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
                                     children: [
                                       Positioned.fill(
                                         child: ClipRRect(
-                                          borderRadius: const BorderRadius.vertical(top: Radius.circular(7)),
+                                          borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.control)),
                                           child: VideoThumbnailWidget(
                                             videoPath: file.fullPath,
                                             showDuration: true,
@@ -176,23 +284,23 @@ class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
                                       ),
                                       if (hasCache)
                                         Positioned(
-                                          top: 6,
-                                          left: 6,
+                                          top: AppSpace.xs,
+                                          left: AppSpace.xs,
                                           child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs, vertical: AppSpace.xxs),
                                             decoration: BoxDecoration(
-                                              color: Colors.black87,
-                                              borderRadius: BorderRadius.circular(4),
-                                              border: Border.all(color: AppColors.statusCompleted, width: 0.8),
+                                              color: c.canvasBg.withOpacity(0.85),
+                                              borderRadius: BorderRadius.circular(AppRadius.chip),
+                                              border: Border.all(color: c.success, width: 1),
                                             ),
-                                            child: const Row(
+                                            child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
-                                                Icon(Icons.cached, size: 10, color: AppColors.statusCompleted),
-                                                SizedBox(width: 3),
+                                                Icon(Icons.cached_rounded, size: 10, color: c.success),
+                                                const SizedBox(width: AppSpace.xxs),
                                                 Text(
                                                   'Có kịch bản',
-                                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppColors.statusCompleted),
+                                                  style: t.caption.copyWith(fontWeight: FontWeight.w600, color: c.success),
                                                 ),
                                               ],
                                             ),
@@ -200,15 +308,15 @@ class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
                                         ),
                                       if (isSelected)
                                         Positioned(
-                                          top: 6,
-                                          right: 6,
+                                          top: AppSpace.xs,
+                                          right: AppSpace.xs,
                                           child: Container(
-                                            padding: const EdgeInsets.all(3),
-                                            decoration: const BoxDecoration(
-                                              color: AppColors.primary,
+                                            padding: const EdgeInsets.all(AppSpace.xxs),
+                                            decoration: BoxDecoration(
+                                              color: c.accent,
                                               shape: BoxShape.circle,
                                             ),
-                                            child: const Icon(Icons.check, size: 12, color: Colors.black),
+                                            child: Icon(Icons.check_rounded, size: 12, color: c.onAccent),
                                           ),
                                         ),
                                     ],
@@ -217,27 +325,27 @@ class _MovieVideoPickerDialogState extends State<MovieVideoPickerDialog> {
 
                                 // Meta Info
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm, vertical: AppSpace.xs),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         file.name,
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                                        style: t.label.copyWith(fontWeight: FontWeight.w600, color: c.text),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(height: AppSpace.xxs),
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(
                                             _formatFileSize(file.sizeBytes),
-                                            style: TextStyle(fontSize: 10, color: c.textMuted),
+                                            style: t.caption.copyWith(color: c.textMuted),
                                           ),
                                           Text(
                                             'Click để chọn',
-                                            style: TextStyle(fontSize: 9.5, color: isSelected ? AppColors.primaryHover : c.textMuted),
+                                            style: t.caption.copyWith(color: isSelected ? c.accentText : c.textMuted),
                                           ),
                                         ],
                                       ),
