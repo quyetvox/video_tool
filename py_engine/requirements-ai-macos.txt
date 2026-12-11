@@ -1,0 +1,12 @@
+# Sub-Video macOS ARM64 On-Demand AI Runtime Dependencies
+# Packaged by installer/macos/package_ai_runtime.sh -> SubVideo-AI-Runtime-macOS-arm64.zip
+mlx-whisper>=0.2.0
+torch>=2.0.0
+torchaudio>=2.0.0
+demucs>=4.0.0
+numpy>=1.24.0
+soundfile>=0.12.1
+scipy>=1.10.0
+opencv-python-headless>=4.8.0
+pillow>=10.0.0
+playwright>=1.40.0

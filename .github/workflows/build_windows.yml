@@ -1,0 +1,238 @@
+name: Build & Publish Multi-Platform Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Chế độ đóng gói (Target to build)'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - 'all'
+          - 'core-only'
+          - 'windows-only'
+          - 'macos-only'
+  push:
+    tags:
+      - 'v*'
+      - 'core-v*'
+      - 'patch-v*'
+      - 'win-v*'
+      - 'mac-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  # ── 1. PACKAGE PYTHON CORE ENGINE PATCH (~30s) ──────────────────────────────
+  package-core:
+    name: Package Core Engine Patch
+    runs-on: ubuntu-latest
+    if: >-
+      (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/core-v') || startsWith(github.ref, 'refs/tags/patch-v') || (startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/win-v') && !startsWith(github.ref, 'refs/tags/mac-v')))) ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'core-only'))
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install zip utility
+        run: sudo apt-get update && sudo apt-get install -y zip
+
+      - name: Package Engine Patch (.pyc bytecode)
+        run: bash scripts/package_engine_patch.sh
+
+      - name: Upload Core Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-engine-patch
+          path: |
+            releases/core/*.zip
+            releases/core/engine_manifest.json
+          if-no-files-found: error
+
+  # ── 2. BUILD MACOS ARM64 DMG ────────────────────────────────────────────────
+  build-macos:
+    name: Build macOS DMG (Apple Silicon)
+    runs-on: macos-14
+    if: >-
+      (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/mac-v') || (startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/win-v') && !startsWith(github.ref, 'refs/tags/core-v') && !startsWith(github.ref, 'refs/tags/patch-v')))) ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'macos-only'))
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter Dependencies
+        working-directory: flutter_app
+        run: flutter pub get
+
+      - name: Set up Python 3.11 for PyO3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Rust toolchain (macOS arm64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Test & Build Rust Native Core (sub_video_rust)
+        run: |
+          export PYO3_PYTHON="$(which python3)"
+          echo "Using PYO3_PYTHON=$PYO3_PYTHON"
+          cargo test --manifest-path rust_core/Cargo.toml
+          RUSTFLAGS="-C link-arg=-undefined -C link-arg=dynamic_lookup" \
+            cargo build --manifest-path rust_core/Cargo.toml --release --features python-ext
+
+      - name: Build macOS DMG
+        run: bash installer/macos/build_dmg.sh
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: releases/macos/*.dmg
+          if-no-files-found: error
+
+  # ── 3. BUILD WINDOWS X64 EXE, MSI & PORTABLE ZIP ────────────────────────────
+  build-windows:
+    name: Build Windows x64 Setup (.exe & .msi)
+    runs-on: windows-latest
+    if: >-
+      (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/win-v') || (startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/mac-v') && !startsWith(github.ref, 'refs/tags/core-v') && !startsWith(github.ref, 'refs/tags/patch-v')))) ||
+      (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'windows-only'))
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Enable Windows Desktop in Flutter
+        run: flutter config --enable-windows-desktop
+
+      - name: Install Dependencies
+        working-directory: flutter_app
+        run: flutter pub get
+
+      - name: Set up Python 3.11 for PyO3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Rust toolchain (Windows x64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Test & Build Rust Native Core (sub_video_rust)
+        shell: pwsh
+        run: |
+          $env:PYO3_PYTHON = (Get-Command python).Source
+          Write-Host "Using PYO3_PYTHON=$env:PYO3_PYTHON"
+          cargo test --manifest-path rust_core/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --manifest-path rust_core/Cargo.toml --release --target x86_64-pc-windows-msvc --features python-ext
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dllPath = "rust_core/target/x86_64-pc-windows-msvc/release/sub_video_rust.dll"
+          if (-not (Test-Path $dllPath)) {
+            $dllPath = "rust_core/target/release/sub_video_rust.dll"
+          }
+          if (-not (Test-Path $dllPath)) {
+            Write-Error "Built sub_video_rust.dll not found"
+            exit 1
+          }
+          New-Item -ItemType Directory -Force -Path "dist/rust_native" | Out-Null
+          Copy-Item -Force $dllPath "dist/rust_native/sub_video_rust.pyd"
+          Copy-Item -Force $dllPath "py_engine/sub_video_rust.pyd"
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes
+
+      - name: Install WiX Toolset (.msi builder)
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+          wix --version
+
+      - name: Run Windows Build & Packaging Suite
+        shell: pwsh
+        run: |
+          $env:PYO3_PYTHON = (Get-Command python).Source
+          .\installer\windows\build_windows_dist.ps1
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-dist
+          path: |
+            releases/win/*.exe
+            releases/win/*.msi
+            releases/win/*.zip
+          if-no-files-found: error
+
+  # ── 4. AGGREGATE & PUBLISH TO GITHUB RELEASES ────────────────────────────────
+  publish-release:
+    name: Publish to GitHub Releases
+    needs: [package-core, build-macos, build-windows]
+    runs-on: ubuntu-latest
+    if: always() && !cancelled() && !contains(needs.*.result, 'failure') && (needs.package-core.result == 'success' || needs.build-macos.result == 'success' || needs.build-windows.result == 'success')
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Download Core Engine Artifacts
+        if: needs.package-core.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: core-engine-patch
+          path: dist-release/core
+
+      - name: Download macOS Artifacts
+        if: needs.build-macos.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist-release/macos
+
+      - name: Download Windows Artifacts
+        if: needs.build-windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-x64-dist
+          path: dist-release/win
+
+      - name: Display Release Files
+        run: |
+          echo "=== Release Files Collected ==="
+          mkdir -p dist-release
+          find dist-release -type f -exec ls -lh {} + || true
+
+      - name: Publish to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-release/**/*.dmg
+            dist-release/**/*.exe
+            dist-release/**/*.msi
+            dist-release/**/*.zip
+            dist-release/**/*.json
+          draft: false
+          prerelease: false
+          generate_release_notes: true

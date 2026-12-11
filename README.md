@@ -1,69 +1,62 @@
-# 🎬 Sub-Video — AI Video Translator System
+# 🎬 Sub-Video — AI Video Translator & Studio System
 
-**Sub-Video** là hệ thống dịch thuật và thuyết minh video tự động (AI Video Translator) được xây dựng theo kiến trúc Pipeline 15 bước mô-đun hóa. Hệ thống hỗ trợ tách giọng gốc, làm sạch tiếng ù, xóa/làm mờ sub cũ, dịch thuật LLM, nhận diện giới tính giọng nói, đọc TTS tiếng Việt chuẩn nhịp, ghép sub mới và xuất video chuẩn H.264/AAC.
-
----
-
-## 🏗️ Kiến trúc Dự án (Architecture)
-
-- **Root CLI Tools**:
-  - `main.py`: CLI điều khiển chính (`translate`, `batch`, `resume`, `status`, `jobs`).
-  - `batch_translate.py`: Dịch thuật hàng loạt video trong một project.
-  - `narrate.py`: Thuyết minh tự động cho video visual/không thoại bằng Vision AI + LLM.
-  - `download.py`: Tải video hàng loạt từ Douyin trực tiếp vào `assets/<project>/src/`.
-
-- **Core Codebase (`lib/`)**:
-  - `lib/core/`: Quản lý runner, state, plugin loader và project manager.
-  - `lib/steps/`: 15 bước xử lý pipeline. Xem chi tiết tại [`lib/steps/README.md`](lib/steps/README.md).
-  - `lib/plugins/`: Plugins linh hoạt cho ASR, OCR, Translation, TTS, Inpaint.
-  - `lib/utils/`: Utilities phụ trợ (FFmpeg, Gender Detector, Repetition Cleaner).
-
-- **Cấu trúc Tài nguyên (`assets/<project_name>/`)**:
-  - `assets/<project>/src/`: Video gốc & file link `douyin-video-links.txt`.
-  - `assets/<project>/workspace/`: Cache không gian làm việc (`job_<video_stem>`).
-  - `assets/<project>/output/`: Video hoàn thành đã dịch.
-  - `assets/<project>/config.yaml`: File cấu hình riêng cho project.
+**Sub-Video** là hệ thống dịch thuật, thuyết minh và biên tập video AI đa nền tảng (**macOS Apple Silicon** & **Windows x64**), phân tách thành 2 module cốt lõi:
+- 📱 **`flutter_app/`**: Desktop GUI Flutter (13 màn hình Studio: Video Editor, Video Studio, Movie Review, Vlog Story, Lecture Illustrator, TTS Studio, HTML-to-Video, Voice Training, Downloader, Cloud Sync, Setup).
+- 🐍 **`py_engine/`**: Lõi xử lý AI Python (`engine/` package) gồm pipeline dịch video 17 bước (`s01` → `s14`), các orchestrator chuyên biệt, media tools và FFmpeg hardware encode.
+- 📖 **Tài liệu Kiến trúc & Flow chi tiết (Single Source of Truth)**: Xem [docs/ARCHITECTURE_AND_FLOWS.md](docs/ARCHITECTURE_AND_FLOWS.md).
 
 ---
 
-## 🔄 Danh Sách 15 Bước trong Pipeline
+## 🏗️ Cấu trúc Thư mục Chính
 
-1. **`s01_probe` — Probe Video**: Phân tích kích thước, fps, duration bằng FFmpeg/ffprobe.
-2. **`s02_demux` — Demux Video & Audio**: Tách riêng video không tiếng (`video_stream.mp4`) và âm thanh gốc (`audio_stream.wav`).
-3. **`s03_subtitle_detect` — Subtitle Detect**: Phát hiện vị trí sub nhúng hoặc vùng sub cứng `[ymin, xmin, ymax, xmax]`.
-4. **`s04_audio_separate` — Audio Separate**: Tách giọng nói (`vocals.wav`) & nhạc nền (`no_vocals.wav`) bằng Demucs AI + Lọc tiếng ù.
-5. **`s05_asr` — Speech to Text**: Nhận diện giọng nói thành văn bản bằng Whisper MLX + Lọc ảo giác lặp từ.
-6. **`s05b_gender_detect` — Gender Detect**: Phân tích tần số F0 Pitch gán nhãn Nam/Nữ (`male`/`female`) khi `enable_gender_tts: true`.
-7. **`s06_ocr` — OCR Subtitle**: Nhận diện chữ sub cứng bằng PaddleOCR (Mặc định `region` mode skip 0s).
-8. **`s07_transcript_merge` — Transcript Merge**: Gộp ASR + OCR thành bản ghi mốc thời gian thống nhất + Lọc rác lặp.
-9. **`s08_translation` — Translation**: Dịch thoại sang tiếng Việt bằng LLM/Ollama + Thu gọn lặp từ tiếng Việt.
-10. **`s09_subtitle_gen` — Subtitle Gen**: Sinh file phụ đề `.srt` mới, tính font size tự động.
-11. **`s10_inpaint` — Subtitle Inpaint**: Làm mờ/xóa sub cũ bằng FFmpeg BoxBlur siêu nhanh (~1s) hoặc OpenCV Telea.
-12. **`s11_subtitle_render` — Subtitle Render**: Ghép sub tiếng Việt `.srt` mới vào video sạch.
-13. **`s12_tts` — Text to Speech**: Sinh giọng đọc tiếng Việt (EdgeTTS/gTTS Ban Mai), chuyển giọng Nam/Nữ tự động.
-14. **`s13_audio_mix` — Audio Mix**: Trộn nhạc nền + giọng đọc TTS + giọng gốc nhỏ bên dưới.
-15. **`s14_encode` — Final Encode**: Encode video H.264/AAC tương thích macOS QuickTime/iOS, xuất file sang `output/`.
-
-👉 *Xem hướng dẫn và ví dụ chi tiết cho từng bước tại: [`lib/steps/README.md`](lib/steps/README.md)*
+```
+Sub-Video/
+├── flutter_app/                 # Frontend GUI Flutter Desktop (macOS & Windows)
+├── py_engine/                   # Core Python Engine
+│   ├── engine/
+│   │   ├── cli/                 # CLI entrypoints (main.py, batch_translate.py, ocr_cli.py, voice_train_cli.py)
+│   │   ├── core/                # PipelineRunner, JobState, ProjectManager, ConfigAdapter
+│   │   ├── pipeline/            # 17 steps (s01..s14) + plugins (ASR, OCR, Inpaint, Translation, TTS)
+│   │   ├── features/            # movie_review, vlog_story, lecture_illustrator, tts_studio, voice_clone, render, downloader, cloud_storage, long_video
+│   │   ├── media_tools/         # trim, concat, compress, analyze, detect/blur/remove_text, copyright_scan
+│   │   └── shared/              # ffmpeg_utils, audio_vad, gender_detector, process_guardian, resource_guard
+│   └── tests/                   # Unit & integration tests (pytest)
+├── docs/
+│   └── ARCHITECTURE_AND_FLOWS.md # Tài liệu duy nhất mô tả kiến trúc & toàn bộ flow hiện tại
+├── installer/                   # Bộ đóng gói DMG (macOS) & Inno Setup / CI (Windows)
+├── releases/                    # Manifest & Hot-Patch bundles
+├── resources/                   # Workspace các project cục bộ (src/, workspace/, output/, config.yaml)
+└── scripts/                     # cli.sh, package_engine_patch.sh
+```
 
 ---
 
-## 🚀 Hướng dẫn Sử dụng (Quick Start)
+## 🚀 Hướng Dẫn Sử Dụng Nhanh (Quick Start)
 
+### 1. Chạy Desktop App (GUI)
 ```bash
-# 1. Dịch 1 video đơn lẻ trong dự án 'foods':
-.venv/bin/python main.py translate assets/foods/src/video_001.mp4
+cd flutter_app
+flutter run -d macos      # macOS Apple Silicon
+# hoặc: flutter run -d windows  # Windows x64
+```
 
-# 2. Dịch hàng loạt tất cả video trong dự án 'foods':
-.venv/bin/python batch_translate.py assets/foods/src/
+### 2. Chạy CLI Engine Trực Tiếp
+```bash
+# Dịch 1 video đơn lẻ:
+.venv/bin/python py_engine/engine/cli/main.py translate resources/<project>/src/video.mp4
 
-# 3. Resume lại một job (hỗ trợ project:job_id hoặc đường dẫn):
-.venv/bin/python main.py resume foods:job_video_001
-.venv/bin/python main.py resume assets/foods/workspace/job_video_001
+# Dịch video dài (tự động chia chunk):
+.venv/bin/python py_engine/engine/cli/main.py translate-long resources/<project>/src/long_video.mp4
 
-# 4. Kiểm tra danh sách công việc trên tất cả dự án:
-.venv/bin/python main.py jobs
+# Resume job bị gián đoạn:
+.venv/bin/python py_engine/engine/cli/main.py resume <project>:job_<video_stem>
+```
 
-# 5. Tải video hàng loạt từ Douyin vào dự án:
-.venv/bin/python download.py assets/foods/src/douyin-video-links.txt --limit 5
+### 3. Chạy Kiểm thử (Tests)
+```bash
+# Python Engine tests:
+.venv/bin/python -m pytest py_engine/tests
+
+# Flutter App tests:
+cd flutter_app && flutter test
 ```

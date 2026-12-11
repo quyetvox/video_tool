@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024" role="img" aria-label="Logo app sub-video - bong bóng thoại và nút play">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E2BC63"/><stop offset=".55" stop-color="#C39434"/><stop offset="1" stop-color="#9A6E1E"/></linearGradient></defs>
+  <rect width="256" height="256" rx="58" fill="url(#bg)"/>
+  <rect x="1" y="1" width="254" height="254" rx="57" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="2"/>
+  <rect x="50" y="54" width="156" height="120" rx="36" fill="#FFF4D8"/>
+  <path d="M84 166L76 206L124 172Z" fill="#FFF4D8" stroke="#FFF4D8" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M110 90L110 138L152 114Z" fill="#A57716" stroke="#A57716" stroke-width="10" stroke-linejoin="round"/>
+</svg>

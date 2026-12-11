@@ -1,0 +1,4 @@
+# Sub-Video Full Windows x64 Developer Dependencies (Base + CPU AI Runtime)
+# For minimal Windows Desktop App bundling, installer/windows/bundle_embedded_python_windows.ps1 uses requirements-base.txt.
+-r requirements-base.txt
+-r requirements-ai-windows.txt
