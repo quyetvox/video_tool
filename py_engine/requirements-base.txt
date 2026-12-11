@@ -1,19 +1,17 @@
 # Sub-Video Base Engine Dependencies (Lightweight base bundle, bundled with desktop app)
-# Audited against py_engine/engine/:
-#   - Removed unused: ffmpeg-python (0 imports), webvtt-py (0 imports)
-#   - Added missing base runtime deps: yt-dlp (media_link_tool, stream_resolver), psutil (process_guardian, resource_guard)
-#   - Heavy AI/vision/DSP deps (torch, torchaudio, demucs, whisper/mlx-whisper, numpy, scipy, soundfile,
-#     opencv-python-headless, rapidocr-onnxruntime, pillow, playwright) live in requirements-ai-*.txt
+# = requirements-core.txt (bundle mặc định) + requirements-cloud.txt (tải lần đầu khi chạy app).
+# Build scripts chế độ core dùng requirements-core.txt để thu nhỏ bộ cài:
+#   installer/windows/build_windows_dist.ps1 (SKIP_CLOUD_DEPS=1)
 rich>=13.0.0
 pyyaml>=6.0
 requests>=2.31.0
 gTTS>=2.4.0
 edge-tts>=6.1.9
 srt>=3.5.3
-yt-dlp>=2024.0.0
 psutil>=5.9.0
 
-# Google Cloud AI & Storage (Movie Review Blueprint + Vlog Story + GCS Sync)
+# Cloud pack (tách khỏi bundle mặc định — xem requirements-cloud.txt)
+yt-dlp>=2024.0.0
 google-genai>=2.23.0
 google-cloud-storage>=2.0.0
 google-auth>=2.0.0

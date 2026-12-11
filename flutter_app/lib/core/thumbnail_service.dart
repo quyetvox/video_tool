@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'engine_resolver.dart';
 import 'python_bridge.dart';
+import 'runtime_components_service.dart';
 
 /// High-Performance Video Thumbnail & Metadata Service
 /// Uses non-blocking background FFmpeg & FFprobe extraction with reactive ValueNotifiers
@@ -78,6 +79,11 @@ class ThumbnailService {
         candidates.add(p.join(appDir.parent.path, 'Resources', binaryName));
         candidates.add(p.join(appDir.path, binaryName));
       }
+    } catch (_) {}
+
+    // 1.5. First-run runtime components (FFmpeg tải lần đầu khi chạy app)
+    try {
+      candidates.add(p.join(RuntimeComponentsService.ffmpegBinDir.path, binaryFile));
     } catch (_) {}
 
     // 2. Project Root Directory (Dev Mode)

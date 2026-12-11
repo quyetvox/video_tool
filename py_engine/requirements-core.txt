@@ -1,0 +1,11 @@
+# Sub-Video Core Engine Dependencies — bundled with every installer.
+# Slim set: mọi thứ engine cần để khởi động và chạy tính năng offline cơ bản.
+# Phần nặng (cloud/AI) nằm ở requirements-cloud.txt / requirements-ai-*.txt,
+# được cài on-demand (first-run download) — xem installer/windows/package_runtime_components.ps1
+rich>=13.0.0
+pyyaml>=6.0
+requests>=2.31.0
+gTTS>=2.4.0
+edge-tts>=6.1.9
+srt>=3.5.3
+psutil>=5.9.0

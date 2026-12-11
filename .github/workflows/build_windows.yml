@@ -13,6 +13,30 @@ on:
           - 'core-only'
           - 'windows-only'
           - 'macos-only'
+      publish_msi:
+        description: 'Kèm theo .msi (WiX) cho bản Windows? (.exe luôn luôn được tạo)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      bundle_ffmpeg:
+        description: 'Nhúng FFmpeg vào bộ cài? (mặc định: bỏ ra, app tự tải lần đầu — tiết kiệm ~120MB)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      bundle_cloud:
+        description: 'Nhúng Python cloud deps vào bộ cài? (mặc định: bỏ ra, app tự tải lần đầu)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
   push:
     tags:
       - 'v*'
@@ -109,13 +133,24 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: macos-dmg-${{ matrix.arch }}
-          path: releases/macos/*.dmg
+          # Chỉ upload bản DMG có version — bản "...-<arch>.dmg" (latest) là bản sao
+          # y hệt (cùng sha256) và trước đây làm artifact/release bị trùng gấp đôi.
+          path: releases/macos/SubVideo-AI-macOS-*-v*.dmg
           if-no-files-found: error
 
   # ── 3. BUILD WINDOWS X64 EXE, MSI & PORTABLE ZIP ────────────────────────────
   build-windows:
     name: Build Windows x64 Setup (.exe & .msi)
     runs-on: windows-latest
+    env:
+      # MSI (.msi) là optional: .exe (Inno lzma2/ultra64) nhỏ hơn ~33MB và đủ cho người dùng cuối.
+      # Bật lại MSI qua workflow_dispatch (publish_msi=true) hoặc khi cần deploy doanh nghiệp.
+      SKIP_MSI: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_msi == 'true') && '0' || '1' }}
+      # FFmpeg + Python cloud deps mặc định KHÔNG nhúng vào bộ cài (SKIP=1):
+      # app tải component pack lần đầu khi chạy (RuntimeComponentsService, release "components-v1").
+      # Đóng gói offline đầy đủ qua workflow_dispatch: bundle_ffmpeg=true / bundle_cloud=true.
+      SKIP_FFMPEG: ${{ (github.event_name == 'workflow_dispatch' && inputs.bundle_ffmpeg == 'true') && '0' || '1' }}
+      SKIP_CLOUD_DEPS: ${{ (github.event_name == 'workflow_dispatch' && inputs.bundle_cloud == 'true') && '0' || '1' }}
     if: >-
       (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/win-v') || (startsWith(github.ref, 'refs/tags/v') && !startsWith(github.ref, 'refs/tags/mac-v') && !startsWith(github.ref, 'refs/tags/core-v') && !startsWith(github.ref, 'refs/tags/patch-v')))) ||
       (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'windows-only'))
@@ -180,6 +215,7 @@ jobs:
         run: choco install innosetup --yes
 
       - name: Install WiX Toolset (.msi builder)
+        if: env.SKIP_MSI == '0'
         shell: pwsh
         run: |
           dotnet tool install --global wix --version 5.0.2
@@ -205,7 +241,13 @@ jobs:
           path: |
             releases/win/*.exe
             releases/win/*.msi
-            releases/win/*.zip
+          if-no-files-found: error
+
+      - name: Upload Windows Component Packs (first-run downloads)
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-components
+          path: releases/components/*
           if-no-files-found: error
 
   # ── 4. AGGREGATE & PUBLISH TO GITHUB RELEASES ────────────────────────────────
@@ -240,6 +282,13 @@ jobs:
           name: windows-x64-dist
           path: dist-release/win
 
+      - name: Download Windows Component Packs
+        if: needs.build-windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-components
+          path: dist-release/components
+
       - name: Display Release Files
         run: |
           echo "=== Release Files Collected ==="
@@ -250,12 +299,32 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          # Glob tường minh (KHÔNG dùng **/*.zip) để không nhặt nhầm
+          # component packs ở dist-release/components (chỉ nằm trên release components-v1).
           files: |
-            dist-release/**/*.dmg
-            dist-release/**/*.exe
-            dist-release/**/*.msi
-            dist-release/**/*.zip
-            dist-release/**/*.json
+            dist-release/core/*
+            dist-release/macos/*.dmg
+            dist-release/win/*.exe
+            dist-release/win/*.msi
           draft: false
           prerelease: false
           generate_release_notes: true
+
+      # Rolling release "components-v1": nơi app tải FFmpeg + Python cloud deps lần đầu.
+      # Ghi đè asset cũ (replacesArtifacts) — manifest runtime_manifest.json có sha256 tự kiểm tra.
+      - name: Publish Runtime Components (rolling components-v1)
+        if: needs.build-windows.result == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag: components-v1
+          name: Runtime Components (first-run downloads)
+          body: |
+            Component packs tải lần đầu khi chạy app (giảm kích thước bộ cài):
+            - `SubVideo-FFmpeg-Win64.zip` — ffmpeg/ffprobe (render, blur, thumbnails)
+            - `SubVideo-PyCloud-Win64.zip` — google-genai/gcs/auth + yt-dlp (Movie Review, Vlog Story, GCS Sync, Media Downloader)
+            - `runtime_manifest.json` — checksum & URL cho RuntimeComponentsService
+          files: dist-release/components/*
+          allowUpdates: true
+          replacesArtifacts: true
+          draft: false
+          prerelease: false

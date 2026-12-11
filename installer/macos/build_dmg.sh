@@ -79,7 +79,10 @@ echo "📦 [0/4] Tự động cập nhật và đóng gói Lõi Core mới nhấ
 bash "$PROJECT_ROOT/scripts/package_engine_patch.sh" "$(cat "$PROJECT_ROOT/py_engine/VERSION" | tr -d '[:space:]')"
 
 echo "🔨 [1/4] Biên dịch Flutter Desktop App (Release)..."
-(cd "$PROJECT_ROOT/flutter_app" && flutter build macos --release)
+# --split-debug-info: tách debug symbols (DWARF) khỏi bundle → app nhỏ hơn 10-30%.
+# Symbols lưu ngoài (dist/symbols) — upload lên crash reporting service nếu cần.
+(cd "$PROJECT_ROOT/flutter_app" && flutter build macos --release \
+  --split-debug-info="$PROJECT_ROOT/dist/symbols/macos-$MACOS_ARCH")
 
 echo "🐍 [2/4] Nhúng py_engine (.pyc), engine_manifest.json & Native Binaries vào Contents/Resources/..."
 RESOURCES_DIR="$APP_SRC/Contents/Resources"
@@ -169,11 +172,14 @@ mkdir -p "$STAGING_DIR"
 cp -R "$APP_SRC" "$STAGING_DIR/"
 ln -s /Applications "$STAGING_DIR/Applications"
 
-echo "💿 [4/4] Tạo file DMG nén UDZO bằng hdiutil..."
+echo "💿 [4/4] Tạo file DMG nén bằng hdiutil..."
+# ULMO (LZMA): nhỏ hơn UDZO 15-25%, yêu cầu macOS 10.15+.
+# DMG_FORMAT=UDZO để giữ tương thích Catalina cũ khi cần.
+DMG_FORMAT="${DMG_FORMAT:-ULMO}"
 rm -f "$VERSIONED_DMG" "$LATEST_DMG" "$LEGACY_DMG"
 hdiutil create -volname "Sub-Video AI" \
   -srcfolder "$STAGING_DIR" \
-  -ov -format UDZO \
+  -ov -format "$DMG_FORMAT" \
   "$VERSIONED_DMG"
 
 cp "$VERSIONED_DMG" "$LATEST_DMG"

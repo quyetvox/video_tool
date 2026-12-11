@@ -1,0 +1,11 @@
+# Sub-Video Cloud Dependencies — NOT bundled with the installer.
+# Được đóng gói thành SubVideo-PyCloud-*.zip và tải lần đầu khi chạy app
+# (RuntimeComponentsService) để giảm kích thước bộ cài.
+# Lưu ý: py_engine import các thư viện này kiểu lazy (bên trong hàm),
+# nên engine vẫn chạy khi thiếu — chỉ tính năng cloud/downloader yêu cầu cài gói.
+yt-dlp>=2024.0.0
+
+# Google Cloud AI & Storage (Movie Review Blueprint + Vlog Story + GCS Sync)
+google-genai>=2.23.0
+google-cloud-storage>=2.0.0
+google-auth>=2.0.0

@@ -9,6 +9,7 @@ import '../models/job_info.dart';
 import '../utils/ansi_strip_utils.dart';
 import 'ai_environment_service.dart';
 import 'engine_resolver.dart';
+import 'runtime_components_service.dart';
 
 class JobResult {
   final String jobId;
@@ -209,8 +210,12 @@ class PythonBridge {
     final pathSep = Platform.isWindows ? ';' : ':';
     final pyEnginePath = p.join(rootDir, 'py_engine');
     final aiPackagesPath = AiEnvironmentService.sitePackagesDir.path;
+    final cloudPackagesPath = RuntimeComponentsService.cloudSitePackagesDir.path;
 
     var pythonPath = pyEnginePath;
+    if (Directory(cloudPackagesPath).existsSync()) {
+      pythonPath = '$cloudPackagesPath$pathSep$pythonPath';
+    }
     if (Directory(aiPackagesPath).existsSync()) {
       pythonPath = '$aiPackagesPath$pathSep$pythonPath';
     }
@@ -218,13 +223,18 @@ class PythonBridge {
 
     final currentPath = env['PATH'] ?? '';
     if (Platform.isWindows) {
+      // Component bin (ffmpeg tải lần đầu) ưu tiên cao nhất, rồi đến bin nhúng trong app.
+      final componentsBin = RuntimeComponentsService.ffmpegBinDir.path;
       final binDir = p.join(rootDir, 'bin');
       final pyBin = p.dirname(pythonBin);
       final torchLib = p.join(aiPackagesPath, 'torch', 'lib');
       final torchLibPart = Directory(torchLib).existsSync() ? '$torchLib$pathSep' : '';
-      env['PATH'] = '$binDir$pathSep$pyBin$pathSep$torchLibPart$currentPath';
+      final componentsBinPart = Directory(componentsBin).existsSync() ? '$componentsBin$pathSep' : '';
+      env['PATH'] = '$componentsBinPart$binDir$pathSep$pyBin$pathSep$torchLibPart$currentPath';
     } else {
-      env['PATH'] = '/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:$currentPath';
+      final componentsBin = RuntimeComponentsService.ffmpegBinDir.path;
+      final componentsBinPart = Directory(componentsBin).existsSync() ? '$componentsBin:' : '';
+      env['PATH'] = '$componentsBinPart/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:$currentPath';
       env['DYLD_LIBRARY_PATH'] = EngineResolver.hotPatchDir.path;
     }
 

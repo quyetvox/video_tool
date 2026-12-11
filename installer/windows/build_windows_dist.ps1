@@ -77,8 +77,14 @@ if (Test-Path $COMPILED_ENGINE) {
 }
 
 # 3. Prepare Standalone Python Runtime
+# SKIP_CLOUD_DEPS=1: chỉ cài requirements-core (deps cloud nằm trong component pack tải lần đầu).
 Write-Host "`n[3/5] Setting up Embedded Python Runtime in Release\python..." -ForegroundColor Yellow
-& "$PSScriptRoot\bundle_embedded_python_windows.ps1" -TargetDir "$RELEASE_DIR\python"
+$BUNDLE_REQ = "$ROOT_DIR\py_engine\requirements-base.txt"
+if ($env:SKIP_CLOUD_DEPS -eq "1") {
+    $BUNDLE_REQ = "$ROOT_DIR\py_engine\requirements-core.txt"
+    Write-Host "[CORE] SKIP_CLOUD_DEPS=1 -> bundling requirements-core.txt only (cloud deps deferred to first-run download)." -ForegroundColor Yellow
+}
+& "$PSScriptRoot\bundle_embedded_python_windows.ps1" -TargetDir "$RELEASE_DIR\python" -ReqFile "$BUNDLE_REQ"
 
 # Ensure bytecode compilation and strip .py sources
 $PY_EXE = "$RELEASE_DIR\python\python.exe"
@@ -152,6 +158,8 @@ foreach ($excl in @("$DEST_PY_ENGINE\poc_tauri", "$DEST_PY_ENGINE\rust_core", "$
 }
 
 # 4. Download and embed FFmpeg for Windows
+# SKIP_FFMPEG=1: không nhúng ffmpeg vào bộ cài (mở app lần đầu sẽ tải component pack).
+# Component pack (step 4.5) vẫn cần ffmpeg từ cache/download để đóng gói riêng.
 Write-Host "`n[4/5] Preparing FFmpeg binaries for Windows..." -ForegroundColor Yellow
 $DEST_BIN = "$RELEASE_DIR\bin"
 if (-not (Test-Path $DEST_BIN)) {
@@ -161,6 +169,9 @@ if (-not (Test-Path $DEST_BIN)) {
 $FFMPEG_EXE = "$DEST_BIN\ffmpeg.exe"
 $FFPROBE_EXE = "$DEST_BIN\ffprobe.exe"
 
+if ($env:SKIP_FFMPEG -eq "1") {
+    Write-Host "[SKIP] SKIP_FFMPEG=1 -> not bundling ffmpeg/ffprobe into the installer (first-run download instead)." -ForegroundColor Yellow
+} else {
 if (-not (Test-Path $FFMPEG_EXE) -or -not (Test-Path $FFPROBE_EXE)) {
     $CACHE_FFMPEG = "$ROOT_DIR\.cache_ffmpeg_win"
     if (-not (Test-Path $CACHE_FFMPEG)) {
@@ -219,8 +230,43 @@ if (-not (Test-Path $FFMPEG_EXE) -or -not (Test-Path $FFPROBE_EXE)) {
     }
 }
 
-if (-not (Test-Path $FFMPEG_EXE) -or -not (Test-Path $FFPROBE_EXE)) {
-    throw "FFmpeg binaries are missing from $DEST_BIN after download/extract; refusing to package a broken installer."
+    if (-not (Test-Path $FFMPEG_EXE) -or -not (Test-Path $FFPROBE_EXE)) {
+        throw "FFmpeg binaries are missing from $DEST_BIN after download/extract; refusing to package a broken installer."
+    }
+}
+
+# 4.5. Build runtime component packs (first-run downloads: ffmpeg + python cloud deps)
+# Luôn chạy để CI publish release "components-v1" — kể cả khi bộ cài nhúng đầy đủ.
+Write-Host "`n[4.5/5] Packaging Runtime Component Packs (ffmpeg + py-cloud)..." -ForegroundColor Yellow
+& "$PSScriptRoot\package_runtime_components.ps1"
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "[ERROR] Runtime component packaging failed with exit code $LASTEXITCODE."
+    exit $LASTEXITCODE
+}
+
+# 4.6. Prune embedded Python runtime (safe set; AFTER all pip usage in steps 3 & 4.5)
+# SKIP_PRUNE=1 để giữ nguyên runtime (debug).
+if ($env:SKIP_PRUNE -ne "1") {
+    Write-Host "`n[4.6/5] Pruning embedded Python runtime (test/idle/tcl/pip/debug symbols)..." -ForegroundColor Yellow
+    $PY_ROOT = "$RELEASE_DIR\python"
+    $pruneDirs = @(
+        "Lib\test", "Lib\idlelib", "Lib\turtledemo", "Lib\lib2to3", "Lib\ensurepip",
+        "Tools", "tcl", "include", "Scripts",
+        "Lib\site-packages\pip", "Lib\site-packages\wheel"
+    )
+    foreach ($d in $pruneDirs) {
+        $p = Join-Path $PY_ROOT $d
+        if (Test-Path $p) { Remove-Item -Recurse -Force $p }
+    }
+    Get-ChildItem $PY_ROOT -Recurse -Include *.pdb,pyvenv.cfg -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem "$PY_ROOT\DLLs" -Filter "_tkinter*" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+
+    & "$PY_ROOT\python.exe" -c "import rich, yaml, requests, gtts, edge_tts, srt, psutil, json, ssl, sqlite3, ctypes, subprocess; print('PRUNE_OK')"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "[ERROR] Python runtime prune broke the engine (smoke test failed)."
+        exit $LASTEXITCODE
+    }
+    Write-Host "[OK] Python runtime pruned and verified." -ForegroundColor Green
 }
 
 # 5. Compile Inno Setup Installer (.exe) & WiX Installer (.msi)
@@ -264,7 +310,9 @@ if (-not $WIX_CMD -and (Test-Path "$env:USERPROFILE\.dotnet\tools\wix.exe")) {
     $WIX_CMD = Get-Command wix -ErrorAction SilentlyContinue
 }
 
-if ($WIX_CMD) {
+if ($env:SKIP_MSI -eq "1") {
+    Write-Host "[SKIP] MSI build disabled via SKIP_MSI=1 (only .exe installer will be published)." -ForegroundColor Yellow
+} elseif ($WIX_CMD) {
     $MSI_OUTPUT = "$RELEASES_WIN_DIR\SubVideo_AI_Windows_x64_v$APP_VERSION.msi"
     Write-Host "Compiling .msi installer with WiX ($($WIX_CMD.Source)) (v$APP_VERSION)..." -ForegroundColor Yellow
     & $WIX_CMD.Source build "$PSScriptRoot\setup.wxs" `
@@ -279,7 +327,7 @@ if ($WIX_CMD) {
     }
     Write-Host "[SUCCESS] .msi installer created: $MSI_OUTPUT" -ForegroundColor Green
 } else {
-    Write-Error "[ERROR] WiX CLI (wix) not found. Install via: dotnet tool install --global wix --version 5.0.2"
+    Write-Error "[ERROR] WiX CLI (wix) not found. Install via: dotnet tool install --global wix --version 5.0.2 (hoặc bỏ qua bằng SKIP_MSI=1)"
 }
 
 Write-Host "`n================================================================" -ForegroundColor Green
