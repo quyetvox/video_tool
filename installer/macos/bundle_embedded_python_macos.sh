@@ -21,7 +21,22 @@ RESOURCES_DIR="$APP_DIR/Contents/Resources"
 # Python Standalone Release details (astral-sh / indygreg python-build-standalone)
 PYTHON_VERSION="3.11.8"
 RELEASE_TAG="20240224"
-TAR_NAME="cpython-${PYTHON_VERSION}+${RELEASE_TAG}-aarch64-apple-darwin-install_only.tar.gz"
+MACOS_ARCH="${MACOS_ARCH:-$(uname -m)}"
+case "$MACOS_ARCH" in
+  arm64|aarch64)
+    MACOS_ARCH="arm64"
+    PYTHON_TRIPLE="aarch64-apple-darwin"
+    ;;
+  x86_64|amd64)
+    MACOS_ARCH="x86_64"
+    PYTHON_TRIPLE="x86_64-apple-darwin"
+    ;;
+  *)
+    echo "❌ Unsupported macOS architecture: $MACOS_ARCH (expected arm64 or x86_64)"
+    exit 1
+    ;;
+esac
+TAR_NAME="cpython-${PYTHON_VERSION}+${RELEASE_TAG}-${PYTHON_TRIPLE}-install_only.tar.gz"
 DOWNLOAD_URL="https://github.com/astral-sh/python-build-standalone/releases/download/${RELEASE_TAG}/${TAR_NAME}"
 
 echo "🍏 Bắt đầu đóng gói Embedded Standalone Python vào $APP_DIR..."
@@ -39,7 +54,7 @@ TEMP_CACHE="$ROOT_DIR/.cache_python_standalone"
 mkdir -p "$TEMP_CACHE"
 
 if [ ! -f "$TEMP_CACHE/$TAR_NAME" ]; then
-  echo "⬇️ Đang tải Python Standalone cho macOS Apple Silicon (aarch64)..."
+  echo "⬇️ Đang tải Python Standalone cho macOS ${MACOS_ARCH} (${PYTHON_TRIPLE})..."
   curl -L "$DOWNLOAD_URL" -o "$TEMP_CACHE/$TAR_NAME"
 fi
 

@@ -1,5 +1,6 @@
 import importlib
 import logging
+import platform
 import sys
 from typing import Any, Dict
 
@@ -10,7 +11,11 @@ class PluginLoader:
     @staticmethod
     def load_plugin(plugin_category: str, plugin_name: str, config: Dict[str, Any]) -> Any:
         is_windows = sys.platform == "win32"
-        whisper_default = "whisper" if is_windows else "whisper_mlx"
+        # MLX only runs on Apple Silicon; Intel Macs fall back to OpenAI Whisper.
+        is_apple_silicon = (
+            sys.platform == "darwin" and platform.machine() == "arm64"
+        )
+        whisper_default = "whisper" if (is_windows or not is_apple_silicon) else "whisper_mlx"
 
         aliases = {
             "paddleocr": "rapid_ocr" if is_windows else "paddle_ocr",

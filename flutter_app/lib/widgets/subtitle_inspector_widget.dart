@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/platform_capabilities.dart';
 import '../core/providers.dart';
 import '../models/subtitle_segment.dart';
 import '../models/app_config.dart';
@@ -2043,7 +2044,8 @@ class _SubtitleInspectorWidgetState extends ConsumerState<SubtitleInspectorWidge
                 label: 'ASR Engine:',
                 value: config.asrEngine,
                 items: [
-                  if (!Platform.isWindows)
+                  if (!Platform.isWindows &&
+                      (isAppleSilicon || config.asrEngine == 'mlx-whisper'))
                     const DropdownMenuItem(value: 'mlx-whisper', child: Text('mlx-whisper (Apple M-Chip)')),
                   const DropdownMenuItem(value: 'whisper', child: Text('whisper (OpenAI Standard)')),
                   const DropdownMenuItem(value: 'sensevoice', child: Text('sensevoice (Fast Multi-Lang)')),

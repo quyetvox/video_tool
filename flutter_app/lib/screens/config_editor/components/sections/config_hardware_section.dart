@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../core/platform_capabilities.dart';
 import '../../../../models/app_config.dart';
 import '../../../../widgets/settings_section_card.dart';
 import '../config_input_fields.dart';
@@ -45,7 +46,7 @@ class ConfigHardwareSection extends StatelessWidget {
             label: 'Engine nhận diện giọng nói (asr.engine):',
             value: cfg.asrEngine,
             options: [
-              if (!Platform.isWindows) 'whisper_mlx',
+              if (!Platform.isWindows && isAppleSilicon) 'whisper_mlx',
               'whisper',
               'faster_whisper'
             ],

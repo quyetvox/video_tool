@@ -46,8 +46,13 @@ Write-Host "`n[1/5] Compiling Flutter Desktop Windows (Release)..." -ForegroundC
 Push-Location $FLUTTER_APP_DIR
 try {
     flutter build windows --release
+    $FLUTTER_EXIT = $LASTEXITCODE
 } finally {
     Pop-Location
+}
+
+if ($FLUTTER_EXIT -ne 0) {
+    Write-Error "[ERROR] 'flutter build windows --release' failed with exit code $FLUTTER_EXIT. See the compiler output above for details."
 }
 
 $FOUND_EXE = (Test-Path "$RELEASE_DIR\sub_video_desktop.exe") -or (Test-Path "$RELEASE_DIR\sub_video.exe")

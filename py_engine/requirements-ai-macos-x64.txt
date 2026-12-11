@@ -1,0 +1,15 @@
+# Sub-Video macOS x86_64 (Intel) On-Demand AI Runtime Dependencies
+# Packaged by installer/macos/package_ai_runtime.sh (MACOS_ARCH=x86_64)
+# -> SubVideo-AI-Runtime-macOS-x64.zip
+# Intel Macs have no MLX support, so OpenAI Whisper is used instead of MLX-Whisper.
+# PyTorch dropped macOS x86_64 wheels after 2.2.2; keep these pinned.
+torch==2.2.2
+torchaudio==2.2.2
+numpy>=1.24.0,<2.0.0
+demucs>=4.0.0
+openai-whisper>=20231117
+soundfile>=0.12.1
+scipy>=1.10.0
+opencv-python-headless>=4.8.0
+pillow>=10.0.0
+playwright>=1.40.0

@@ -7,10 +7,20 @@ from core.plugin_loader import PluginLoader
 
 class TestASRCrossPlatformOptimization(unittest.TestCase):
     def test_plugin_loader_cross_platform_mapping(self):
-        # Test on macOS: mlx_whisper maps to whisper_mlx
-        with patch("sys.platform", "darwin"):
+        # Test on Apple Silicon macOS: mlx_whisper maps to whisper_mlx
+        with patch("sys.platform", "darwin"), patch("platform.machine", return_value="arm64"):
             plugin_cls = PluginLoader.load_plugin("asr", "mlx-whisper", {})
             self.assertEqual(plugin_cls.__class__.__module__, "engine.pipeline.plugins.asr.whisper_mlx")
+
+        # Test on Intel macOS: MLX is unavailable, so it maps to OpenAI Whisper
+        with patch("sys.platform", "darwin"), patch("platform.machine", return_value="x86_64"):
+            with patch("importlib.import_module") as mock_import:
+                mock_mod = MagicMock()
+                mock_mod.Plugin = MagicMock(return_value="mock_whisper_plugin")
+                mock_import.return_value = mock_mod
+
+                _ = PluginLoader.load_plugin("asr", "mlx-whisper", {})
+                mock_import.assert_called_with("plugins.asr.whisper")
 
         # Test on Windows: mlx_whisper should map safely to whisper (not whisper_mlx)
         with patch("sys.platform", "win32"):

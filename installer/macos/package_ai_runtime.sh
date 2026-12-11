@@ -1,13 +1,39 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Sub-Video AI: macOS ARM64 AI Runtime Packager
-# Packages Demucs, MLX-Whisper, PyTorch into SubVideo-AI-Runtime-macOS-arm64.zip
+# Sub-Video AI: macOS AI Runtime Packager (Apple Silicon + Intel)
+# Packages Demucs, Whisper, PyTorch into SubVideo-AI-Runtime-macOS-<arch>.zip
+#   MACOS_ARCH=arm64  -> MLX-Whisper + PyTorch (Apple Silicon)
+#   MACOS_ARCH=x86_64 -> OpenAI Whisper + PyTorch 2.2.2 (Intel)
 # ==============================================================================
 set -e
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUTPUT_DIR="${1:-$PROJECT_ROOT/releases/ai}"
 mkdir -p "$OUTPUT_DIR"
+
+MACOS_ARCH="${MACOS_ARCH:-$(uname -m)}"
+case "$MACOS_ARCH" in
+  arm64|aarch64)
+    MACOS_ARCH="arm64"
+    PLATFORM_KEY="macos-arm64"
+    ZIP_SUFFIX="macOS-arm64"
+    REQ_FILE="$PROJECT_ROOT/py_engine/requirements-ai-macos.txt"
+    ASR_PACKAGE="mlx-whisper"
+    ASR_MODULE="mlx_whisper"
+    ;;
+  x86_64|amd64)
+    MACOS_ARCH="x86_64"
+    PLATFORM_KEY="macos-x64"
+    ZIP_SUFFIX="macOS-x64"
+    REQ_FILE="$PROJECT_ROOT/py_engine/requirements-ai-macos-x64.txt"
+    ASR_PACKAGE="openai-whisper"
+    ASR_MODULE="whisper"
+    ;;
+  *)
+    echo "❌ Unsupported macOS architecture: $MACOS_ARCH (expected arm64 or x86_64)"
+    exit 1
+    ;;
+esac
 
 STAGING_DIR="$PROJECT_ROOT/dist/ai_runtime_macos_staging"
 SITE_PACKAGES="$STAGING_DIR/site-packages"
@@ -38,24 +64,30 @@ fi
 
 echo "Using Python ($PY_VER): $PYTHON_BIN"
 
-REQ_FILE="$PROJECT_ROOT/py_engine/requirements-ai-macos.txt"
+PY_ARCH="$("$PYTHON_BIN" -c "import platform; print(platform.machine())")"
+if [ "$PY_ARCH" != "$MACOS_ARCH" ]; then
+  echo "❌ Python binary architecture ($PY_ARCH) does not match MACOS_ARCH=$MACOS_ARCH."
+  echo "   Use a $MACOS_ARCH Python 3.11 interpreter for this runtime (e.g. run on an Intel Mac or via arch -x86_64)."
+  exit 1
+fi
+
 if [ ! -f "$REQ_FILE" ]; then
   echo "❌ Missing requirements file: $REQ_FILE"
   exit 1
 fi
 
-echo "📦 Installing macOS AI packages to staging ($SITE_PACKAGES)..."
+echo "📦 Installing macOS $MACOS_ARCH AI packages to staging ($SITE_PACKAGES)..."
 "$PYTHON_BIN" -m pip install --no-cache-dir --upgrade --target "$SITE_PACKAGES" -r "$REQ_FILE"
 find "$SITE_PACKAGES" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 
 cat <<EOF > "$STAGING_DIR/runtime_info.json"
 {
   "version": "1.0.0",
-  "platform": "macos-arm64",
+  "platform": "$PLATFORM_KEY",
   "type": "ai_runtime",
   "python_version": "3.11",
   "packages": [
-    "mlx-whisper",
+    "$ASR_PACKAGE",
     "torch",
     "torchaudio",
     "demucs",
@@ -70,7 +102,7 @@ cat <<EOF > "$STAGING_DIR/runtime_info.json"
     "torch",
     "torchaudio",
     "demucs",
-    "mlx_whisper",
+    "$ASR_MODULE",
     "numpy",
     "soundfile",
     "scipy",
@@ -81,7 +113,7 @@ cat <<EOF > "$STAGING_DIR/runtime_info.json"
 }
 EOF
 
-ZIP_OUTPUT="$OUTPUT_DIR/SubVideo-AI-Runtime-macOS-arm64.zip"
+ZIP_OUTPUT="$OUTPUT_DIR/SubVideo-AI-Runtime-$ZIP_SUFFIX.zip"
 rm -f "$ZIP_OUTPUT"
 
 echo "🗜️ Compressing to $ZIP_OUTPUT..."

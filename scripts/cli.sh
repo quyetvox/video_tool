@@ -141,8 +141,10 @@ cd flutter_app && flutter run -d macos
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 13. BIÊN DỊCH BẢN CÀI ĐẶT ĐA NỀN TẢNG CỤC BỘ (Local Desktop Builders)
-# 1. Đóng gói macOS DMG (Apple Silicon arm64 -> releases/macos/):
+# 1. Đóng gói macOS DMG (Apple Silicon arm64 mặc định -> releases/macos/):
 bash installer/macos/build_dmg.sh
+#    Intel x86_64 (chạy trên máy Intel, hoặc đặt MACOS_ARCH=x86_64):
+# MACOS_ARCH=x86_64 bash installer/macos/build_dmg.sh
 
 # 2. Đóng gói Windows x64 (Inno Setup .exe + Portable .zip -> releases/win/):
 # Chạy trong PowerShell trên Windows:

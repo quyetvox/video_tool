@@ -1,0 +1,76 @@
+#!/bin/sh
+# ---------------------------------------------------------------------------
+# post-commit — optional auto-release for commits that request one.
+#
+# This hook is opt-in. Enable it once per clone with:
+#   tools/install-hooks.sh        (macOS/Linux)
+#   tools/install-hooks.ps1       (Windows / PowerShell)
+#
+# It never recreates the release logic; it only parses the commit message and
+# delegates to tools/release.sh, which remains the single source of truth.
+#
+# Commit message directives:
+#   [release]                              bump patch, target all   (v*)
+#   [release:minor] / [release:major]      choose the bump part
+#   [release-target:win|mac|core|patch]    choose the tag prefix
+#   [skip release] or [no-release]         never release
+#
+# Environment overrides:
+#   SKIP_RELEASE_HOOK=1     disable for this commit
+#   RELEASE_HOOK_DRY_RUN=1  print the release plan without tagging/pushing
+#
+# A hook failure never blocks or undoes the commit: the commit already exists,
+# so if the push fails simply rerun tools/release.sh manually.
+# ---------------------------------------------------------------------------
+set -eu
+
+if [ "${SKIP_RELEASE_HOOK:-0}" = "1" ] || [ -n "${CI:-}" ]; then
+  exit 0
+fi
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+msg="$(git log -1 --format=%B 2>/dev/null)" || exit 0
+
+if printf '%s\n' "$msg" | grep -qiE '\[(skip[ -]release|no-release)\]'; then
+  printf '[git-hook] release skipped by commit message directive\n'
+  exit 0
+fi
+
+part='patch'
+target='all'
+found=0
+
+if printf '%s\n' "$msg" | grep -qiE '\[release:(patch|minor|major)\]'; then
+  part="$(printf '%s\n' "$msg" | grep -ioE '\[release:(patch|minor|major)\]' | head -n 1 \
+    | sed -E 's/.*:([a-zA-Z]+)\]/\1/' | tr 'A-Z' 'a-z')"
+  found=1
+elif printf '%s\n' "$msg" | grep -qiE '\[release\]'; then
+  found=1
+fi
+
+if printf '%s\n' "$msg" | grep -qiE '\[release-target:(all|win|mac|core|patch)\]'; then
+  target="$(printf '%s\n' "$msg" | grep -ioE '\[release-target:(all|win|mac|core|patch)\]' | head -n 1 \
+    | sed -E 's/.*:([a-zA-Z]+)\]/\1/' | tr 'A-Z' 'a-z')"
+  found=1
+fi
+
+[ "$found" -eq 1 ] || exit 0
+
+script="$repo_root/tools/release.sh"
+if [ ! -f "$script" ]; then
+  printf '[git-hook] release directive found but %s is missing\n' "$script" >&2
+  exit 0
+fi
+
+printf '[git-hook] release directive: part=%s target=%s\n' "$part" "$target"
+
+if [ "${RELEASE_HOOK_DRY_RUN:-0}" = "1" ]; then
+  ( cd "$repo_root" && bash "$script" --yes --part "$part" --target "$target" --dry-run )
+  exit 0
+fi
+
+if ! ( cd "$repo_root" && bash "$script" --yes --part "$part" --target "$target" ); then
+  printf '[git-hook] release failed; run tools/release.sh manually to retry\n' >&2
+fi
+
+exit 0
