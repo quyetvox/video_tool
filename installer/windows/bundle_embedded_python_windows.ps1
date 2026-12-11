@@ -64,4 +64,24 @@ Write-Host "Using requirements file: $ReqFile" -ForegroundColor Cyan
 & "$PYTHON_EXE" -m pip install --no-cache-dir -r "$ReqFile"
 & "$PYTHON_EXE" -m pip cache purge -q -ErrorAction SilentlyContinue
 
+# [4.1/4] Bundle VC++ Redistributable runtime DLLs.
+# python-build-standalone chỉ có sẵn vcruntime140.dll/140_1.dll, KHÔNG có msvcp140.dll:
+# trên máy người dùng chưa cài VC++ Redistributable, python.exe sẽ lỗi
+# "MSVCP140.dll was not found" khi khởi động (máy CI luôn có sẵn nên build không lộ).
+Write-Host "[4.1/4] Bundling VC++ Redistributable runtime DLLs into python runtime..." -ForegroundColor Yellow
+$VC_DLLS = @("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+$SYSTEM32_DIR = [Environment]::SystemDirectory
+$missingVcDlls = @()
+foreach ($dll in $VC_DLLS) {
+    $src = Join-Path $SYSTEM32_DIR $dll
+    if (Test-Path $src) {
+        Copy-Item $src (Join-Path $TargetDir $dll) -Force
+    } else {
+        $missingVcDlls += $dll
+    }
+}
+if ($missingVcDlls.Count -gt 0) {
+    Write-Warning "[WARN] VC++ runtime DLLs not found in $SYSTEM32_DIR : $($missingVcDlls -join ', '). End-user machines without VC++ Redistributable will fail to start python.exe."
+}
+
 Write-Host "[SUCCESS] Standalone Python bundle ready at: $TargetDir" -ForegroundColor Green

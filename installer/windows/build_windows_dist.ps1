@@ -94,6 +94,25 @@ if (Test-Path $PY_EXE) {
     Get-ChildItem -Path "$DEST_PY_ENGINE" -Recurse -Filter "*.py" | Remove-Item -Force -ErrorAction SilentlyContinue
 }
 
+# 3.05. Bundle VC++ Redistributable DLLs into the app root (sub_video_desktop.exe
+# và sub_video_rust.pyd link VC runtime động; máy sạch không có redist sẽ lỗi
+# "msvcp140.dll/vcruntime140.dll was not found"). DLL trong python/ đã có ở bước 3.
+Write-Host "[3.05/5] Bundling VC++ Redistributable DLLs into app root..." -ForegroundColor Yellow
+$VC_REDIST_DLLS = @("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+$SYSTEM32_DIR = [Environment]::SystemDirectory
+$missingRootVc = @()
+foreach ($dll in $VC_REDIST_DLLS) {
+    $src = Join-Path $SYSTEM32_DIR $dll
+    if (Test-Path $src) {
+        Copy-Item $src (Join-Path $RELEASE_DIR $dll) -Force
+    } else {
+        $missingRootVc += $dll
+    }
+}
+if ($missingRootVc.Count -gt 0) {
+    Write-Warning "[WARN] VC++ runtime DLLs not found in $SYSTEM32_DIR : $($missingRootVc -join ', ')."
+}
+
 # 3.5. Build or bundle Rust PyO3 native extension (sub_video_rust.pyd)
 Write-Host "`n[3.5/5] Bundling Rust PyO3 Native Extension (sub_video_rust.pyd)..." -ForegroundColor Yellow
 $DEST_RUST_PYD = "$DEST_PY_ENGINE\sub_video_rust.pyd"
