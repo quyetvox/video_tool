@@ -120,6 +120,7 @@ pubspec.lock
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+.cache_ffmpeg_win/
 build/
 **/build/
 ephemeral/

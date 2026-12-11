@@ -167,19 +167,60 @@ if (-not (Test-Path $FFMPEG_EXE) -or -not (Test-Path $FFPROBE_EXE)) {
         New-Item -ItemType Directory -Path $CACHE_FFMPEG -Force | Out-Null
     }
     $FFMPEG_ZIP = "$CACHE_FFMPEG\ffmpeg-release-essentials.zip"
+    $FFMPEG_EXTRACTED = "$CACHE_FFMPEG\extracted"
+    # Primary mirror plus a GitHub-hosted fallback (gyan.dev is frequently rate-limited/503).
+    $FFMPEG_URLS = @(
+        "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip",
+        "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+    )
+    if ((Test-Path $FFMPEG_ZIP) -and ((Get-Item $FFMPEG_ZIP).Length -lt 10MB)) {
+        Write-Warning "Cached FFmpeg archive looks truncated; deleting it."
+        Remove-Item $FFMPEG_ZIP -Force
+    }
     if (-not (Test-Path $FFMPEG_ZIP)) {
-        Write-Host "Downloading FFmpeg Static Build for Windows..." -ForegroundColor Yellow
-        $FFMPEG_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
-        Invoke-WebRequest -Uri $FFMPEG_URL -OutFile $FFMPEG_ZIP
+        $DOWNLOADED = $false
+        foreach ($url in $FFMPEG_URLS) {
+            for ($attempt = 1; $attempt -le 3 -and -not $DOWNLOADED; $attempt++) {
+                try {
+                    Write-Host "Downloading FFmpeg (attempt $attempt/3): $url" -ForegroundColor Yellow
+                    Invoke-WebRequest -Uri $url -OutFile $FFMPEG_ZIP -UseBasicParsing -TimeoutSec 600
+                    if ((Get-Item $FFMPEG_ZIP).Length -gt 10MB) {
+                        $DOWNLOADED = $true
+                    } else {
+                        throw "Downloaded archive is unexpectedly small"
+                    }
+                } catch {
+                    Write-Warning "FFmpeg download failed: $($_.Exception.Message)"
+                    if (Test-Path $FFMPEG_ZIP) { Remove-Item $FFMPEG_ZIP -Force -ErrorAction SilentlyContinue }
+                    if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+                }
+            }
+            if ($DOWNLOADED) { break }
+        }
+        if (-not $DOWNLOADED) {
+            throw "Unable to download FFmpeg from all mirrors; a Windows installer cannot be built without ffmpeg.exe/ffprobe.exe."
+        }
     }
     Write-Host "Extracting ffmpeg.exe and ffprobe.exe..." -ForegroundColor Yellow
-    Expand-Archive -Path $FFMPEG_ZIP -DestinationPath "$CACHE_FFMPEG\extracted" -Force
-    $FOUND_FFMPEG = Get-ChildItem -Path "$CACHE_FFMPEG\extracted" -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
-    $FOUND_FFPROBE = Get-ChildItem -Path "$CACHE_FFMPEG\extracted" -Recurse -Filter "ffprobe.exe" | Select-Object -First 1
+    if (Test-Path $FFMPEG_EXTRACTED) {
+        Remove-Item $FFMPEG_EXTRACTED -Recurse -Force
+    }
+    try {
+        Expand-Archive -Path $FFMPEG_ZIP -DestinationPath $FFMPEG_EXTRACTED -Force
+    } catch {
+        Remove-Item $FFMPEG_ZIP -Force -ErrorAction SilentlyContinue
+        throw "Failed to extract the FFmpeg archive (corrupt download?); it was removed, rerun the build to download again. $($_.Exception.Message)"
+    }
+    $FOUND_FFMPEG = Get-ChildItem -Path $FFMPEG_EXTRACTED -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+    $FOUND_FFPROBE = Get-ChildItem -Path $FFMPEG_EXTRACTED -Recurse -Filter "ffprobe.exe" | Select-Object -First 1
     if ($FOUND_FFMPEG -and $FOUND_FFPROBE) {
         Copy-Item -Path $FOUND_FFMPEG.FullName -Destination $FFMPEG_EXE -Force
         Copy-Item -Path $FOUND_FFPROBE.FullName -Destination $FFPROBE_EXE -Force
     }
+}
+
+if (-not (Test-Path $FFMPEG_EXE) -or -not (Test-Path $FFPROBE_EXE)) {
+    throw "FFmpeg binaries are missing from $DEST_BIN after download/extract; refusing to package a broken installer."
 }
 
 # 5. Compile Inno Setup Installer (.exe) & WiX Installer (.msi)

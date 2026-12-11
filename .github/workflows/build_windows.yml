@@ -177,6 +177,12 @@ jobs:
           $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
           wix --version
 
+      - name: Cache FFmpeg for Windows
+        uses: actions/cache@v4
+        with:
+          path: .cache_ffmpeg_win
+          key: ffmpeg-win64-essentials-v1
+
       - name: Run Windows Build & Packaging Suite
         shell: pwsh
         run: |
